@@ -24,13 +24,18 @@ import java.util.List;
  * train map toggle) turns planning on; then left-click the start, a guide line follows the cursor, and
  * left-click the destination. The server plans it and the new blueprint appears on the map and as ghost
  * track in the world. Right-click drops the start, or turns planning off when there is none.
+ * The button below it switches single / double track (second line on the right or left); it starts from the
+ * Rail Planner in hand and changes that planner too, so the map and the N key agree.
  */
 @EventBusSubscriber(modid = TrackPlanner.MOD_ID, value = Dist.CLIENT)
 public final class MapPlanning {
     public static final int BUTTON_X = 3, BUTTON_Y = 46, BUTTON_W = 26, BUTTON_H = 14;
+    public static final int DOUBLE_Y = BUTTON_Y + BUTTON_H + 2;
     static final int BLUE = 0xFF78CDFF, DARK = 0xC0102030, WHITE = 0xFFFFFFFF, GREY = 0xFF9AA4AE;
 
     static boolean active;
+    /** Double track for lines planned here: 0 single, 1 second line on the right, -1 on the left. */
+    static int parallel;
     /** World x,z of the start, once clicked. */
     static double[] start;
     /** Waiting for the server: when the request went out, and which blueprint set was current then. */
@@ -41,6 +46,23 @@ public final class MapPlanning {
 
     static boolean overButton(double mx, double my) {
         return mx >= BUTTON_X && my >= BUTTON_Y && mx < BUTTON_X + BUTTON_W && my < BUTTON_Y + BUTTON_H;
+    }
+
+    static boolean overDouble(double mx, double my) {
+        return mx >= BUTTON_X && my >= DOUBLE_Y && mx < BUTTON_X + BUTTON_W && my < DOUBLE_Y + BUTTON_H;
+    }
+
+    /** Opening the map picks up the double-track setting of the Rail Planner in hand. */
+    @SubscribeEvent
+    static void opened(ScreenEvent.Init.Post e) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!XaeroMapOverlay.isMap(e.getScreen()) || mc.player == null) return;
+        var held = com.gonkhub.track_planner.RailPlannerItem.held(mc.player);
+        if (held != null) parallel = com.gonkhub.track_planner.RailPlannerItem.parallel(held);
+    }
+
+    static String parallelLabel() {
+        return switch (parallel) { case 1 -> "double track, second line on the right"; case -1 -> "double track, second line on the left"; default -> "single track"; };
     }
 
     static boolean pending() {
@@ -60,6 +82,14 @@ public final class MapPlanning {
             swallow(e);
             return;
         }
+        if (overDouble(mx, my) && e.getButton() == 0) {
+            parallel = switch (parallel) { case 0 -> 1; case 1 -> -1; default -> 0; };
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.player != null && com.gonkhub.track_planner.RailPlannerItem.held(mc.player) != null)
+                PacketDistributor.sendToServer(new com.gonkhub.track_planner.PlannerKeyRequest(com.gonkhub.track_planner.PlannerKeyRequest.SET_PARALLEL + parallel));
+            swallow(e);
+            return;
+        }
         if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         if (e.getButton() == 1) {
@@ -75,7 +105,7 @@ public final class MapPlanning {
         if (start == null) {
             start = new double[]{wx, wz};
         } else if (!pending()) {
-            PacketDistributor.sendToServer(new MapPlanRequest((int) Math.floor(start[0]), (int) Math.floor(start[1]), (int) Math.floor(wx), (int) Math.floor(wz)));
+            PacketDistributor.sendToServer(new MapPlanRequest((int) Math.floor(start[0]), (int) Math.floor(start[1]), (int) Math.floor(wx), (int) Math.floor(wz), parallel));
             pendingSince = System.currentTimeMillis();
             pendingVersion = BlueprintsPayload.version;
             start = null;
@@ -120,6 +150,20 @@ public final class MapPlanning {
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 2, BUTTON_Y + 4.5f, BUTTON_X + BUTTON_W - 2, BUTTON_Y + 4.5f, 1.5f, fg);
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 2, BUTTON_Y + BUTTON_H - 4.5f, BUTTON_X + BUTTON_W - 2, BUTTON_Y + BUTTON_H - 4.5f, 1.5f, fg);
 
+        // the double-track button: one track, or two with the new second line on its side brighter
+        boolean hoverD = overDouble(mx, my);
+        XaeroMapOverlay.quad(vc, m, BUTTON_X, DOUBLE_Y, BUTTON_X, DOUBLE_Y + BUTTON_H, BUTTON_X + BUTTON_W, DOUBLE_Y + BUTTON_H, BUTTON_X + BUTTON_W, DOUBLE_Y,
+                parallel != 0 ? 0xE0203850 : DARK);
+        int base = hoverD ? WHITE : GREY;
+        if (parallel == 0) {
+            XaeroMapOverlay.segment(vc, m, BUTTON_X + 3, DOUBLE_Y + 7, BUTTON_X + BUTTON_W - 3, DOUBLE_Y + 7, 3f, base);
+        } else {
+            // looking along the line: right is down the button, left is up
+            float yFirst = DOUBLE_Y + (parallel > 0 ? 4.5f : 9.5f), yTwin = DOUBLE_Y + (parallel > 0 ? 9.5f : 4.5f);
+            XaeroMapOverlay.segment(vc, m, BUTTON_X + 3, yFirst, BUTTON_X + BUTTON_W - 3, yFirst, 2.2f, base);
+            XaeroMapOverlay.segment(vc, m, BUTTON_X + 3, yTwin, BUTTON_X + BUTTON_W - 3, yTwin, 2.2f, BLUE);
+        }
+
         // while choosing the destination: a straight guide from the start to the cursor
         if (active && start != null) {
             float sx = (float) v.screenX(start[0]), sy = (float) v.screenY(start[1]);
@@ -136,8 +180,8 @@ public final class MapPlanning {
 
         String banner = null;
         if (pending()) banner = "Planning the line...";
-        else if (active && start == null) banner = "Track planning: click where the line starts (right-click to stop)";
-        else if (active) banner = "Click the destination (right-click to drop the start)";
+        else if (active && start == null) banner = "Track planning, " + parallelLabel() + ": click where the line starts (right-click to stop)";
+        else if (active) banner = "Click the destination (right-click to drop the start) - " + parallelLabel();
         if (banner != null) {
             int w = mc.font.width(banner);
             g.fill(screen.width / 2 - w / 2 - 4, 22, screen.width / 2 + w / 2 + 4, 35, DARK);
@@ -148,6 +192,10 @@ public final class MapPlanning {
             g.drawString(mc.font, String.format("%.0f blocks", dist), mx + 10, my + 10, WHITE, true);
         }
         g.pose().popPose();
+        if (hoverD)
+            g.renderComponentTooltip(mc.font, List.of(Component.literal("Planning " + parallelLabel()),
+                    Component.literal("Click to switch: single, double right, double left").withStyle(s -> s.withColor(GREY)),
+                    Component.literal("Double track adds a second line " + TrackPlanner.SPACING + " blocks beside each line").withStyle(s -> s.withColor(GREY))), mx, my);
         if (hover)
             g.renderComponentTooltip(mc.font, List.of(Component.literal(active ? "Stop planning track" : "Plan track"),
                     Component.literal("Click the start, then the destination").withStyle(s -> s.withColor(GREY))), mx, my);

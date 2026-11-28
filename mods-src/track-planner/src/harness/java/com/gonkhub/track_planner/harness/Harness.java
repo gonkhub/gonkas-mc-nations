@@ -56,7 +56,12 @@ public final class Harness {
             new Case("b1_blueprint", -20, -20, -260, 140, true),
             new Case("a4_async_3km", 300, 300, 2800, 1900, false),
             new Case("s1_survival", -60, 220, -330, 420, false),
-            new Case("l1_layer", 200, -150, 520, -420, false));
+            new Case("l1_layer", 200, -150, 520, -420, false),
+            new Case("j1_join", -500, 500, -200, 700, false),
+            new Case("p1_parallel", 600, 300, 1000, 650, false),
+            new Case("p2_parallel_hills", -300, -300, -1300, -1100, false),
+            // the server stops while a 3 km plan is still loading terrain in the background: it must shut down normally
+            new Case("x1_stop_mid_plan", 300, 300, 2800, 1900, false));
 
     @SubscribeEvent
     static void started(ServerStartedEvent e) throws Exception {
@@ -81,6 +86,25 @@ public final class Harness {
         for (Case c : CASES) {
             if (!only.isEmpty() && !Arrays.asList(only.split(",")).contains(c.name())) continue;
             if (c.async()) { startAsync(level, spawn, c); continue; }
+            if (c.name().startsWith("x")) {
+                BlockPos s0 = spawn.offset(c.sx(), 0, c.sz()), g0 = spawn.offset(c.gx(), 0, c.gz());
+                com.gonkhub.track_planner.PlanJobs.submit(level, () -> new com.gonkhub.track_planner.PlanJobs.Ends(
+                        com.gonkhub.track_planner.LineEnd.column(level, s0.getX(), s0.getZ()), com.gonkhub.track_planner.LineEnd.column(level, g0.getX(), g0.getZ())),
+                        "harness", null, m -> log.println("   planner: " + m.getString()));
+                log.println("\n=== " + c.name() + ": 3 km plan submitted; stopping the server in 10 s, mid-plan");
+                stopMidPlan = 200;
+                continue;
+            }
+            if (c.name().startsWith("p")) {
+                try { ParallelTest.run(level, spawn, c.name(), c.sx(), c.sz(), c.gx(), c.gz(), log); }
+                catch (Throwable t) { log.println("CRASH in " + c.name()); t.printStackTrace(log); }
+                continue;
+            }
+            if (c.name().startsWith("j")) {
+                try { JoinTest.run(level, spawn, c.name(), c.sx(), c.sz(), c.gx(), c.gz(), log); }
+                catch (Throwable t) { log.println("CRASH in " + c.name()); t.printStackTrace(log); }
+                continue;
+            }
             if (c.name().startsWith("l")) {
                 try { LayerTest.run(level, spawn, c.name(), c.sx(), c.sz(), c.gx(), c.gz(), log); }
                 catch (Throwable t) { log.println("CRASH in " + c.name()); t.printStackTrace(log); }
@@ -364,6 +388,7 @@ public final class Harness {
     // ---- background planning while the server ticks ----
     static volatile boolean asyncPending;
     static boolean locoBoot;
+    static int stopMidPlan;
     static long tickStart, asyncStart, slowTicks, tickCount, tickNanos, maxTick, lastPre, maxGap, longGaps;
 
     static void startAsync(ServerLevel level, BlockPos spawn, Case c) {
@@ -375,7 +400,7 @@ public final class Harness {
                 start.toShortString(), goal.toShortString(), Math.hypot(gx - sx, gz - sz));
         asyncPending = true;
         asyncStart = System.nanoTime();
-        com.gonkhub.track_planner.PlanJobs.submit(level, () -> new com.gonkhub.track_planner.PlanJobs.Ends(start, -1, goal), "harness", null,
+        com.gonkhub.track_planner.PlanJobs.submit(level, () -> com.gonkhub.track_planner.PlanJobs.Ends.free(start, goal), "harness", null,
                 m -> log.println("planner said: " + m.getString())).thenAccept(b -> {
             asyncPending = false;
             double secs = (System.nanoTime() - asyncStart) / 1e9;
@@ -428,6 +453,15 @@ public final class Harness {
             tickCount++; tickNanos += d; maxTick = Math.max(maxTick, d);
             if (d > 50_000_000L) slowTicks++;
             if (d > 100_000_000L) log.printf("   slow tick %.0f ms during: %s%n", d / 1e6, com.gonkhub.track_planner.BuildJobs.state());
+            return;
+        }
+        if (stopMidPlan > 0) {
+            if (--stopMidPlan == 0) {
+                log.println("planner busy at the stop: " + (com.gonkhub.track_planner.PlanJobs.queued() > 0) + "; halting now at " + java.time.LocalTime.now());
+                log.println("\ndone");
+                log.close();
+                e.getServer().halt(false);
+            }
             return;
         }
         if (++ticks == 400) {
