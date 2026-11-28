@@ -156,6 +156,8 @@ neoForge {
             systemProperty 'track_planner.cameraMap', project.findProperty('cameraMap') ?: 'false'
             // -PcameraMapPlan=true: then plan a line by clicking on the map, as a player would
             systemProperty 'track_planner.cameraMapPlan', project.findProperty('cameraMapPlan') ?: 'false'
+            // -PcameraMapSignals="x1 z1 x2 z2": the map's existing-track signal mode, clicking these two world points
+            systemProperty 'track_planner.cameraMapSignals', project.findProperty('cameraMapSignals') ?: ''
             programArguments.addAll '--quickPlaySingleplayer', 'tracks', '--width', '1600', '--height', '900'
         }
         harnessLoco {

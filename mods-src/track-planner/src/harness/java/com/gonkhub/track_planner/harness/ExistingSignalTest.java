@@ -136,6 +136,8 @@ final class ExistingSignalTest {
             SignalTest.linked(level, log, "double, right-hand line", dd2);
             SignalTest.linked(level, log, "double, left-hand line", dd1);
             SignalTest.linked(level, log, "survival", walked);
+            // asking again for the first stretch, now signalled both ways: nothing new to plan
+            TrackPlanner.signalsAlong(level, from, to, "Tester", null, m -> log.println("signalled again first to second: says \"" + m.getString() + "\""));
         });
     }
 

@@ -236,6 +236,11 @@ public final class TrackPlanner {
             report.accept(Component.literal("Track Planner: " + r.failure()).withStyle(ChatFormatting.RED));
             return null;
         }
+        if (r.spots().isEmpty() && r.already() > 0) {
+            report.accept(Component.literal(String.format("Track Planner: those %.0f blocks of track already have their signals (%d) for trains running that way.",
+                    r.length(), r.already())).withStyle(ChatFormatting.GOLD));
+            return null;
+        }
         if (r.spots().isEmpty()) {
             report.accept(Component.literal(String.format("Track Planner: no room for signals along those %.0f blocks of track (they need %.0f blocks of level straight track, with space beside it).",
                     r.length(), Signals.SPACING)).withStyle(ChatFormatting.GOLD));

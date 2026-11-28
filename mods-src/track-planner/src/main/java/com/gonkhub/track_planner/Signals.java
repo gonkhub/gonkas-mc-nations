@@ -121,20 +121,23 @@ public final class Signals {
      */
     static List<Spot> place(Plan line, int side, boolean reverse, List<Plan> lines) {
         List<Candidate> cs = candidates(line);
-        return choose(cs, cs.isEmpty() ? 0 : cs.get(cs.size() - 1).along(), side, reverse, base -> clear(base, lines), List.of());
+        return choose(cs, cs.isEmpty() ? 0 : cs.get(cs.size() - 1).along(), side, reverse, base -> clear(base, lines), List.of(), List.of());
     }
 
     /**
      * Picks a candidate track block about every SPACING blocks along a line of total length, keeping END_GAP from
      * the ends; straight track mid-run beats a block flagged as an anchor (a curve may start there). clear says
      * whether a stack may stand at a base. align: places along the line (same measure) where signals already stand
-     * beside it, on a neighbouring track; a target near one moves onto it, so the two stand level.
+     * beside it, on a neighbouring track; a target near one moves onto it, so the two stand level. already: places
+     * where this track already has a signal; no new one goes within half a spacing of those.
      */
     static List<Spot> choose(List<Candidate> cs, double total, int side, boolean reverse, java.util.function.Predicate<BlockPos> clear,
-                             List<Double> align) {
+                             List<Double> align, List<Double> already) {
         List<Spot> out = new ArrayList<>();
         if (cs.isEmpty()) return out;
+        targets:
         for (double target = SPACING; target <= total - END_GAP; target += SPACING) {
+            for (double a : already) if (Math.abs(a - target) <= SPACING * 0.5) { target = a; continue targets; }
             for (double a : align) if (Math.abs(a - target) <= SPACING * 0.4) { target = a; break; }
             Spot best = null;
             double bestScore = Double.MAX_VALUE;

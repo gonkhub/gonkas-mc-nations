@@ -34,7 +34,10 @@ public final class ExistingSignals {
     /** How far a clicked point may be from the track's nearest graph node. */
     static final double SNAP = 48;
 
-    public record Result(List<Signals.Spot> spots, double length, String failure) {}
+    /** already: signals this stretch has for trains running this way, so none were planned there. */
+    public record Result(List<Signals.Spot> spots, double length, String failure, int already) {
+        Result(List<Signals.Spot> spots, double length, String failure) { this(spots, length, failure, 0); }
+    }
 
     public static Result plan(ServerLevel level, BlockPos from, BlockPos to) {
         TrackGraph graph = null;
@@ -106,8 +109,10 @@ public final class ExistingSignals {
             }
             along += len;
         }
-        List<Signals.Spot> spots = Signals.choose(cs, along, 1, false, base -> clearOfTrack(level, base), neighbours(level, cs));
-        return new Result(spots, along, null);
+        List<Double> already = new ArrayList<>();
+        List<Double> beside = neighbours(level, cs, already);
+        List<Signals.Spot> spots = Signals.choose(cs, along, 1, false, base -> clearOfTrack(level, base), beside, already);
+        return new Result(spots, along, null, already.size());
     }
 
     /**
@@ -115,7 +120,7 @@ public final class ExistingSignals {
      * line of a double track, not this line's own), as distances along this stretch: the new signals line up with
      * them. Read from Create's track graphs, which list every signal.
      */
-    static List<Double> neighbours(ServerLevel level, List<Signals.Candidate> cs) {
+    static List<Double> neighbours(ServerLevel level, List<Signals.Candidate> cs, List<Double> already) {
         List<Double> out = new ArrayList<>();
         if (cs.isEmpty()) return out;
         List<BlockPos> signals = new ArrayList<>();
@@ -134,9 +139,18 @@ public final class ExistingSignals {
                             double d = Math.hypot(c.pos().getX() - p.getX(), c.pos().getZ() - p.getZ());
                             if (d < nd) { nd = d; near = c; }
                         }
-                        if (nd >= 6 && nd <= 16 && Math.abs(near.pos().getY() - p.getY()) <= 4) out.add(near.along());
+                        if (Math.abs(near.pos().getY() - p.getY()) > 4) continue;
+                        if (nd < 6) {
+                            // this track's own signal for trains running this way (it stands on their right): don't signal
+                            // that spot again; one on the left is for trains coming the other way
+                            int[] u = Moves.DIR[near.dir()];
+                            double dx = p.getX() - near.pos().getX(), dz = p.getZ() - near.pos().getZ();
+                            if (u[0] * dz - u[1] * dx > 0) already.add(near.along());
+                        }
+                        else if (nd <= 16) out.add(near.along());
                     }
         Collections.sort(out);
+        Collections.sort(already);
         return out;
     }
 

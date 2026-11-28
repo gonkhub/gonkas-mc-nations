@@ -144,6 +144,14 @@ public final class Camera {
     static void planOnMap(Minecraft mc) {
         var v = com.gonkhub.track_planner.client.XaeroMapOverlay.view(mc.screen);
         if (v == null) { System.out.println("[camera] map not open"); mapPhase = 99; mc.execute(mc::stop); return; }
+        String along = System.getProperty("track_planner.cameraMapSignals", "");
+        boolean existingMode = !along.isBlank();
+        if (planStart == null && existingMode && !along.trim().equals("any")) {
+            // signals on existing track: click these two world points (on built track), or "any" for the usual two
+            String[] g = along.trim().split("\\s+");
+            planStart = new double[]{Double.parseDouble(g[0]), Double.parseDouble(g[1])};
+            planGoal = new double[]{Double.parseDouble(g[2]), Double.parseDouble(g[3])};
+        }
         if (planStart == null) {
             planStart = new double[]{v.camX() - 110, v.camZ() + 50};
             planGoal = new double[]{v.camX() + 95, v.camZ() - 95};
@@ -161,10 +169,12 @@ public final class Camera {
             }
             case 7 -> { if (first) click(mc); step(10); }
             // the signals button: off -> on
-            case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.SIGNALS_Y + 7); step(15); }
-            case 9 -> { if (first) click(mc); step(10); }
+            case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10,
+                    (existingMode ? com.gonkhub.track_planner.client.MapPlanning.EXISTING_Y : com.gonkhub.track_planner.client.MapPlanning.SIGNALS_Y) + 7); step(15); }
+            case 9 -> { if (first) { click(mc); linesBefore = com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size(); } step(10); }
             // the double-track button once: single -> second line on the right
-            case 10 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
+            case 10 -> { if (existingMode) { mapPhase = 12; stepWait = 0; mapWait = 0; return; }
+                mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
             case 11 -> {
                 if (first) { click(mc); linesBefore = com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size(); }
                 step(10);
@@ -191,7 +201,7 @@ public final class Camera {
             case 17 -> { if (first) { versionBefore = com.gonkhub.track_planner.BlueprintsPayload.version; click(mc); } step(0); }
             case 18 -> {
                 // wait for the new blueprints (the line and its twin) to arrive, then give the map a moment
-                if (com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size() >= linesBefore + 2 && mapWait > 100 || mapWait > 3000) {
+                if (com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size() >= linesBefore + (existingMode ? 1 : 2) && mapWait > 100 || mapWait > 3000) {
                     // move the cursor onto the new line so its tooltip shows
                     mouseTo(mc, v.screenX((planStart[0] + planGoal[0]) / 2), v.screenY((planStart[1] + planGoal[1]) / 2));
                     step(20);
