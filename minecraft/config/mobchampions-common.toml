@@ -28,7 +28,7 @@
 	spawnMessageRange = 64
 	#Relative weight for a normal or common mob to spawn.
 	#Range: 0 ~ 5000
-	commonMobWeight = 800
+	commonMobWeight = 2000
 	#Relative weight for uncommon champions to spawn.
 	#Range: 0 ~ 100
 	uncommonWeight = 40
@@ -95,7 +95,7 @@
 		#Chance for the fire resistance effect to be applied to eligible champions.
 		#This is added so players can't cheese kill fire-based damage against champions.
 		#Range: 0.0 ~ 1.0
-		fireResistanceEffectChance = 1.0
+		fireResistanceEffectChance = 0.0
 		#Multiplier applied to all effect chances for legendary champions.
 		#Range: 0.0 ~ 1.0
 		legendaryEffectBonusMultiplier = 0.5

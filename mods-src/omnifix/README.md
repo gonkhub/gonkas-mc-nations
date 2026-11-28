@@ -1,6 +1,10 @@
 # omnifix
 
-Compatibility patches for the gonk server pack. Three mixins and one registry addition, no Gradle.
+Compatibility patches and balance mixins for Gonka's MC Nations. No Gradle.
+
+**This is the nations line's source.** Change it here, through PRs. History before 1.13.0 is
+not in this repo; it lives in the original local omnifix repo, which still carries the separate
+`gonk` branch (1.2.x) for the gonk pack. Nothing from that branch belongs in this folder.
 
 **Building:** `sh build.sh` from Git Bash produces `build/libs/omnifix-<version>.jar`. No Gradle:
 it compiles straight against the jars in the nations instance's `mods/` folder. Paths are
