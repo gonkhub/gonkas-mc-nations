@@ -1,0 +1,12 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.thee.the_e.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "BuildToolInfrastructureMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

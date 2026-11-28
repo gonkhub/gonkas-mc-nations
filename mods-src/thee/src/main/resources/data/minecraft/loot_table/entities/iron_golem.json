@@ -1,0 +1,51 @@
+{
+  "_comment": "Iron golems drop nuggets, not ingots (ECONOMY_DESIGN.md 7.1). Golem farms are the canonical unattended iron faucet: villagers spawn golems, golems drop 3-5 ingots, and the chain runs with no player present, scaling with build size rather than player count. Principle 3 traces that to its root here, not at any refining step downstream, and Villager Overhaul makes it worse by making villagers easier to acquire.",
+  "_comment_balance": "1-3 nuggets averages 2, against a vanilla average of 4 ingots = 36 nuggets. Roughly a 95% cut, about 18 golems per ingot, while keeping the drop thematically honest - a golem is still made of iron, it just is not a bank.",
+  "_comment_decision": "This REDUCES the faucet rather than eliminating it, and that is deliberate - do not tighten it further. A farm sustaining 100 golems/hour nets ~11 ingots/hour, which is a rounding error against a Township project burning hundreds of items a day, and it is earned by real Create engineering. A killed_by_player gate was considered and rejected: it would punish exactly the players the pack exists to reward. Dropping nothing at all was also tried and rejected as arbitrary.",
+  "type": "minecraft:entity",
+  "pools": [
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:poppy",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "add": false,
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 0.0,
+                "max": 2.0
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "bonus_rolls": 0.0,
+      "rolls": 1.0,
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:iron_nugget",
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "add": false,
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 1.0,
+                "max": 3.0
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "random_sequence": "minecraft:entities/iron_golem"
+}

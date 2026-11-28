@@ -1,0 +1,15 @@
+{
+  "icon": "gonk.png",
+  "name": "Gonk Nations",
+  "authors": [
+    "gonkhub"
+  ],
+  "desc": "Trade and logistics buildings for the nations pack.",
+  "mods": [
+    "structurize",
+    "minecolonies",
+    "thee"
+  ],
+  "version": "1",
+  "pack-format": "1"
+}

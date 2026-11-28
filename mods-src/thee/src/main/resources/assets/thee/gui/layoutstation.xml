@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The caravan station's Exports tab (thee 1.51.0, #33; the Minimum Stock tab from 1.45.0).
+
+  Add opens Structurize's item picker, as Minecolonies' own minimum-stock tab does. Each row shows
+  what is held against what is for sale, marked yours or auto; X removes your amount, and the
+  Auto button turns automatic export of that item on or off. IDs here are contract with
+  StationModuleWindow. No double hyphen anywhere in this comment: XML forbids it and BlockUI
+  then fails to load the whole layout.
+-->
+<window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
+        size="190 244">
+    <image source="minecolonies:textures/gui/builderhut/builder_paper.png" size="190 244"/>
+
+    <text size="150 11" pos="20 10" textalign="MIDDLE" color="black"
+          label="$(com.thee.trade.exports)"/>
+    <text id="settlement" size="150 11" pos="20 22" textalign="MIDDLE" color="black" textscale="0.8"/>
+    <text id="stored" size="160 11" pos="15 32" textalign="MIDDLE" color="black" textscale="0.8"/>
+
+    <button id="addStock" size="86 17" pos="52 44" color="black"
+            source="minecolonies:textures/gui/builderhut/builder_button_medium.png"
+            label="$(com.minecolonies.coremod.gui.warehouse.add)"/>
+
+    <text size="24 11" pos="134 64" color="black" textscale="0.7" textalign="MIDDLE"
+          label="$(com.thee.trade.exports.header)"/>
+
+    <list id="quotas" size="170 164" pos="10 74"
+          emptytext="$(com.thee.trade.exports.empty)" emptycolor="black">
+        <box size="100% 17" linewidth="1">
+            <itemicon id="icon" size="16 16" pos="1 1"/>
+            <text id="name" size="54 12" pos="19 3" color="black" textscale="0.7"/>
+            <!-- Clear of the list's scrollbar: a right-aligned figure that runs under it loses its
+                 last digits (thee 1.44.1). -->
+            <text id="qty" size="50 12" pos="74 3" color="black" textscale="0.7" textalign="MIDDLE_RIGHT"/>
+            <button id="never" pos="125 1" size="22 15" color="black"
+                    source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
+            <button label="X" id="removeStock" pos="148 1" size="14 15" color="red"
+                    source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
+        </box>
+    </list>
+</window>

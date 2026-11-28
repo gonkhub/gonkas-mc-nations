@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The caravan station's Imports tab (thee 1.51.0, #33).
+
+  Order opens the item picker; the server's estimate then fills the quote panel (quote1 to
+  quote3), with an optional max price per item, Place and Back. Below: the player's orders, each
+  with X to cancel, and what the colony asks for on its own. IDs here are contract with
+  ImportsWindow.
+-->
+<window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
+        size="190 244">
+    <image source="minecolonies:textures/gui/builderhut/builder_paper.png" size="190 244"/>
+
+    <text size="150 11" pos="20 8" textalign="MIDDLE" color="black"
+          label="$(com.thee.trade.imports)"/>
+    <text id="money" size="160 11" pos="15 19" textalign="MIDDLE" color="black" textscale="0.7"/>
+
+    <button id="order" size="86 17" pos="52 30" color="black"
+            source="minecolonies:textures/gui/builderhut/builder_button_medium.png"
+            label="$(com.thee.trade.order)"/>
+
+    <text id="quote1" size="166 10" pos="12 50" color="black" textscale="0.7"/>
+    <text id="quote2" size="166 10" pos="12 60" color="black" textscale="0.65"/>
+    <text id="quote3" size="166 10" pos="12 70" color="black" textscale="0.65"/>
+    <text id="maxLabel" size="44 12" pos="12 84" color="black" textscale="0.7"
+          label="$(com.thee.trade.quote.max)"/>
+    <input id="maxPrice" size="40 14" pos="56 82" maxlength="9"/>
+    <button id="place" size="40 15" pos="100 82" color="black"
+            source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"
+            label="$(com.thee.trade.place)"/>
+    <button id="discard" size="34 15" pos="142 82" color="black"
+            source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"
+            label="$(com.thee.trade.discard)"/>
+
+    <text size="160 11" pos="15 100" color="black" textscale="0.75"
+          label="$(com.thee.trade.orders.title)"/>
+    <list id="orders" size="170 62" pos="10 110"
+          emptytext="$(com.thee.trade.orders.empty)" emptycolor="black">
+        <box size="100% 24" linewidth="1">
+            <itemicon id="icon" size="16 16" pos="1 4"/>
+            <text id="name" size="50 11" pos="19 2" color="black" textscale="0.7"/>
+            <text id="qty" size="74 11" pos="70 2" color="black" textscale="0.6" textalign="MIDDLE_RIGHT"/>
+            <text id="status" size="125 11" pos="19 13" color="black" textscale="0.6"/>
+            <button label="X" id="cancelOrder" pos="146 4" size="14 15" color="red"
+                    source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
+        </box>
+    </list>
+
+    <text size="160 11" pos="15 176" color="black" textscale="0.75"
+          label="$(com.thee.trade.requests.title)"/>
+    <list id="requests" size="170 52" pos="10 186"
+          emptytext="$(com.thee.trade.requests.empty)" emptycolor="black">
+        <box size="100% 17" linewidth="1">
+            <itemicon id="icon" size="16 16" pos="1 1"/>
+            <text id="name" size="64 12" pos="19 3" color="black" textscale="0.7"/>
+            <text id="qty" size="70 12" pos="84 3" color="black" textscale="0.6" textalign="MIDDLE_RIGHT"/>
+        </box>
+    </list>
+</window>

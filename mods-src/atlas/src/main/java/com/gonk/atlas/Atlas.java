@@ -1,0 +1,74 @@
+package com.gonk.atlas;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.gonk.atlas.net.AtlasNetwork;
+import com.gonk.atlas.server.AtlasCommand;
+import com.gonk.atlas.spawn.SpawnHooks;
+import com.gonk.atlas.world.PlateContinents;
+import com.gonk.atlas.world.RegionClimate;
+import com.gonk.atlas.world.WorldgenHooks;
+import com.mojang.serialization.MapCodec;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.level.levelgen.DensityFunction;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+// Atlas: named continents, each cut into three or four regions, and each region rolling its own
+// climate, ores and mobs - shown on Xaero's World Map. See AtlasGeometry for the layout,
+// WorldgenHooks for how it gets into the overworld generator, RegionRolls for the rolls.
+@Mod(Atlas.MODID)
+public final class Atlas {
+    public static final String MODID = "atlas";
+    public static final Logger LOGGER = LoggerFactory.getLogger("atlas");
+
+    private static final DeferredRegister<MapCodec<? extends DensityFunction>> DENSITY_TYPES =
+            DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, MODID);
+
+    static {
+        // Registered so the wrapped functions can be encoded if anything ever asks; nothing in
+        // a datapack uses these types.
+        DENSITY_TYPES.register("plates", () -> PlateContinents.MAP_CODEC);
+        DENSITY_TYPES.register("region_climate", () -> RegionClimate.MAP_CODEC);
+    }
+
+    public Atlas(IEventBus modBus, ModContainer container, Dist dist) {
+        container.registerConfig(ModConfig.Type.COMMON, AtlasConfig.SPEC);
+        DENSITY_TYPES.register(modBus);
+        modBus.addListener(AtlasNetwork::register);
+        NeoForge.EVENT_BUS.addListener(WorldgenHooks::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(WorldgenHooks::onServerStopped);
+        NeoForge.EVENT_BUS.addListener(SpawnHooks::onPotentialSpawns);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.HIGHEST,
+                com.gonk.atlas.spawn.RegionSpawning::onJoin);
+        NeoForge.EVENT_BUS.addListener(AtlasNetwork::onLogin);
+        NeoForge.EVENT_BUS.addListener(AtlasCommand::register);
+        // Region hazards and boons (#40).
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.RegionTicker::onTick);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.RegionTicker::onLogin);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.RegionTicker::onLogout);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.RegionTicker::onRespawn);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.RegionTicker::onDimension);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.RegionTicker::onTeleport);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.EffectEvents::onDamaged);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.EffectEvents::onBreak);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.EffectEvents::onCropGrow);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.EffectEvents::onBaby);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.EffectEvents::onExperience);
+        // Continent death tallies for the continent card (#42).
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.DeathRecords::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onPlayerTick);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onPortalLit);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onChangedDimension);
+        if (dist.isClient()) {
+            com.gonk.atlas.client.AtlasClient.init(modBus);
+        }
+    }
+}

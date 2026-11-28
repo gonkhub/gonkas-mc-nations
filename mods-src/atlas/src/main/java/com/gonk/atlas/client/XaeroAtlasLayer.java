@@ -1,0 +1,480 @@
+package com.gonk.atlas.client;
+
+import java.lang.reflect.Field;
+
+import org.lwjgl.glfw.GLFW;
+
+import com.gonk.atlas.Atlas;
+import com.gonk.atlas.ClientAtlas;
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.net.RegionInfo;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import xaero.map.WorldMap;
+import xaero.map.element.render.ElementReader;
+import xaero.map.element.render.ElementRenderInfo;
+import xaero.map.element.render.ElementRenderLocation;
+import xaero.map.element.render.ElementRenderProvider;
+import xaero.map.element.render.ElementRenderer;
+import xaero.map.graphics.renderer.multitexture.MultiTextureRenderTypeRendererProvider;
+import xaero.map.gui.GuiMap;
+
+// Continent and region names on Xaero's World Map, the hover name and the pinned region tab.
+//
+//   zoomed out   continent names, large, at each continent's centre
+//   zoomed in    region names at each region's centre; the continent names go away
+//   hover        over land, just the region's name by the mouse
+//   click        a left click (not a drag - that still pans) on land pins that region's tab
+//                (RegionTab) where you clicked: labelled rows of stone and ores, plants, trees
+//                and mobs, every icon named on hover. One tab at a time; clicking another region
+//                moves it there, clicking the sea, its close box or Esc closes it.
+//   click, far   zoomed out to continents, the click pins the continent's card instead
+//                (ContinentTab, #18): its regions in a line each, and its stats.
+//   rename       on either card, the player who discovered the place clicks its name to edit it
+//                (NameEdit); while the field is open every key goes to it, not to the map.
+//
+// Up to 1.2.0 the whole card followed the mouse everywhere, unlabelled, with mobs as spawn
+// eggs; players could not tell what the icons were or stop to read them (issue #4).
+//
+// HOW IT HOOKS IN. Same public route thee's nation territory layer uses: an ElementRenderer
+// added to WorldMap.mapElementRenderHandler. This one renders no elements; it is there for
+// preRender's ElementRenderInfo, which carries the zoom (`scale`, framebuffer pixels per block)
+// and the world position under the mouse (`mouseX`/`mouseZ`). Everything is then drawn in GUI
+// space from ScreenEvent.Render.Post, where text and item icons behave normally. Clicks come
+// from ScreenEvent's mouse events, which fire before Xaero sees them.
+//
+// Mapping world to screen: one block is scale / guiScale GUI pixels. The map's centre in world
+// coordinates is recovered from the mouse - the mouse's GUI position and its world position are
+// the same point - so this does not depend on how Xaero names its camera field.
+final class XaeroAtlasLayer {
+    // Below this zoom (GUI pixels per block) the map shows continents; above it, regions.
+    private static final double CONTINENT_ZOOM = 0.06;
+    // A press and release further apart than this (GUI pixels) is a pan, not a click.
+    private static final double CLICK_SLOP = 4;
+
+    private static boolean registered;
+    private static volatile Frame frame;
+
+    // From the last render: how GUI space maps to the world, and where the tab went.
+    private static View view;
+    private static RegionTab.Bounds tab;
+
+    private static Pin pinned;
+    private static boolean pressOnMap;
+    private static boolean pressOnTab;
+    private static double pressX;
+    private static double pressY;
+
+    private record Frame(double scale, double mouseX, double mouseZ, boolean overworld) {
+    }
+
+    private record View(double k, double ox, double oz) {
+    }
+
+    // A pinned region (or, with `continent`, a continent) and the GUI point it was pinned at.
+    private record Pin(int i, int j, int region, boolean continent, int x, int y) {
+    }
+
+    private XaeroAtlasLayer() {
+    }
+
+    static void init() {
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onScreenInit);
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onScreenRender);
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onMousePressed);
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onMouseReleased);
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onKeyPressed);
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onCharTyped);
+        NeoForge.EVENT_BUS.addListener(XaeroAtlasLayer::onScreenClosing);
+    }
+
+    private static void onScreenInit(ScreenEvent.Init.Pre event) {
+        if (event.getScreen() instanceof GuiMap && !registered && WorldMap.mapElementRenderHandler != null) {
+            WorldMap.mapElementRenderHandler.add(new Probe());
+            registered = true;
+            Atlas.LOGGER.info("[atlas] region layer registered with Xaero's World Map");
+        }
+    }
+
+    private static void onScreenClosing(ScreenEvent.Closing event) {
+        if (event.getScreen() instanceof GuiMap) {
+            unpin();
+        }
+    }
+
+    private static void onScreenRender(ScreenEvent.Render.Post event) {
+        if (!(event.getScreen() instanceof GuiMap)) {
+            return;
+        }
+        final Frame f = frame;
+        final AtlasGeometry g = ClientAtlas.geometry();
+        if (f == null || g == null || !f.overworld || f.scale <= 0) {
+            view = null;
+            tab = null;
+            return;
+        }
+        final Minecraft mc = Minecraft.getInstance();
+        final GuiGraphics gg = event.getGuiGraphics();
+        final double k = f.scale / mc.getWindow().getGuiScale();
+        final int w = event.getScreen().width;
+        final int h = event.getScreen().height;
+        final int mx = event.getMouseX();
+        final int my = event.getMouseY();
+        // World coordinate at GUI (0, 0).
+        final double ox = f.mouseX - mx / k;
+        final double oz = f.mouseZ - my / k;
+        view = new View(k, ox, oz);
+
+        gg.pose().pushPose();
+        gg.pose().translate(0, 0, 300);
+        drawLabels(gg, mc.font, g, k, ox, oz, w, h);
+        final boolean overTab = pinned != null && tab != null && tab.tab().contains(mx, my);
+        if (!overTab) {
+            drawHoverName(gg, mc.font, g, f.mouseX, f.mouseZ, mx, my, w, h);
+        }
+        gg.pose().popPose();
+        tab = null;
+        if (pinned != null) {
+            // A little in front of the labels: text sits a hair above its own z, so at the same z
+            // the region names showed through the tab. Still below Xaero's right-click menu, which
+            // has to stay on top.
+            if (pinned.continent) {
+                gg.flush();
+                gg.pose().pushPose();
+                gg.pose().translate(0, 0, 310);
+                tab = ContinentTab.render(gg, mc.font, g.plate(pinned.i, pinned.j), pinned.x, pinned.y, w, h, mx, my);
+                gg.pose().popPose();
+            } else {
+                final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, pinned.region);
+                if (info != null) {
+                    gg.flush();
+                    gg.pose().pushPose();
+                    gg.pose().translate(0, 0, 310);
+                    tab = RegionTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, mx, my);
+                    gg.pose().popPose();
+                }
+            }
+        }
+        ClientAtlas.flush();
+    }
+
+    // ---- clicks --------------------------------------------------------------------------
+
+    private static void onMousePressed(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (!(event.getScreen() instanceof GuiMap) || event.getButton() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            return;
+        }
+        final double mx = event.getMouseX();
+        final double my = event.getMouseY();
+        pressOnTab = false;
+        pressOnMap = false;
+        if (pinned != null && tab != null && tab.tab().contains(mx, my)) {
+            // The tab swallows its own clicks, so pressing on it never starts a pan.
+            pressOnTab = true;
+            if (tab.close().contains(mx, my)) {
+                unpin();
+            } else if (tab.deaths() != null && tab.deaths().contains(mx, my)) {
+                ContinentTab.toggleDeaths();
+            } else if (tab.title() != null && tab.title().contains(mx, my) && !NameEdit.active()) {
+                final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, pinned.continent ? 0 : pinned.region);
+                if (info != null) {
+                    NameEdit.start(new NameEdit.Target(pinned.continent, pinned.i, pinned.j,
+                            pinned.continent ? 0 : pinned.region), pinned.continent ? info.continent() : info.name());
+                }
+            }
+            event.setCanceled(true);
+            return;
+        }
+        pressOnMap = !overXaeroUi(event.getScreen(), mx, my);
+        pressX = mx;
+        pressY = my;
+    }
+
+    private static void onMouseReleased(ScreenEvent.MouseButtonReleased.Pre event) {
+        if (!(event.getScreen() instanceof GuiMap) || event.getButton() != GLFW.GLFW_MOUSE_BUTTON_LEFT) {
+            return;
+        }
+        if (pressOnTab) {
+            pressOnTab = false;
+            event.setCanceled(true);
+            return;
+        }
+        final double mx = event.getMouseX();
+        final double my = event.getMouseY();
+        if (pressOnMap && Math.abs(mx - pressX) <= CLICK_SLOP && Math.abs(my - pressY) <= CLICK_SLOP) {
+            pinAt(mx, my);
+        }
+        // Never cancelled: Xaero ends its pan on this release.
+        pressOnMap = false;
+    }
+
+    private static void onKeyPressed(ScreenEvent.KeyPressed.Pre event) {
+        if (event.getScreen() instanceof GuiMap && NameEdit.active()) {
+            // The field has the keyboard: nothing reaches Xaero (M would close the map, and its
+            // other keys would pan or open menus under the typing).
+            final int key = event.getKeyCode();
+            if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+                NameEdit.submit();
+            } else if (key == GLFW.GLFW_KEY_ESCAPE) {
+                NameEdit.cancel();
+            } else if (key == GLFW.GLFW_KEY_BACKSPACE) {
+                NameEdit.backspace();
+            } else if (Screen.isPaste(key)) {
+                NameEdit.paste();
+            }
+            event.setCanceled(true);
+            return;
+        }
+        if (event.getScreen() instanceof GuiMap && pinned != null && event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE
+                && XAERO_RIGHT_CLICK_MENU.get(event.getScreen()) == null) {
+            // The first Esc closes the tab, the next one closes the map as usual. An open
+            // right-click menu is Xaero's and goes first.
+            unpin();
+            event.setCanceled(true);
+        }
+    }
+
+    private static void onCharTyped(ScreenEvent.CharacterTyped.Pre event) {
+        if (event.getScreen() instanceof GuiMap && NameEdit.active()) {
+            NameEdit.type(event.getCodePoint());
+            event.setCanceled(true);
+        }
+    }
+
+    private static void pinAt(double mx, double my) {
+        final View v = view;
+        final AtlasGeometry g = ClientAtlas.geometry();
+        if (v == null || g == null) {
+            return;
+        }
+        final AtlasGeometry.Sample s = g.sample(v.ox + mx / v.k, v.oz + my / v.k);
+        if (!s.land()) {
+            unpin();
+            return;
+        }
+        NameEdit.cancel();
+        final boolean continent = v.k < CONTINENT_ZOOM;
+        pinned = new Pin(s.plate().i(), s.plate().j(), s.region(), continent, (int) mx, (int) my);
+        if (continent) {
+            ClientAtlas.requestStats(s.plate().i(), s.plate().j());
+        }
+    }
+
+    private static void unpin() {
+        NameEdit.cancel();
+        pinned = null;
+        tab = null;
+    }
+
+    // True when the press belongs to Xaero rather than to the map under it: a button or dropdown,
+    // the right-click menu (a left click while it is open picks an option or closes it), or the
+    // waypoint and player side menus. The private fields are looked up by name and ignored if gone.
+    private static boolean overXaeroUi(Screen screen, double mx, double my) {
+        if (screen.getChildAt(mx, my).isPresent()) {
+            return true;
+        }
+        return XAERO_RIGHT_CLICK_MENU.get(screen) != null
+                || Boolean.TRUE.equals(XAERO_OVER_WAYPOINTS.get(screen))
+                || Boolean.TRUE.equals(XAERO_OVER_PLAYERS.get(screen));
+    }
+
+    private static final Peek XAERO_RIGHT_CLICK_MENU = new Peek("rightClickMenu");
+    private static final Peek XAERO_OVER_WAYPOINTS = new Peek("overWaypointsMenu");
+    private static final Peek XAERO_OVER_PLAYERS = new Peek("overPlayersMenu");
+
+    private static final class Peek {
+        private final Field field;
+
+        Peek(String name) {
+            Field f = null;
+            try {
+                f = GuiMap.class.getDeclaredField(name);
+                f.setAccessible(true);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                Atlas.LOGGER.warn("[atlas] Xaero's GuiMap has no field {}; map clicks may pin through it", name);
+            }
+            field = f;
+        }
+
+        Object get(Object target) {
+            try {
+                return field == null ? null : field.get(target);
+            } catch (ReflectiveOperationException e) {
+                return null;
+            }
+        }
+    }
+
+    // ---- drawing -------------------------------------------------------------------------
+
+    private static void drawLabels(GuiGraphics gg, Font font, AtlasGeometry g, double k, double ox, double oz,
+            int w, int h) {
+        final boolean continents = k < CONTINENT_ZOOM;
+        final double x0 = ox;
+        final double z0 = oz;
+        final double x1 = ox + w / k;
+        final double z1 = oz + h / k;
+        for (int i = g.cellOf(x0) - 1; i <= g.cellOf(x1) + 1; i++) {
+            for (int j = g.cellOf(z0) - 1; j <= g.cellOf(z1) + 1; j++) {
+                final AtlasGeometry.Plate p = g.plate(i, j);
+                if (!p.exists()) {
+                    continue;
+                }
+                if (continents) {
+                    final RegionInfo info = ClientAtlas.info(i, j, 0);
+                    if (info != null) {
+                        label(gg, font, info.continent().toUpperCase(), (p.cx() - ox) * k, (p.cz() - oz) * k,
+                                2.0f, 0xFFF2D27A, w, h);
+                    }
+                    continue;
+                }
+                for (int r = 0; r < p.regionCount(); r++) {
+                    final double sx = (p.regionX(r) - ox) * k;
+                    final double sz = (p.regionZ(r) - oz) * k;
+                    if (sx < -200 || sz < -50 || sx > w + 200 || sz > h + 50) {
+                        continue;
+                    }
+                    final RegionInfo info = ClientAtlas.info(i, j, r);
+                    if (info != null) {
+                        label(gg, font, info.name(), sx, sz, 1.25f, 0xFFFFFFFF, w, h);
+                    }
+                }
+            }
+        }
+    }
+
+    private static void label(GuiGraphics gg, Font font, String text, double sx, double sz, float size, int colour,
+            int w, int h) {
+        final float tw = font.width(text) * size;
+        if (sx + tw / 2 < 0 || sx - tw / 2 > w || sz < -20 || sz > h + 20) {
+            return;
+        }
+        gg.pose().pushPose();
+        gg.pose().translate((float) sx, (float) sz, 0);
+        gg.pose().scale(size, size, 1);
+        gg.drawString(font, text, -font.width(text) / 2, -4, colour, true);
+        gg.pose().popPose();
+    }
+
+    // Just the region's name in a small box by the mouse; a click opens the rest.
+    private static void drawHoverName(GuiGraphics gg, Font font, AtlasGeometry g, double wx, double wz, int mx,
+            int my, int w, int h) {
+        final AtlasGeometry.Sample s = g.sample(wx, wz);
+        if (!s.land()) {
+            return;
+        }
+        final RegionInfo info = ClientAtlas.info(s.plate().i(), s.plate().j(), s.region());
+        if (info == null) {
+            return;
+        }
+        final String title = info.name();
+        final int cw = font.width(title) + 8;
+        final int ch = 13;
+        int x = mx + 12;
+        int y = my + 8;
+        if (x + cw > w) {
+            x = mx - 12 - cw;
+        }
+        if (y + ch > h) {
+            y = my - 8 - ch;
+        }
+        gg.fill(x, y, x + cw, y + ch, 0xD0141414);
+        gg.drawString(font, title, x + 4, y + 3, 0xFFFFFFFF, true);
+    }
+
+    // ---- the probe renderer ------------------------------------------------------------
+
+    static final class Context {
+    }
+
+    static final class Provider extends ElementRenderProvider<Object, Context> {
+        @Override
+        public void begin(ElementRenderLocation location, Context ctx) {
+        }
+
+        @Override
+        public boolean hasNext(ElementRenderLocation location, Context ctx) {
+            return false;
+        }
+
+        @Override
+        public Object getNext(ElementRenderLocation location, Context ctx) {
+            return null;
+        }
+
+        @Override
+        public void end(ElementRenderLocation location, Context ctx) {
+        }
+    }
+
+    static final class Reader extends ElementReader<Object, Context, Probe> {
+        @Override public boolean isHidden(Object e, Context c) { return true; }
+        @Override public double getRenderX(Object e, Context c, float pt) { return 0; }
+        @Override public double getRenderZ(Object e, Context c, float pt) { return 0; }
+        @Override public boolean isOnScreen(Object e, double cameraX, double cameraZ, int width, int height,
+                double scale, double screenSizeBasedScale, double dimDiv, Context c, float pt) { return false; }
+        @Override public boolean isInteractable(ElementRenderLocation location, Object e) { return false; }
+        @Override public int getInteractionBoxLeft(Object e, Context c, float pt) { return 0; }
+        @Override public int getInteractionBoxRight(Object e, Context c, float pt) { return 0; }
+        @Override public int getInteractionBoxTop(Object e, Context c, float pt) { return 0; }
+        @Override public int getInteractionBoxBottom(Object e, Context c, float pt) { return 0; }
+        @Override public int getRenderBoxLeft(Object e, Context c, float pt) { return 0; }
+        @Override public int getRenderBoxRight(Object e, Context c, float pt) { return 0; }
+        @Override public int getRenderBoxTop(Object e, Context c, float pt) { return 0; }
+        @Override public int getRenderBoxBottom(Object e, Context c, float pt) { return 0; }
+        @Override public int getLeftSideLength(Object e, Minecraft mc) { return 0; }
+        @Override public String getMenuName(Object e) { return ""; }
+        @Override public String getFilterName(Object e) { return ""; }
+        @Override public int getMenuTextFillLeftPadding(Object e) { return 0; }
+        @Override public int getRightClickTitleBackgroundColor(Object e) { return 0; }
+        @Override public boolean shouldScaleBoxWithOptionalScale() { return false; }
+    }
+
+    static final class Probe extends ElementRenderer<Object, Context, Probe> {
+        Probe() {
+            super(new Context(), new Provider(), new Reader());
+        }
+
+        @Override
+        public boolean shouldBeDimScaled() {
+            return false;
+        }
+
+        @Override
+        public boolean shouldRender(ElementRenderLocation location, boolean shadowPass) {
+            return location == ElementRenderLocation.WORLD_MAP && !shadowPass;
+        }
+
+        @Override
+        public void preRender(ElementRenderInfo info, MultiBufferSource.BufferSource buffers,
+                MultiTextureRenderTypeRendererProvider rendererProvider, boolean shadowPass) {
+            frame = new Frame(info.scale, info.mouseX, info.mouseZ,
+                    info.mapDimension == null || info.mapDimension == Level.OVERWORLD);
+        }
+
+        @Override
+        public void postRender(ElementRenderInfo info, MultiBufferSource.BufferSource buffers,
+                MultiTextureRenderTypeRendererProvider rendererProvider, boolean shadowPass) {
+        }
+
+        @Override
+        public void renderElementShadow(Object e, boolean hovered, float optionalScale, double partialX,
+                double partialY, ElementRenderInfo info, GuiGraphics gg, MultiBufferSource.BufferSource buffers,
+                MultiTextureRenderTypeRendererProvider rendererProvider) {
+        }
+
+        @Override
+        public boolean renderElement(Object e, boolean hovered, double depth, float optionalScale, double partialX,
+                double partialY, ElementRenderInfo info, GuiGraphics gg, MultiBufferSource.BufferSource buffers,
+                MultiTextureRenderTypeRendererProvider rendererProvider) {
+            return false;
+        }
+    }
+}

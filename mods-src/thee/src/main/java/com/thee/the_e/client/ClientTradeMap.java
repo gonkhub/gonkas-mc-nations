@@ -1,0 +1,32 @@
+package com.thee.the_e.client;
+
+import java.util.List;
+
+import com.thee.the_e.caravan.TradeMapNetwork;
+
+// The trade routes and shipments the server last sent for the world map (thee 1.51.0, #33).
+//
+// Data only, no client classes: the payload handler that fills it is registered on both sides, so
+// nothing client-only may be dragged onto a dedicated server by a stray load of this class. The
+// drawing is client/XaeroRouteLayer.
+public final class ClientTradeMap {
+
+    private static volatile List<TradeMapNetwork.Line> lines = List.of();
+    private static volatile List<TradeMapNetwork.Marker> markers = List.of();
+
+    private ClientTradeMap() {
+    }
+
+    public static void accept(List<TradeMapNetwork.Line> nextLines, List<TradeMapNetwork.Marker> nextMarkers) {
+        lines = List.copyOf(nextLines);
+        markers = List.copyOf(nextMarkers);
+    }
+
+    public static List<TradeMapNetwork.Line> lines() {
+        return lines;
+    }
+
+    public static List<TradeMapNetwork.Marker> markers() {
+        return markers;
+    }
+}

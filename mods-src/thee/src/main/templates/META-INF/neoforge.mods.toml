@@ -1,0 +1,78 @@
+# Mod metadata for "the E". The dollar-brace placeholders below are substituted from
+# gradle.properties by the generateModMetadata task; edit them there, not here.
+#
+# Do NOT write a literal dollar-brace with dots inside it anywhere in this file, including in
+# a comment. Gradle runs the whole file through Groovy's template engine, which evaluates
+# every one of them as an expression -- so a comment that merely NAMED the placeholder syntax
+# failed the build with "Unexpected input: '('", and took generateModMetadata (and therefore
+# runServer, and therefore any change to this file) down with it.
+
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+credits="Built against Create, Create: Numismatics and Villager Overhaul."
+authors="jtboyd"
+description='''
+Settlement economy for a Create-based pack. Villages become player-chartered settlements
+with a warehouse, a treasury, a rolling build project, dynamic prices and freight links to
+each other. Villager Overhaul does villages, Numismatics does currency; this is the economic
+brain between them.
+'''
+
+# Tuning lives in datapack JSON (data/thee/market/prices.json, projects/profiles.json,
+# village_production/profiles.json) so it can be /reload-ed on a running server. The
+# NeoForge config spec in com.thee.the_e.Config is deliberately empty.
+
+# The ONE mixin config this mod has, and it is deliberately optional: required=false with
+# defaultRequire=0, so a pack without Structurize (every pack before the nations one, and
+# this project's own dev runtime, where Minecolonies and Structurize are compileOnly) loads
+# with the mixin simply not applying rather than failing to boot.
+#
+# It patches the build tool window so the caravan station appears under Infrastructure in
+# whatever structure pack is selected. The reasoning is in BuildToolInfrastructureMixin; note
+# that it is a CLIENT-side display and placement concern only -- nothing here changes what
+# the server builds.
+[[mixins]]
+config="thee.structurize.mixins.json"
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# Create became a HARD dependency when the Mechanical Broker was added (broker/). Everything
+# else in this mod reaches Create and Numismatics through a ModList guard and works without
+# them, but a kinetic block cannot: MechanicalBrokerBlock extends Create's KineticBlock, so
+# the class is loaded the moment the block registry is populated, long before any guard could
+# run. The pack has always shipped Create -- this only writes down what was already true.
+[[dependencies.${mod_id}]]
+    modId="create"
+    type="required"
+    versionRange="[6.0.0,7.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Numismatics stays OPTIONAL on purpose. Nothing here loads one of its classes without asking
+# NumismaticsIntegration.isAvailable() first, including the Broker, which simply reports that
+# it has no currency to trade in. Keeping it optional is what lets the settlement registry and
+# the rest of the mod be run in a dev environment without it.
+[[dependencies.${mod_id}]]
+    modId="numismatics"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"

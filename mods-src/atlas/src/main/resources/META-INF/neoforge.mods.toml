@@ -1,0 +1,46 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "All Rights Reserved"
+
+[[mods]]
+modId = "atlas"
+version = "1.7.0"
+displayName = "Atlas"
+authors = "gonk"
+description = '''
+Named continents, each cut into a few regions. Every region rolls its own climate, stone, ores,
+wild plants, trees and mobs, and Xaero's World Map shows the names and, on hover, what each region
+holds.
+'''
+
+[[mixins]]
+config = "atlas.mixins.json"
+
+# Optional: only applies when Mob Champions is installed.
+[[mixins]]
+config = "atlas.compat.mixins.json"
+
+[[accessTransformers]]
+file = "META-INF/accesstransformer.cfg"
+
+[[dependencies.atlas]]
+modId = "neoforge"
+type = "required"
+versionRange = "[21.1,)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.atlas]]
+modId = "minecraft"
+type = "required"
+versionRange = "[1.21.1,1.22)"
+ordering = "NONE"
+side = "BOTH"
+
+# The map layer draws on Xaero's World Map when it is installed; without it, /atlas still works.
+[[dependencies.atlas]]
+modId = "xaeroworldmap"
+type = "optional"
+versionRange = "*"
+ordering = "NONE"
+side = "CLIENT"

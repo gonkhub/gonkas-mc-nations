@@ -1,0 +1,119 @@
+package com.thee.the_e.market;
+
+import java.util.UUID;
+
+import com.thee.the_e.nation.Nation;
+import com.thee.the_e.nation.NationService;
+
+// The one question every shelved money path asks (thee 1.47.0, #11). See MarketConfig.Economy
+// for what the switch covers and why it is off. Every guarded call site goes through here, so
+// `grep Economy.` lists exactly what comes back when `economy.enabled` is set to true.
+public final class Economy {
+
+    private Economy() {
+    }
+
+    // TEST ONLY: the scenario harness forces the answer for the length of one scenario, so the
+    // money paths stay covered while shipped config has them off, and #11's own scenario runs
+    // with them off whatever an operator set. Null - always, outside `withEconomy` - defers to
+    // config. Server-thread only, like every scenario.
+    private static Boolean testOverride;
+
+    // Is the money economy running? False by default: treasuries and coin trade are shelved.
+    public static boolean enabled() {
+        final Boolean forced = testOverride;
+        return forced != null ? forced : MarketData.config().economy().enabled();
+    }
+
+    // Runs `body` with the economy forced on or off, restoring whatever was there before even
+    // if it throws. For test scenarios only.
+    public static void withEconomy(boolean enabled, Runnable body) {
+        final Boolean previous = testOverride;
+        testOverride = enabled;
+        try {
+            body.run();
+        } finally {
+            testOverride = previous;
+        }
+    }
+
+    // Does trade between these two settlements go free - no price, no freight, no toll, no
+    // treasury check? Always, while money is shelved; otherwise only inside one nation, which
+    // is the rule thee 1.45.0 introduced and the one that comes back with the switch.
+    //
+    // Since 1.50.0 (#32) the inside-a-nation half needs `economy.nations` as well: money came
+    // back, nation mechanics did not.
+    public static boolean freeBetween(Iterable<Nation> nations, UUID a, UUID b) {
+        return !enabled() || (nationsMechanical() && NationService.sameNation(nations, a, b));
+    }
+
+    // Does nation membership carry mechanical weight (pooled research, leases, seat rights, free
+    // trade inside the nation)? Only with money running AND `economy.nations` on (1.50.0, #32).
+    // A scenario that forces the economy forces this the same way, so the nation scenarios
+    // written while the two were one switch keep testing what they were written to test.
+    public static boolean nationsMechanical() {
+        final Boolean forced = testOverride;
+        if (forced != null) {
+            return forced;
+        }
+        return enabled() && MarketData.config().economy().nations();
+    }
+
+    // ---- where money comes from and where it goes (1.50.0, #32) -------------------------
+
+    // Pays the seller for goods that have reached their buyer, and returns what was credited.
+    //
+    // THE ONE PLACE a completed sale turns into money for the seller, so the fee and the mint
+    // cannot drift apart between caravans, trains and boats:
+    //   - `freight` is the haul's charge and goes over whole: it pays for carrying, not goods.
+    //   - the goods payment loses `market_fee`, which nobody receives. That is the sink.
+    //   - on top, `mint_fraction` of the goods payment is created, up to `mint_daily_cap` per
+    //     seller per day (TradeNetworkData keeps the tally). New money only ever appears here,
+    //     on goods that reached a buyer whose colony asked for them.
+    // The buyer paid goods + freight at dispatch; nothing here touches the buyer.
+    public static long settleSale(net.minecraft.server.MinecraftServer server,
+            com.thee.the_e.settlement.SettlementData data, com.thee.the_e.settlement.Settlement seller,
+            long goodsPayment, long freight, long gameTime) {
+        if (goodsPayment <= 0L && freight <= 0L) {
+            return 0L;
+        }
+        final MarketConfig.Economy config = MarketData.config().economy();
+        final long fee = Math.round(Math.max(0L, goodsPayment) * clamp01(config.marketFee()));
+        final long minted = com.thee.the_e.caravan.TradeNetworkData.get(server).mint(seller.id(),
+                Math.round(Math.max(0L, goodsPayment) * Math.max(0.0D, config.mintFraction())),
+                config.mintDailyCap(), gameTime);
+        final long credited = Math.max(0L, goodsPayment - fee) + Math.max(0L, freight) + minted;
+        seller.addTreasury(credited);
+        com.thee.the_e.stock.StationStats.earned(data, seller.id(), credited);
+        return credited;
+    }
+
+    // The founding grant, once per colony with a station (1.50.0, #32). Existing colonies get it
+    // the first time this runs after the update; TradeNetworkData remembers who has had it, so a
+    // restart, a broken and rebuilt station or a colony that leaves and rejoins a nation never
+    // pays twice.
+    public static void grantFounders(net.minecraft.server.MinecraftServer server,
+            com.thee.the_e.settlement.SettlementData data) {
+        if (!enabled()) {
+            return;
+        }
+        final long grant = MarketData.config().economy().foundingGrant();
+        if (grant <= 0L) {
+            return;
+        }
+        final com.thee.the_e.caravan.TradeNetworkData network = com.thee.the_e.caravan.TradeNetworkData.get(server);
+        for (com.thee.the_e.settlement.Settlement settlement : data.all()) {
+            if (!data.hasStation(settlement) || !network.markGranted(settlement.id())) {
+                continue;
+            }
+            settlement.addTreasury(grant);
+            data.setDirty();
+            com.thee.the_e.theE.LOGGER.info("[{}] founding grant: {} received {} spurs",
+                    com.thee.the_e.theE.MODID, settlement.name(), grant);
+        }
+    }
+
+    private static double clamp01(double value) {
+        return Math.max(0.0D, Math.min(1.0D, value));
+    }
+}

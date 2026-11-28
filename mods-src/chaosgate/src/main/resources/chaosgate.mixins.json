@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gonk.chaosgate.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MobChampionBuilderMixin",
+    "MonsterScalingSystemMixin",
+    "RareBuffSystemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

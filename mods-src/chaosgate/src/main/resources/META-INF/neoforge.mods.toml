@@ -1,0 +1,46 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+
+[[mods]]
+modId="chaosgate"
+version="1.0.0"
+displayName="Chaos Gate"
+authors="gonk"
+description='''
+Keeps the pack's distance-independent mob buffs away from spawn, so the only route to an absurd
+mob is Far From Home's distance scaling. Gates Far From Home's rare monster roll, stops its
+base-health rewrite from clamping hand-tuned mod bosses at vanilla's 1024 ceiling, and caps
+MobChampions rank by distance.
+'''
+
+[[mixins]]
+config="chaosgate.mixins.json"
+
+[[dependencies.chaosgate]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.0,21.2)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.chaosgate]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.chaosgate]]
+    modId="farfromhome"
+    type="required"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.chaosgate]]
+    modId="mobchampions"
+    type="required"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"

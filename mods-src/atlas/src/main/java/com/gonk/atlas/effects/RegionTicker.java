@@ -1,0 +1,232 @@
+package com.gonk.atlas.effects;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.net.AtlasNetwork;
+import com.gonk.atlas.roll.Effects;
+import com.gonk.atlas.roll.RegionRolls;
+import com.gonk.atlas.server.RegionInfoService;
+import com.gonk.atlas.world.WorldgenState;
+
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+// Region hazards and boons, live (#40). Once a second per player it works out the region the
+// player stands in, and when that changes it tells them (and their client, for fog and boats)
+// what the new region does. Then the boons run, and - unless the player is protected - the hazards.
+//
+// PROTECTED, so a hazard can never feel like a cheap shot:
+//   creative and spectator players
+//   the first 10 seconds after joining, respawning, changing dimension or teleporting
+//   inside a MineColonies colony's borders (home is safe)
+//   sleeping
+// Hazards that deal damage check their counter first every time (Hazards), and no two of them stack
+// on one player in the same second: once one has hurt the player, the rest wait for the next.
+//
+// Continents frozen on the LEGACY rules (#39) have Effects.NONE everywhere, so nothing here ever
+// runs on land generated before atlas 1.6.0.
+public final class RegionTicker {
+    static final int GRACE_TICKS = 200;
+
+    static final class State {
+        long graceUntil;
+        long regionKey = Long.MIN_VALUE;
+        Effects effects = Effects.NONE;
+        String regionName = "";
+        int scorch;
+        int seconds;
+        boolean freezing;
+        boolean hurtThisSecond;
+        final Set<String> warned = new HashSet<>();
+    }
+
+    private static final Map<UUID, State> STATES = new ConcurrentHashMap<>();
+
+    private RegionTicker() {
+    }
+
+    static State state(ServerPlayer p) {
+        return STATES.computeIfAbsent(p.getUUID(), k -> new State());
+    }
+
+    // The effects where a player stands right now (as of the last once-a-second check).
+    public static Effects effectsOf(ServerPlayer p) {
+        final State s = STATES.get(p.getUUID());
+        return s == null ? Effects.NONE : s.effects;
+    }
+
+    public static String regionNameOf(ServerPlayer p) {
+        final State s = STATES.get(p.getUUID());
+        return s == null ? "" : s.regionName;
+    }
+
+    public static void onTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !(p.level() instanceof ServerLevel level)) {
+            return;
+        }
+        final State s = state(p);
+        // Freezing builds every tick: vanilla thaws 2 ticks of frost per tick out of powder snow,
+        // so +3 and +2 alternately is a net half a tick of frost per tick - fully frozen after
+        // about 14 seconds, with the frost overlay creeping in the whole time.
+        if (s.freezing && p.canFreeze()) {
+            final int add = (p.tickCount & 1) == 0 ? 3 : 2;
+            p.setTicksFrozen(Math.min(p.getTicksRequiredToFreeze() + 20, p.getTicksFrozen() + add));
+        }
+        if ((level.getGameTime() + p.getId()) % 20 != 0) {
+            return;
+        }
+        s.seconds++;
+        s.hurtThisSecond = false;
+        update(p, level, s);
+        Boons.tick(p, level, s);
+        Wanderers.tick(p, level, s.effects);
+        if (protectedNow(p, level, s)) {
+            s.freezing = false;
+            s.scorch = 0;
+            return;
+        }
+        Hazards.tick(p, level, s);
+    }
+
+    private static void update(ServerPlayer p, ServerLevel level, State s) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final RegionRolls rolls = WorldgenState.rolls();
+        long key = Long.MIN_VALUE + 1;
+        Effects effects = Effects.NONE;
+        AtlasGeometry.Sample sample = null;
+        if (g != null && rolls != null && level.dimension() == Level.OVERWORLD) {
+            sample = g.sample(p.getX(), p.getZ());
+            if (sample.plate() != null && sample.d() < 1.05) {
+                key = ((long) sample.plate().i() << 40) ^ ((long) sample.plate().j() << 8) ^ sample.region();
+                effects = rolls.roll(sample.plate(), sample.region()).effects();
+            }
+        }
+        if (key == s.regionKey) {
+            return;
+        }
+        final Effects before = s.effects;
+        s.regionKey = key;
+        s.effects = effects;
+        s.regionName = sample != null && sample.plate() != null && sample.d() < 1.05
+                ? RegionInfoService.info(p.server, sample.plate(), sample.region()).name() : "";
+        s.freezing = false;
+        s.scorch = 0;
+        Boons.changed(p, before, effects);
+        PacketDistributor.sendToPlayer(p, new AtlasNetwork.Here(effects.hazards(), effects.boons()));
+        announce(p, s);
+    }
+
+    // On entering a region with hazards or boons: a line on the action bar every time, and the
+    // full explanation in chat the first time this session.
+    private static void announce(ServerPlayer p, State s) {
+        final List<String> hazards = s.effects.hazards();
+        final List<String> boons = s.effects.boons();
+        if (hazards.isEmpty() && boons.isEmpty()) {
+            return;
+        }
+        final StringBuilder bar = new StringBuilder();
+        for (String id : hazards) {
+            final EffectInfo.Info info = EffectInfo.get(id);
+            if (info != null) {
+                bar.append(bar.isEmpty() ? "" : ", ").append(info.name());
+            }
+        }
+        if (!bar.isEmpty()) {
+            p.displayClientMessage(Component.literal(s.regionName + ": " + bar).withStyle(ChatFormatting.GOLD), true);
+        }
+        for (String id : hazards) {
+            final EffectInfo.Info info = EffectInfo.get(id);
+            if (info != null && s.warned.add(id)) {
+                final ChatFormatting colour = switch (info.severity()) {
+                    case PUNISHING -> ChatFormatting.RED;
+                    case MEDIUM -> ChatFormatting.GOLD;
+                    default -> ChatFormatting.YELLOW;
+                };
+                p.sendSystemMessage(Component.literal("⚠ " + info.name() + ": ").withStyle(colour)
+                        .append(Component.literal(info.text()).withStyle(ChatFormatting.GRAY)));
+            }
+        }
+        for (String id : boons) {
+            final EffectInfo.Info info = EffectInfo.get(id);
+            if (info != null && s.warned.add(id)) {
+                p.sendSystemMessage(Component.literal("✦ " + info.name() + ": ").withStyle(ChatFormatting.GREEN)
+                        .append(Component.literal(info.text()).withStyle(ChatFormatting.GRAY)));
+            }
+        }
+    }
+
+    private static boolean protectedNow(ServerPlayer p, ServerLevel level, State s) {
+        if (p.isCreative() || p.isSpectator() || p.isSleeping() || !p.isAlive()) {
+            return true;
+        }
+        if (level.getGameTime() < s.graceUntil) {
+            return true;
+        }
+        return ModList.get().isLoaded("minecolonies") && Colonies.inColony(level, p);
+    }
+
+    static void grace(ServerPlayer p) {
+        final State s = state(p);
+        s.graceUntil = p.level().getGameTime() + GRACE_TICKS;
+        s.regionKey = Long.MIN_VALUE;
+        s.freezing = false;
+        s.scorch = 0;
+    }
+
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) {
+            grace(p);
+        }
+    }
+
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) {
+            grace(p);
+        }
+    }
+
+    public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) {
+            grace(p);
+        }
+    }
+
+    public static void onTeleport(EntityTeleportEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && !(e instanceof EntityTeleportEvent.ChorusFruit)) {
+            grace(p);
+        }
+    }
+
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) {
+            Boons.changed(p, effectsOf(p), Effects.NONE);
+            STATES.remove(p.getUUID());
+        }
+    }
+
+    // Kept apart so MineColonies classes load only when it is installed.
+    static final class Colonies {
+        static boolean inColony(ServerLevel level, ServerPlayer p) {
+            try {
+                return com.minecolonies.api.IMinecoloniesAPI.getInstance().getColonyManager()
+                        .isCoordinateInAnyColony(level, p.blockPosition());
+            } catch (RuntimeException | LinkageError e) {
+                return false;
+            }
+        }
+    }
+}

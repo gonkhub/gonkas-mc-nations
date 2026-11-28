@@ -1,0 +1,18 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.gonk.atlas.compat",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "com.gonk.atlas.compat.CompatPlugin",
+  "mixins": [
+    "BasinSpringsMixin",
+    "BoilerHeatMixin",
+    "ChampionBoostMixin",
+    "TideHookMixin",
+    "WaterWheelBoonMixin",
+    "WindmillBoonMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

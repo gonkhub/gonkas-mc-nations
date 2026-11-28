@@ -1,0 +1,49 @@
+{
+  "_comment": "Bulk goods a colony's station offers for export on its own (thee 1.50.0, gonkhub/gonkas-mc-nations#32): stone, wood, ore and crops. Whatever the colony's Warehouse holds above the reserve (StationService.AUTO_RESERVE) is fetched up to the station and sold to whoever asks, with no export quota set. A quota the player sets for an item replaces the automatic amount. Items the colony itself has open requests for are never exported automatically. The c: tags are optional so the file loads whatever mods are present.",
+  "replace": false,
+  "values": [
+    "#minecraft:logs",
+    "#minecraft:planks",
+    "#minecraft:sand",
+    {
+      "id": "#c:stones",
+      "required": false
+    },
+    {
+      "id": "#c:cobblestones",
+      "required": false
+    },
+    {
+      "id": "#c:ores",
+      "required": false
+    },
+    {
+      "id": "#c:raw_materials",
+      "required": false
+    },
+    {
+      "id": "#c:crops",
+      "required": false
+    },
+    "minecraft:cobblestone",
+    "minecraft:stone",
+    "minecraft:granite",
+    "minecraft:diorite",
+    "minecraft:andesite",
+    "minecraft:deepslate",
+    "minecraft:cobbled_deepslate",
+    "minecraft:tuff",
+    "minecraft:calcite",
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    "minecraft:gravel",
+    "minecraft:clay_ball",
+    "minecraft:wheat",
+    "minecraft:carrot",
+    "minecraft:potato",
+    "minecraft:beetroot",
+    "minecraft:sugar_cane",
+    "minecraft:pumpkin",
+    "minecraft:melon"
+  ]
+}

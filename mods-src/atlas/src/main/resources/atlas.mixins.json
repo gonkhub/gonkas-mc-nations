@@ -1,0 +1,27 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gonk.atlas.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "BiomeFilterMixin",
+    "BoatMixin",
+    "BrewingStandMixin",
+    "ChunkGeneratorMixin",
+    "ClimateParameterListMixin",
+    "ConfiguredFeatureMixin",
+    "FishingHookMixin",
+    "LocalMobCapCalculatorMixin",
+    "MobCountsAccessor",
+    "MultiNoiseBiomeSourceAccessor",
+    "MultiNoiseBiomeSourceMixin",
+    "NaturalSpawnerMixin",
+    "NoiseBasedChunkGeneratorMixin",
+    "PlacedFeatureMixin",
+    "SpawnStateMixin",
+    "StructureGateMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

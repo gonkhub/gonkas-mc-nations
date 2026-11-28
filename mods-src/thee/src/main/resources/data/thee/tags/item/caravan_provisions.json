@@ -1,0 +1,11 @@
+{
+  "_comment": "Extra items a caravan may be provisioned with, ON TOP OF anything carrying a vanilla FOOD data component (CaravanService.isProvision checks both). This tag exists because the FOOD component alone was too narrow to describe what a farming village actually has on the shelf: grain and milk are provisions in every sense that matters, and neither is an edible ITEM in 1.21. Observed live: a Hamlet holding 44 goods and 2,410 items - 981 of them hay_block - could not provision a single caravan, and five staged jobs froze for up to 17 in-game days holding 410 items and 22,090 spurs. Add to this tag rather than widening the code predicate.",
+  "_comment_seeds": "SEEDS REMOVED 2026-08-22, on the user's explicit instruction that things which are not actually edible are not valid provisions. The line drawn is grain versus seed stock: wheat and hay are what bread is made of and what every animal on the farm eats, so a wagon loaded with them is provisioned; wheat/beetroot/melon/pumpkin seeds are what you PLANT to get food a season later, and nobody has ever crossed a continent eating them. They were only ever here because the deadlock above needed fixing quickly and they happened to be sitting on the same shelves.",
+  "_comment_villagers": "This tag is what fuels a WAGON, which is broader than what feeds a person: hay and wheat count here. The famine price (market.Famine) does not read this tag or the ledger at all; it reads Minecolonies citizen saturation.",
+  "replace": false,
+  "values": [
+    "minecraft:hay_block",
+    "minecraft:wheat",
+    "minecraft:milk_bucket"
+  ]
+}
