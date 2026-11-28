@@ -1,0 +1,32 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.gonk.omnifix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "MobChampionsEarlySpawnMixin",
+    "MinecoloniesMultipleColoniesMixin",
+    "CitadelPropertiesBidirectionalMixin",
+    "FarFromHomeBandsMixin",
+    "MinecoloniesInertBuilderResourcesMixin",
+    "MinecoloniesInertStructureAIMixin",
+    "MinecoloniesInertPlacementMixin",
+    "MinecoloniesInertBuilderHutMixin",
+    "MinecoloniesInertWarehouseMixin",
+    "MinecoloniesInertWarehouseCountMixin",
+    "MinecoloniesInertWarehouseScanMixin",
+    "CreateContraptionCollisionGuardMixin",
+    "ThaumChampionScaleMixin",
+    "ThaumWarriorChampionScaleMixin",
+    "ThaumChampionRollMixin",
+    "MobChampionsRollMixin",
+    "FarFromHomeRareBuffOnceMixin"
+  ],
+  "client": [
+    "PonderStoryboardGuardMixin",
+    "TravelersBackpackScreenKeyMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.gonk.omnifix.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "OmniSpeedControllerBEMixin",
+    "WindmillAltitudeBonusMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
