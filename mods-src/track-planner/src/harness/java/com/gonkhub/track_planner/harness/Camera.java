@@ -147,15 +147,25 @@ public final class Camera {
         if (planStart == null) {
             planStart = new double[]{v.camX() - 110, v.camZ() + 50};
             planGoal = new double[]{v.camX() + 95, v.camZ() - 95};
+            System.out.printf("[camera] planning on the map from %.0f, %.0f to %.0f, %.0f%n", planStart[0], planStart[1], planGoal[0], planGoal[1]);
         }
         boolean first = stepWait == 0;  // actions run once, on a phase's first tick; the wait follows
         switch (mapPhase) {
-            // the signals button: off -> on
-            case 6 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.SIGNALS_Y + 7); step(15); }
+            // folded: only the rail button; clicking it turns planning on and opens the options below it
+            case 6 -> {
+                if (first) {
+                    Screenshot.grab(mc.gameDirectory, "map_plan_folded.png", mc.getMainRenderTarget(), msg -> {});
+                    System.out.println("[camera] map_plan_folded (planning off: one button)");
+                }
+                mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.BUTTON_Y + 7); step(15);
+            }
             case 7 -> { if (first) click(mc); step(10); }
+            // the signals button: off -> on
+            case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.SIGNALS_Y + 7); step(15); }
+            case 9 -> { if (first) click(mc); step(10); }
             // the double-track button once: single -> second line on the right
-            case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
-            case 9 -> {
+            case 10 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
+            case 11 -> {
                 if (first) { click(mc); linesBefore = com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size(); }
                 step(10);
                 if (stepWait == 1) {
@@ -163,8 +173,6 @@ public final class Camera {
                     System.out.println("[camera] map_plan_0 (double track button clicked)");
                 }
             }
-            case 10 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.BUTTON_Y + 7); step(15); }
-            case 11 -> { if (first) click(mc); step(15); }
             case 12 -> { mouseTo(mc, v.screenX(planStart[0]), v.screenY(planStart[1])); step(10); }
             case 13 -> { if (first) click(mc); step(10); }
             case 14 -> {
@@ -196,6 +204,13 @@ public final class Camera {
                         + "; signals planned on the newest two lines: " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().stream()
                                 .sorted(java.util.Comparator.comparingInt(com.gonkhub.track_planner.client.GhostTrackRenderer.Line::id).reversed()).limit(2)
                                 .mapToInt(l -> l.signals().size()).sum() + ")");
+                step(5);
+            }
+            // planning off again (right-click with no start): the options fold back into the rail button, with marks
+            case 20 -> { if (first) { mouseTo(mc, mc.getWindow().getGuiScaledWidth() / 2.0, mc.getWindow().getGuiScaledHeight() / 2.0); click(mc, 1); } step(20); }
+            case 21 -> {
+                Screenshot.grab(mc.gameDirectory, "map_plan_folded_marks.png", mc.getMainRenderTarget(), msg -> {});
+                System.out.println("[camera] map_plan_folded_marks (planning off, double track and signals still on)");
                 mapPhase = 99;
                 mc.execute(mc::stop);
             }
@@ -220,12 +235,14 @@ public final class Camera {
         } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
     }
 
-    static void click(Minecraft mc) {
+    static void click(Minecraft mc) { click(mc, 0); }
+
+    static void click(Minecraft mc, int button) {
         try {
             var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
             m.setAccessible(true);
-            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, 1, 0);
-            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, 0, 0);
+            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), button, 1, 0);
+            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), button, 0, 0);
             System.out.printf("[camera] clicked at %.0f, %.0f%n", mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
         } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
     }

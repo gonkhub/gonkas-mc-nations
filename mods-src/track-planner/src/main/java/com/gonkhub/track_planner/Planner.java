@@ -51,6 +51,8 @@ public final class Planner {
         public int corridorCells, prefetchChunks, nodesExpanded, realColumns, noiseColumns, estimatedColumns, maxPlacement;
         /** route passes run, the pass whose plan was kept, and sampled points floating past comfortLift */
         public int passes, chosenPass, highFloatFirst, highFloat;
+        /** Moves the route search turned down: outside the corridor, or impossible (a parallel line too close or off its band). */
+        public long offBand, impossible;
         public String failure;
     }
 
@@ -302,8 +304,9 @@ public final class Planner {
                 if (m.dx() * m.dx() + m.dz() * m.dz() > (maxLen - 1) * (maxLen - 1)) continue; // Create's placement length limit
                 int nx = x + m.dx(), nz = z + m.dz();
                 int ci = Math.floorDiv(nx, CELL) - cx0, cj = Math.floorDiv(nz, CELL) - cz0;
-                if (ci < 0 || cj < 0 || ci >= cw || cj >= ch || !band[ci * ch + cj]) continue;
+                if (ci < 0 || cj < 0 || ci >= cw || cj >= ch || !band[ci * ch + cj]) { st.offBand++; continue; }
                 double ng = e[1] + routeCost(x, z, m, true);
+                if (ng == Double.POSITIVE_INFINITY) { st.impossible++; continue; }
                 long nk = key(nx, nz, m.endDir(), sx, sz);
                 if (ng < best.get(nk)) {
                     best.put(nk, ng);
@@ -315,7 +318,7 @@ public final class Planner {
         st.nodesExpanded += expanded;
         st.routeMs += (System.nanoTime() - t1) / 1_000_000;
         if (goalNode == null) {
-            st.failure = "no route found (" + expanded + " nodes)";
+            st.failure = "no route found (" + expanded + " nodes; " + st.offBand + " moves outside the corridor, " + st.impossible + " impossible)";
             return null;
         }
         List<int[]> xz = new ArrayList<>();

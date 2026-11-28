@@ -24,7 +24,9 @@ import java.util.List;
  * train map toggle) turns planning on; then left-click the start, a guide line follows the cursor, and
  * left-click the destination. The server plans it and the new blueprint appears on the map and as ghost
  * track in the world. Right-click drops the start, or turns planning off when there is none.
- * The button below it switches single / double track (second line on the right or left); it starts from the
+ * The option buttons below it only show while planning is on, folding back into the rail button when it is off
+ * (which then shows small marks for whichever options are on). The first switches single / double track (second
+ * line on the right or left); it starts from the
  * Rail Planner in hand and changes that planner too, so the map and the N key agree. The third button turns
  * automatic signals on or off for lines planned here (off to begin with; the Rail Planner itself never plans them).
  */
@@ -42,7 +44,7 @@ public final class MapPlanning {
     static boolean signals;
 
     static boolean overSignals(double mx, double my) {
-        return mx >= BUTTON_X && my >= SIGNALS_Y && mx < BUTTON_X + BUTTON_W && my < SIGNALS_Y + BUTTON_H;
+        return active && mx >= BUTTON_X && my >= SIGNALS_Y && mx < BUTTON_X + BUTTON_W && my < SIGNALS_Y + BUTTON_H;
     }
     /** World x,z of the start, once clicked. */
     static double[] start;
@@ -57,7 +59,7 @@ public final class MapPlanning {
     }
 
     static boolean overDouble(double mx, double my) {
-        return mx >= BUTTON_X && my >= DOUBLE_Y && mx < BUTTON_X + BUTTON_W && my < DOUBLE_Y + BUTTON_H;
+        return active && mx >= BUTTON_X && my >= DOUBLE_Y && mx < BUTTON_X + BUTTON_W && my < DOUBLE_Y + BUTTON_H;
     }
 
     /** Opening the map picks up the double-track setting of the Rail Planner in hand. */
@@ -164,8 +166,22 @@ public final class MapPlanning {
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 2, BUTTON_Y + 4.5f, BUTTON_X + BUTTON_W - 2, BUTTON_Y + 4.5f, 1.5f, fg);
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 2, BUTTON_Y + BUTTON_H - 4.5f, BUTTON_X + BUTTON_W - 2, BUTTON_Y + BUTTON_H - 4.5f, 1.5f, fg);
 
+        // folded: marks on the rail button for the options that are on (a second rail, a red signal arm)
+        if (!active) {
+            if (parallel != 0) {
+                float y = parallel > 0 ? BUTTON_Y + BUTTON_H - 1.2f : BUTTON_Y + 1.2f;
+                XaeroMapOverlay.segment(vc, m, BUTTON_X + 2, y, BUTTON_X + BUTTON_W - 9, y, 1.4f, BLUE);
+            }
+            if (signals) {
+                XaeroMapOverlay.segment(vc, m, BUTTON_X + BUTTON_W - 4, BUTTON_Y + BUTTON_H - 1, BUTTON_X + BUTTON_W - 4, BUTTON_Y + 2, 1.4f, WHITE);
+                XaeroMapOverlay.segment(vc, m, BUTTON_X + BUTTON_W - 4, BUTTON_Y + 2.5f, BUTTON_X + BUTTON_W - 0.5f, BUTTON_Y + 1, 1.6f, 0xFFE05050);
+            }
+        }
+
+        // the option buttons, only while planning is on
+        boolean hoverD = overDouble(mx, my), hoverS = overSignals(mx, my);
+        if (active) {
         // the double-track button: one track, or two with the new second line on its side brighter
-        boolean hoverD = overDouble(mx, my);
         XaeroMapOverlay.quad(vc, m, BUTTON_X, DOUBLE_Y, BUTTON_X, DOUBLE_Y + BUTTON_H, BUTTON_X + BUTTON_W, DOUBLE_Y + BUTTON_H, BUTTON_X + BUTTON_W, DOUBLE_Y,
                 parallel != 0 ? 0xE0203850 : DARK);
         int base = hoverD ? WHITE : GREY;
@@ -179,13 +195,13 @@ public final class MapPlanning {
         }
 
         // the signal button: a little semaphore, post and arm, blue while signals are planned
-        boolean hoverS = overSignals(mx, my);
         XaeroMapOverlay.quad(vc, m, BUTTON_X, SIGNALS_Y, BUTTON_X, SIGNALS_Y + BUTTON_H, BUTTON_X + BUTTON_W, SIGNALS_Y + BUTTON_H, BUTTON_X + BUTTON_W, SIGNALS_Y,
                 signals ? 0xE0203850 : DARK);
         int sc = signals ? BLUE : hoverS ? WHITE : GREY;
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 11, SIGNALS_Y + BUTTON_H - 2, BUTTON_X + 11, SIGNALS_Y + 3, 2f, sc);
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 11, SIGNALS_Y + 4, BUTTON_X + 19, SIGNALS_Y + 2.5f, 2.2f, signals ? 0xFFE05050 : sc);
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 8, SIGNALS_Y + BUTTON_H - 2, BUTTON_X + 14, SIGNALS_Y + BUTTON_H - 2, 2f, sc);
+        }
 
         // while choosing the destination: a straight guide from the start to the cursor
         if (active && start != null) {
@@ -224,8 +240,8 @@ public final class MapPlanning {
                     Component.literal("Click to switch: single, double right, double left").withStyle(s -> s.withColor(GREY)),
                     Component.literal("Double track adds a second line " + TrackPlanner.SPACING + " blocks beside each line").withStyle(s -> s.withColor(GREY))), mx, my);
         if (hover)
-            g.renderComponentTooltip(mc.font, List.of(Component.literal(active ? "Stop planning track" : "Plan track"),
-                    Component.literal("Click the start, then the destination").withStyle(s -> s.withColor(GREY))), mx, my);
+            g.renderComponentTooltip(mc.font, List.of(Component.literal(active ? "Stop planning track" : "Plan track: " + parallelLabel()),
+                    Component.literal(active ? "Click the start, then the destination" : "Options show below while planning").withStyle(s -> s.withColor(GREY))), mx, my);
     }
 
     private MapPlanning() {}
