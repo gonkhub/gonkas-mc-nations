@@ -60,6 +60,8 @@ public final class Harness {
             new Case("j1_join", -500, 500, -200, 700, false),
             new Case("p1_parallel", 600, 300, 1000, 650, false),
             new Case("p2_parallel_hills", -300, -300, -1300, -1100, false),
+            // the map route the camera planned (-182,104 to 24,-42 with spawn at 48,0): it opens with a curve
+            new Case("p3_parallel_curve_start", -230, 104, -24, -42, false),
             // the server stops while a 3 km plan is still loading terrain in the background: it must shut down normally
             new Case("x1_stop_mid_plan", 300, 300, 2800, 1900, false),
             // automatic signals: one line, double track, survival

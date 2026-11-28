@@ -42,12 +42,16 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - The Track Layer has its own look, and only works while it has a redstone signal (its arrow
   lights up). On Create trains, power it before assembling the train, then switch it on and off
   as you drive with Contraption Controls; on Loconautics trains a lever on the car does it.
-- **Automatic signals (prototype):** planned lines get a Create signal every ~80 blocks, 3 blocks
-  beside the track, topped with 3 metal girders and a Steam 'n' Rails semaphore. Double track gets
-  them in pairs on both outsides, set up for right-hand running (each signal on the driver's
-  right). They show as ghost posts and go up as you build: by hand or by a Track Layer, from a
-  signal, 3 girders and a semaphore each. `/trackplan signals <id> off` drops the ones still to
-  go up.
+- **Automatic signals (prototype):** switch them on with the signal button when planning on the
+  world map, and the line gets a Create signal every ~80 blocks, 3 blocks beside the track, topped
+  with 3 metal girders and a Steam 'n' Rails semaphore whose arm reaches over the track. Double
+  track gets them in pairs on both outsides, set up for right-hand running (each signal on the
+  driver's right). They show as ghost posts and go up as you build: by hand or by a Track Layer,
+  from a signal, 3 girders and a semaphore each. `/trackplan signals <id> off` drops the ones still
+  to go up. Lines planned with the Rail Planner itself never get signals.
+- The world map's planning options (double track, signals) fold into the rail button while you
+  aren't planning; small marks on it show which are on.
+- Fixed: double track could fail to plan beside a line with tight back-to-back curves.
 
 
 ## 0.14.2 - 2026-11-28

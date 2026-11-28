@@ -108,7 +108,11 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
         for (Anchor a : anchors) an.add(new IntArrayTag(new int[]{a.x(), a.y(), a.z(), a.dir()}));
         t.put("anchors", an);
         ListTag mv = new ListTag();
-        for (Move m : moves) mv.add(new IntArrayTag(new int[]{m.dir(), Moves.MOVES.get(m.dir()).indexOf(m)}));
+        // a move from the standard set by its index; a straight of any other length (joining track, double track) by its length
+        for (Move m : moves) {
+            int idx = Moves.MOVES.get(m.dir()).indexOf(m);
+            mv.add(new IntArrayTag(idx >= 0 ? new int[]{m.dir(), idx} : new int[]{m.dir(), -1, Math.max(Math.abs(m.dx()), Math.abs(m.dz()))}));
+        }
         t.put("moves", mv);
         t.putDouble("length", length);
         t.putInt("trackItems", trackItems);
@@ -128,7 +132,7 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
         List<Move> moves = new ArrayList<>();
         for (Tag e : t.getList("moves", Tag.TAG_INT_ARRAY)) {
             int[] v = ((IntArrayTag) e).getAsIntArray();
-            moves.add(Moves.MOVES.get(v[0]).get(v[1]));
+            moves.add(v[1] >= 0 ? Moves.MOVES.get(v[0]).get(v[1]) : Moves.straight(v[0], v[2]));
         }
         int[] s = t.getIntArray("start"), g = t.getIntArray("goal");
         List<Signals.Spot> signals = new ArrayList<>();

@@ -198,12 +198,14 @@ public final class Camera {
                 }
             }
             case 19 -> {
+                if (first) {
                 Screenshot.grab(mc.gameDirectory, "map_plan_2.png", mc.getMainRenderTarget(), msg -> {});
                 System.out.println("[camera] map_plan_2 (blueprint arrived: " + (com.gonkhub.track_planner.BlueprintsPayload.version != versionBefore)
                         + "; lines on the map " + linesBefore + " -> " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size()
                         + "; signals planned on the newest two lines: " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().stream()
                                 .sorted(java.util.Comparator.comparingInt(com.gonkhub.track_planner.client.GhostTrackRenderer.Line::id).reversed()).limit(2)
                                 .mapToInt(l -> l.signals().size()).sum() + ")");
+                }
                 step(5);
             }
             // planning off again (right-click with no start): the options fold back into the rail button, with marks

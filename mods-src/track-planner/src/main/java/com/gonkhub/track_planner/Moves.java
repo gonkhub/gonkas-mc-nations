@@ -80,6 +80,16 @@ public final class Moves {
         return new Move(Kind.STRAIGHT, d, u[0] * k, u[1] * k, d, run, maxDy, line(u[0] * k, u[1] * k));
     }
 
+    /** Short straights, 1 to 3 steps: only a parallel line uses them, to line up beside the first one between turns. */
+    public static final List<List<Move>> SHORT = new ArrayList<>();
+    static {
+        for (int d = 0; d < 8; d++) {
+            List<Move> list = new ArrayList<>();
+            for (int k = 1; k <= 3; k++) list.add(straight(d, k));
+            SHORT.add(list);
+        }
+    }
+
     static int[][] line(int x1, int z1) {
         int n = Math.max(Math.abs(x1), Math.abs(z1));
         int[][] s = new int[n][];

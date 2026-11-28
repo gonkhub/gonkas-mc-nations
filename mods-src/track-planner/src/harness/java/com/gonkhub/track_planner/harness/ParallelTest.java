@@ -25,9 +25,20 @@ final class ParallelTest {
         log.printf("first line: %d pieces (%d turns), %.0f blocks%n", a.moves().size(), turns, a.moves().stream().mapToDouble(m -> m.length()).sum());
         for (int side : new int[]{1, -1}) {
             long t0 = System.nanoTime();
-            Planner.Plan b = new Planner(level, Terrain.Mode.PREFETCH, w).planParallel(a, side, 4);
+            Planner pp = new Planner(level, Terrain.Mode.PREFETCH, w);
+            Planner.Plan b = pp.planParallel(a, side, 4);
+            if (b.stats().failure != null) {
+                var a0 = a.anchors().get(0);
+                int[] pu = com.gonkhub.track_planner.Moves.DIR[Math.floorMod(a0.dir() + 2 * side, 8)];
+                int kk = a0.dir() % 2 == 0 ? 4 : 3;
+                log.println("   first anchor " + a0 + "; moves from beside it:" + pp.explainStart(a0.pos().offset(pu[0] * kk, 0, pu[1] * kk), a0.dir()));
+                StringBuilder mv = new StringBuilder();
+                for (var m : a.moves()) mv.append(m.kind()).append(' ').append(m.dir()).append("->").append(m.endDir()).append(", ");
+                log.println("   first line's moves: " + mv);
+            }
             String s = side > 0 ? "right" : "left";
-            if (b.stats().failure != null) { log.println(s + ": FAILED: " + b.stats().failure); continue; }
+            if (b.stats().failure != null) { log.println(s + ": FAILED: " + b.stats().failure + "; first line opens with " + a.moves().get(0).kind() + ", ends with " + a.moves().get(a.moves().size() - 1).kind()); continue; }
+            log.printf("%s line: ends moved %d track blocks along to fit%n", s, b.stats().shiftedEnds);
             log.printf("%s line: %d pieces, planned in %.1f s; starts %s, ends %s (first line %s .. %s)%n", s, b.moves().size(), (System.nanoTime() - t0) / 1e9,
                     b.anchors().get(0).pos().toShortString(), b.anchors().get(b.anchors().size() - 1).pos().toShortString(),
                     a.anchors().get(0).pos().toShortString(), a.anchors().get(a.anchors().size() - 1).pos().toShortString());
@@ -36,6 +47,11 @@ final class ParallelTest {
         Builder.Result ra = Builder.build(level, a, w);
         Planner.Plan b = new Planner(level, Terrain.Mode.PREFETCH, w).planParallel(a, 1, 4);
         if (b.stats().failure != null) return;
+        // a blueprint with short straights survives saving and loading (as across a server restart)
+        var bp = com.gonkhub.track_planner.Blueprint.of(999, "t", null, b, b.anchors().get(0).pos());
+        var back = com.gonkhub.track_planner.Blueprint.load(bp.save());
+        long shorts = b.moves().stream().filter(m -> m.kind() == com.gonkhub.track_planner.Moves.Kind.STRAIGHT && Math.max(Math.abs(m.dx()), Math.abs(m.dz())) < 4).count();
+        log.printf("save and load: %d pieces (%d short straights) back identical: %s%n", b.moves().size(), shorts, same(back.moves(), b.moves()) && back.anchors().equals(b.anchors()));
         Builder.Result rb = Builder.build(level, b, w);
         log.printf("built: first %d placed %d refused; right %d placed %d refused %s%n", ra.placements, ra.refused, rb.placements, rb.refused, rb.refusals);
         Harness.inspect(level, a, real);
@@ -45,6 +61,16 @@ final class ParallelTest {
         Vec3 b0 = Vec3.atBottomCenterOf(b.anchors().get(0).pos()), b1 = Vec3.atBottomCenterOf(b.anchors().get(b.anchors().size() - 1).pos());
         Harness.later.add(() -> Harness.graphCheck(name + " first line", a0, a1, 0));
         Harness.later.add(() -> Harness.graphCheck(name + " second line", b0, b1, 0));
+    }
+
+    /** Same pieces: kind, heading and shape (a move's sample arrays are compared by reference in its record equals). */
+    static boolean same(List<com.gonkhub.track_planner.Moves.Move> x, List<com.gonkhub.track_planner.Moves.Move> y) {
+        if (x.size() != y.size()) return false;
+        for (int i = 0; i < x.size(); i++) {
+            var m = x.get(i); var n = y.get(i);
+            if (m.kind() != n.kind() || m.dir() != n.dir() || m.dx() != n.dx() || m.dz() != n.dz() || m.endDir() != n.endDir() || m.maxDy() != n.maxDy()) return false;
+        }
+        return true;
     }
 
     /** Distance from every point of b to the nearest point of a, and height differences. */
