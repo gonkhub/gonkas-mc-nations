@@ -39,7 +39,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
   (on the right or the left, 4 blocks apart), following the first line's curves and heights.
   On the world map, the button under the rail button switches it too.
 - Building never digs up chests, stations or machines in the way; it tells you to move them.
-- The Track Layer has its own look.
+- The Track Layer has its own look, and only works while it has a redstone signal (its arrow
+  lights up). On Create trains, power it before assembling the train; on Loconautics trains a
+  lever on the car switches it on and off as you drive.
 
 
 ## 0.14.2 - 2026-11-28

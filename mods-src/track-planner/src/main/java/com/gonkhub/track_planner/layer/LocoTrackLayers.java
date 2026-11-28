@@ -23,7 +23,8 @@ import java.util.UUID;
  * on each train car (as Loconautics' own roller patch finds rollers), takes their world position from the
  * car's pose, and builds from that car's storage. Loconautics derails a train that runs off the end of its
  * track, so when the next piece can't be built and is close, the train is held on its brakes until it can.
- * Only registered when Loconautics is installed.
+ * A car's blocks are real blocks there, so redstone on the car works live: an unpowered layer does nothing
+ * (and lets go of any brakes it put on). Only registered when Loconautics is installed.
  */
 public final class LocoTrackLayers {
     /** Trains this class put the brakes on, so it only ever releases its own. */
@@ -44,6 +45,7 @@ public final class LocoTrackLayers {
                 if (storage == null) continue;
                 boolean brake = false, built = false;
                 for (TrackLayerBlockEntity layer : layers) {
+                    if (layer.getLevel() == null || !layer.getLevel().hasNeighborSignal(layer.getBlockPos())) continue;
                     Vec3 at = car.logicalPose().transformPosition(Vec3.atCenterOf(layer.getBlockPos()));
                     TrackLayer.Result r = TrackLayer.step(level, at, train.owner(), storage, train.id());
                     brake |= r.brake();

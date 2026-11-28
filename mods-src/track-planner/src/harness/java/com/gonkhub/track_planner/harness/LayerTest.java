@@ -26,6 +26,19 @@ final class LayerTest {
     static void run(ServerLevel level, BlockPos spawn, String name, int sdx, int sdz, int gdx, int gdz, PrintWriter log) {
         log.println("\n=== track layer case " + name);
         log.println("Create movement behaviour registered for the Track Layer: " + (MovementBehaviour.REGISTRY.get(TrackPlanner.TRACK_LAYER.get()) != null));
+        // the redstone switch: POWERED follows a neighbouring signal
+        BlockPos lp = spawn.offset(3, 5, 3);
+        level.setBlock(lp, TrackPlanner.TRACK_LAYER.get().getStateForPlacement(new net.minecraft.world.item.context.BlockPlaceContext(
+                level, null, net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(TrackPlanner.TRACK_LAYER_ITEM.get()),
+                new net.minecraft.world.phys.BlockHitResult(Vec3.atCenterOf(lp), net.minecraft.core.Direction.UP, lp, false))), 3);
+        var P = com.gonkhub.track_planner.layer.TrackLayerBlock.POWERED;
+        boolean off = level.getBlockState(lp).getValue(P);
+        level.setBlock(lp.east(), net.minecraft.world.level.block.Blocks.REDSTONE_BLOCK.defaultBlockState(), 3);
+        boolean on = level.getBlockState(lp).getValue(P);
+        level.setBlock(lp.east(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        boolean offAgain = level.getBlockState(lp).getValue(P);
+        level.setBlock(lp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+        log.println("redstone: placed " + off + ", redstone block beside it " + on + ", removed " + offAgain);
         Terrain real = new Terrain(level, Terrain.Mode.LOAD_CHUNKS);
         int sx = spawn.getX() + sdx, sz = spawn.getZ() + sdz, gx = spawn.getX() + gdx, gz = spawn.getZ() + gdz;
         BlockPos start = new BlockPos(sx, real.surface(sx, sz) + 1, sz), goal = new BlockPos(gx, real.surface(gx, gz) + 1, gz);
