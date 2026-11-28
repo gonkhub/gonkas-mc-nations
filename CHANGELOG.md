@@ -52,8 +52,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Signals on existing track:** on the world map, switch the planning clicks to existing track (the
   fourth button) and click two points on track that's already built: it gets the same signals, every
   ~80 blocks on the right of trains running from the first point to the second. On double track,
-  signal each line its own way; the second line's signals line up with the first's. Also
-  `/trackplan signals along <from> <to>`.
+  signal each line its own way; the second line's signals line up with the first's. Track that
+  already has its signals is left alone. Also `/trackplan signals along <from> <to>`.
 - The world map's planning options (double track, signals) fold into the rail button while you
   aren't planning; small marks on it show which are on.
 - Fixed: double track could fail to plan beside a line with tight back-to-back curves.
