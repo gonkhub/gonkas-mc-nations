@@ -132,7 +132,7 @@ public final class Camera {
             mapPhase = Boolean.getBoolean("track_planner.cameraMapPlan") ? 8 : 99;
             mapWait = 0;
             if (mapPhase == 99) mc.execute(mc::stop);
-        } else if (mapPhase >= 10 && mapPhase < 99) {
+        } else if (mapPhase >= 8 && mapPhase < 99) {
             planOnMap(mc);
         }
     }
