@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds omnifix-1.13.0.jar. No Gradle: everything on the classpath is already on disk.
+# Rebuilds omnifix-1.14.0.jar. No Gradle: everything on the classpath is already on disk.
 # Run from Git Bash:  sh build.sh
 set -e
 
@@ -33,7 +33,7 @@ MCOL="$NATIONS_MODS/minecolonies-1.1.1420-1.21.1.jar"
 CITADEL="$NATIONS_MODS/citadel-1.21.1-2.7.6.jar"
 FFH="$NATIONS_MODS/farfromhome-1.0.0.jar"
 THAUM="$NATIONS_MODS/thaumaturge-1.21.1-NeoForge-1.1.0.jar"
-ATLAS="$NATIONS_MODS/atlas-1.6.1.jar"
+ATLAS="${ATLAS:-$NATIONS_MODS/atlas-1.6.1.jar}"
 
 # Create ships ponder/flywheel/registrate as nested jars; javac needs them to resolve
 # the Create class hierarchy, so unpack them into build/deps first.
@@ -63,6 +63,6 @@ mkdir -p "$HERE/build/classes" "$HERE/build/jar" "$HERE/build/libs"
 
 cp -r "$HERE/build/classes/." "$HERE/build/jar/"
 cp -r "$HERE/src/main/resources/." "$HERE/build/jar/"
-( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.13.0.jar" . )
+( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.14.0.jar" . )
 
-echo "built: $HERE/build/libs/omnifix-1.13.0.jar"
+echo "built: $HERE/build/libs/omnifix-1.14.0.jar"
