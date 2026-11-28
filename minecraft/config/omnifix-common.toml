@@ -108,3 +108,41 @@
 	#A monster is a Thaumaturge champion or a Mob Champions champion, never both.
 	#Whichever rolls first wins; the other one is skipped for that monster.
 	noDoubleChampions = true
+	#Champions near idle players. A monster that spawns with its nearest player
+	#(within idleRange blocks) having stayed within idleRadius blocks of one spot for
+	#idleMinutes or longer becomes a champion of either mod only idleChampionMultiplier
+	#as often. Aimed at AFK mob farms. Turning, swinging and eating do not reset the
+	#clock; walking out of the radius does. 0 turns this off.
+	# Default: 3
+	# Range: 0 ~ 120
+	idleMinutes = 3
+	#How far (blocks) a player may wander and still count as idle.
+	# Default: 4.0
+	# Range: 0.5 ~ 64.0
+	idleRadius = 4.0
+	#Only a player within this many blocks of the new monster is asked. 128 is the
+	#farthest any player can be from a naturally spawning monster.
+	# Default: 128
+	# Range: 8 ~ 256
+	idleRange = 128
+	#Champion chance multiplier next to an idle player: 0.1 is a tenth, 0 is none,
+	#1 changes nothing.
+	# Default: 0.1
+	# Range: 0.0 ~ 1.0
+	idleChampionMultiplier = 0.1
+
+#Far From Home's distance ore bonus (more drops and XP the further from spawn).
+#Far From Home only gives it to the vanilla ores on its own hard-coded list.
+[farfromhomeOres]
+	#Also give the bonus to every block in the c:ores tag (Create zinc and every other
+	#mod's ores) and in omnifix:far_from_home_extra_ores, at the same tier and rates as
+	#vanilla ores, with the ore's own XP scaled. Blocks in
+	#omnifix:far_from_home_excluded_ores never get it, vanilla ones included. false
+	#gives Far From Home's own vanilla-only list.
+	modOres = true
+	#No bonus when the tool has Silk Touch. Far From Home multiplied the ore block
+	#itself, and the copies could be placed and mined again for another multiplier.
+	noSilkTouchBonus = true
+	#Wear the tool, count the block as mined and use hunger on a bonus ore, as on any
+	#other block. Far From Home cancels the break to drop its own loot, which skipped all three.
+	toolWear = true

@@ -36,6 +36,9 @@ public final class OmniFixConfig {
    public static final ModConfigSpec.IntValue WINDMILL_BONUS_START_Y;
    public static final ModConfigSpec.IntValue WINDMILL_BONUS_FULL_Y;
    public static final ModConfigSpec.DoubleValue WINDMILL_MAX_MULTIPLIER;
+   public static final ModConfigSpec.BooleanValue FFH_MOD_ORES;
+   public static final ModConfigSpec.BooleanValue FFH_NO_SILK_TOUCH_BONUS;
+   public static final ModConfigSpec.BooleanValue FFH_TOOL_WEAR;
 
    static {
       final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -223,6 +226,31 @@ public final class OmniFixConfig {
             .comment("Speed multiplier at fullY. 2.0 means a 16 RPM windmill turns at 32 RPM at the",
                   "top of the world (and 24 RPM about halfway up, around Y 190).")
             .defineInRange("maxMultiplier", 2.0, 1.0, 16.0);
+
+      b.pop();
+
+      // 1.14.0 (#51): see FarFromHomeOresMixin.
+      b.comment("Far From Home's distance ore bonus (more drops and XP the further from spawn).",
+            "Far From Home only gives it to the vanilla ores on its own hard-coded list.")
+            .push("farfromhomeOres");
+
+      FFH_MOD_ORES = b
+            .comment("Also give the bonus to every block in the c:ores tag (Create zinc and every other",
+                  "mod's ores) and in omnifix:far_from_home_extra_ores, at the same tier and rates as",
+                  "vanilla ores, with the ore's own XP scaled. Blocks in",
+                  "omnifix:far_from_home_excluded_ores never get it, vanilla ones included. false",
+                  "gives Far From Home's own vanilla-only list.")
+            .define("modOres", true);
+
+      FFH_NO_SILK_TOUCH_BONUS = b
+            .comment("No bonus when the tool has Silk Touch. Far From Home multiplied the ore block",
+                  "itself, and the copies could be placed and mined again for another multiplier.")
+            .define("noSilkTouchBonus", true);
+
+      FFH_TOOL_WEAR = b
+            .comment("Wear the tool, count the block as mined and use hunger on a bonus ore, as on any",
+                  "other block. Far From Home cancels the break to drop its own loot, which skipped all three.")
+            .define("toolWear", true);
 
       b.pop();
       SPEC = b.build();

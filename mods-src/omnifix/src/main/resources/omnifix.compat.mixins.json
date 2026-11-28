@@ -20,7 +20,8 @@
     "ThaumWarriorChampionScaleMixin",
     "ThaumChampionRollMixin",
     "MobChampionsRollMixin",
-    "FarFromHomeRareBuffOnceMixin"
+    "FarFromHomeRareBuffOnceMixin",
+    "FarFromHomeOresMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",
