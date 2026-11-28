@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.14.3 - 2026-11-28
+
 - Mob Champions are much rarer: about 1 in 31 monsters instead of 1 in 13, and a tenth of
   that near a player who has stood in one spot for 3 minutes, so AFK farms stop being a
   champion source.
