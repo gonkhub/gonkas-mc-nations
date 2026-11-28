@@ -37,6 +37,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
   one with a junction.
 - **Double track:** press N with the Rail Planner to plan every line with a second one beside it
   (on the right or the left, 4 blocks apart), following the first line's curves and heights.
+  On the world map, the button under the rail button switches it too.
 - Building never digs up chests, stations or machines in the way; it tells you to move them.
 - The Track Layer has its own look.
 
