@@ -17,7 +17,13 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- Mob Champions are much rarer: about 1 in 31 monsters instead of 1 in 13, and a tenth of
+  that near a player who has stood in one spot for 3 minutes, so AFK farms stop being a
+  champion source.
+- Champions no longer spawn with Fire Resistance; campfires, lava and Fire Aspect hurt them.
+  Champions already in the world keep it.
+- Far From Home's ore bonus now covers modded ores too, and Silk Touch no longer gets it.
+- A region's card on the world map shows its enemy spawn rate: Low, Normal or High.
 
 
 ## 0.14.2 - 2026-11-28
