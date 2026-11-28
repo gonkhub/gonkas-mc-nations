@@ -1,0 +1,122 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="MIT"
+issueTrackerURL="https://github.com/LopyLuna/Create-Dreams-and-Desires/issues"
+
+[[mods]]
+modId="omnifix"
+version="1.13.0"
+displayName="OmniFix"
+authors="gonk"
+description='''
+Compatibility patches for the gonk server pack.
+
+- Stops Create: Dreams n' Desires' Omni Speed Controller from destroying its attached shafts and
+  cogwheels when a rotation propagation pass lands while the kinetic network is overstressed.
+- Stops a Ponder storyboard that throws from crashing the client when an item is hovered.
+- Stops Traveler's Backpack from crashing on Save and Quit by reading an unloaded server config.
+- Stops Mob Champions from crashing a new world's first boot, when spawn-area structures spawn
+  mobs before its weight table is initialised (1.4.0).
+- Lets a player found more than one MineColonies colony without being told to abandon or
+  delete the first (1.5.0).
+- Stops the Alex's Caves Spelunkery Table and Cave Codex from kicking the player, by letting
+  Citadel's citadel:properties packet travel server-to-client (1.6.0).
+- Replaces Far From Home's linear monster level curve and gear table with distance bands set in
+  omnifix-common.toml, and stops its scaling from compounding on every chunk load (1.7.0).
+- Lets MineColonies Builders use thee's inert cobblestone and inert stone where a blueprint asks
+  for cobblestone or stone. Construction only: every other recipe and colony job still refuses
+  them (1.8.0).
+- Stops a Create contraption whose collision maths goes NaN from crashing the server every tick a
+  player stands near it; that entity is just not pushed for that tick (1.9.0).
+- Create windmills turn faster the higher their bearing sits, up to 2x at the build height
+  (1.10.0, config: windmillAltitude in omnifix-common.toml).
+
+The Apokinetics Kinetic Pylon patches and the "is fully charged" gem filter were cut in 1.3.0,
+when the nations pack dropped Apokinetics. See cut/apokinetics/ in the source.
+'''
+
+[[mixins]]
+config="omnifix.mixins.json"
+
+[[mixins]]
+config="omnifix.compat.mixins.json"
+
+[[dependencies.omnifix]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1.0,21.2)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.omnifix]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1]"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.omnifix]]
+    modId="create"
+    type="required"
+    versionRange="[6.0.0,7.0)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.omnifix]]
+    modId="dndesires"
+    type="required"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Patched opportunistically. omnifix.compat.mixins.json is required=false, so the pack still
+# launches with these removed or updated -- the patch just logs that it could not apply.
+[[dependencies.omnifix]]
+    modId="ponder"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.omnifix]]
+    modId="travelersbackpack"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.omnifix]]
+    modId="mobchampions"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.omnifix]]
+    modId="farfromhome"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.omnifix]]
+    modId="citadel"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.omnifix]]
+    modId="thaumaturge"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+# Read for the starter-continent champion lockout (1.12.0); without it a radius is used.
+[[dependencies.omnifix]]
+    modId="atlas"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
