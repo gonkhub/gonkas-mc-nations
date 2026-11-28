@@ -129,10 +129,10 @@ public final class Camera {
             String screen = mc.screen == null ? "none" : mc.screen.getClass().getName();
             Screenshot.grab(mc.gameDirectory, "map_1.png", mc.getMainRenderTarget(), msg -> {});
             System.out.println("[camera] map_1 (screen: " + screen + ")");
-            mapPhase = Boolean.getBoolean("track_planner.cameraMapPlan") ? 8 : 99;
+            mapPhase = Boolean.getBoolean("track_planner.cameraMapPlan") ? 6 : 99;
             mapWait = 0;
             if (mapPhase == 99) mc.execute(mc::stop);
-        } else if (mapPhase >= 8 && mapPhase < 99) {
+        } else if (mapPhase >= 6 && mapPhase < 99) {
             planOnMap(mc);
         }
     }
@@ -150,6 +150,9 @@ public final class Camera {
         }
         boolean first = stepWait == 0;  // actions run once, on a phase's first tick; the wait follows
         switch (mapPhase) {
+            // the signals button: off -> on
+            case 6 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.SIGNALS_Y + 7); step(15); }
+            case 7 -> { if (first) click(mc); step(10); }
             // the double-track button once: single -> second line on the right
             case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
             case 9 -> {
@@ -189,7 +192,10 @@ public final class Camera {
             case 19 -> {
                 Screenshot.grab(mc.gameDirectory, "map_plan_2.png", mc.getMainRenderTarget(), msg -> {});
                 System.out.println("[camera] map_plan_2 (blueprint arrived: " + (com.gonkhub.track_planner.BlueprintsPayload.version != versionBefore)
-                        + "; lines on the map " + linesBefore + " -> " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size() + ")");
+                        + "; lines on the map " + linesBefore + " -> " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size()
+                        + "; signals planned on the newest two lines: " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().stream()
+                                .sorted(java.util.Comparator.comparingInt(com.gonkhub.track_planner.client.GhostTrackRenderer.Line::id).reversed()).limit(2)
+                                .mapToInt(l -> l.signals().size()).sum() + ")");
                 mapPhase = 99;
                 mc.execute(mc::stop);
             }
