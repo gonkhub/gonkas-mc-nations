@@ -25,11 +25,13 @@ import java.util.UUID;
  * Client to server: "plan a line between these two points I clicked on the world map". The map only knows
  * x and z; the server finds each end's height, and starts from an existing Create track if one is there.
  */
-public record MapPlanRequest(int sx, int sz, int gx, int gz) implements CustomPacketPayload {
+public record MapPlanRequest(int sx, int sz, int gx, int gz, int parallel) implements CustomPacketPayload {
     public static final Type<MapPlanRequest> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(TrackPlanner.MOD_ID, "map_plan"));
+    /** parallel: 0 single track, 1 a second line on the right, -1 on the left (the map's double-track button). */
     public static final StreamCodec<ByteBuf, MapPlanRequest> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MapPlanRequest::sx, ByteBufCodecs.VAR_INT, MapPlanRequest::sz,
-            ByteBufCodecs.VAR_INT, MapPlanRequest::gx, ByteBufCodecs.VAR_INT, MapPlanRequest::gz, MapPlanRequest::new);
+            ByteBufCodecs.VAR_INT, MapPlanRequest::gx, ByteBufCodecs.VAR_INT, MapPlanRequest::gz,
+            ByteBufCodecs.VAR_INT, MapPlanRequest::parallel, MapPlanRequest::new);
 
     /** Plans run in the background, but they still use world generation threads: one per player at a time, this far apart. */
     static final long COOLDOWN_MS = 10_000;
@@ -68,6 +70,6 @@ public record MapPlanRequest(int sx, int sz, int gx, int gz) implements CustomPa
         // finding the two ends loads their chunks, so it happens on the planner thread with the rest
         PlanJobs.submit(level, () -> {
             return new PlanJobs.Ends(LineEnd.column(level, r.sx, r.sz), LineEnd.column(level, r.gx, r.gz));
-        }, player.getName().getString(), player.getUUID(), player::sendSystemMessage, RailPlannerItem.parallel(RailPlannerItem.held(player)), TrackPlanner.SPACING);
+        }, player.getName().getString(), player.getUUID(), player::sendSystemMessage, Integer.signum(r.parallel), TrackPlanner.SPACING);
     }
 }

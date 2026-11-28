@@ -97,6 +97,10 @@ public final class RailPlannerItem extends Item {
         return v == null ? 0 : Integer.signum(v);
     }
 
+    public static void setParallel(ItemStack stack, int side) {
+        if (side == 0) stack.remove(TrackPlanner.PARALLEL.get()); else stack.set(TrackPlanner.PARALLEL.get(), Integer.signum(side));
+    }
+
     /** Single, double on the right, double on the left, single... */
     public static void cycleParallel(Player player, ItemStack stack) {
         int next = switch (parallel(stack)) { case 0 -> 1; case 1 -> -1; default -> 0; };
