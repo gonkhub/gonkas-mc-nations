@@ -120,21 +120,124 @@ public final class SurvivalBuilder {
                 if (d <= bestDist) { bestDist = d; best = b; bestMove = i; }
             }
         }
-        if (best == null) return new Outcome(false, null, Double.MAX_VALUE);
+        if (best == null) return signalNear(level, at, sup, reach, dig);
         String why = tryBuild(level, best, bestMove, sup, dig);
         if (why != null) return new Outcome(false, "Blueprint #" + best.id() + ": " + why, bestDist);
         all.markBuilt(best, bestMove);
         Anchor end = best.anchors().get(bestMove + 1);
         level.playSound(null, end.pos(), SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 0.8f, 1.1f);
         int done = best.built().cardinality(), total = best.moves().size();
-        if (best.complete()) {
-            all.remove(level.getServer(), best.id());
-            Component msg = Component.literal("Blueprint #" + best.id() + " is built: " + Math.round(best.length()) + " blocks of track.")
-                    .withStyle(ChatFormatting.AQUA);
-            if (p.connection != null && !(p instanceof net.neoforged.neoforge.common.util.FakePlayer)) p.sendSystemMessage(msg);
-            else for (ServerPlayer near : level.players()) if (near.position().distanceTo(at) < 48) near.sendSystemMessage(msg);
-        }
+        finishIfComplete(level, best, p, at);
         return new Outcome(true, String.format("Blueprint #%d: built piece %d of %d", best.id(), done, total), bestDist);
+    }
+
+    /** Removes a blueprint once every piece and signal is up, and says so. */
+    static void finishIfComplete(ServerLevel level, Blueprint b, ServerPlayer p, Vec3 at) {
+        if (!b.complete()) return;
+        Blueprints.get(level.getServer()).remove(level.getServer(), b.id());
+        Component msg = Component.literal("Blueprint #" + b.id() + " is built: " + Math.round(b.length()) + " blocks of track"
+                + (b.signals().isEmpty() ? "." : ", " + b.signals().size() + " signals.")).withStyle(ChatFormatting.AQUA);
+        if (p.connection != null && !(p instanceof net.neoforged.neoforge.common.util.FakePlayer)) p.sendSystemMessage(msg);
+        else for (ServerPlayer near : level.players()) if (near.position().distanceTo(at) < 48) near.sendSystemMessage(msg);
+    }
+
+    /**
+     * With no track to lay within reach: put up the nearest signal whose track is down. A signal that can't go
+     * up never stops a train (its distance is reported as out of reach).
+     */
+    static Outcome signalNear(ServerLevel level, Vec3 at, Supplies sup, double reach, boolean dig) {
+        ServerPlayer p = sup.actor();
+        Blueprint best = null;
+        int bestSignal = -1;
+        double bestDist = reach;
+        for (Blueprint b : Blueprints.get(level.getServer()).all()) {
+            if (!b.mayManage(p)) continue;
+            for (int i = 0; i < b.signals().size(); i++) {
+                Signals.Spot s = b.signals().get(i);
+                if (b.signalsBuilt().get(i) || !b.isBuilt(s.piece())) continue;
+                double d = at.distanceTo(Vec3.atBottomCenterOf(s.base()));
+                if (d <= bestDist) { bestDist = d; best = b; bestSignal = i; }
+            }
+        }
+        if (best == null) return new Outcome(false, null, Double.MAX_VALUE);
+        String why = trySignal(level, best, bestSignal, sup, dig);
+        if (why != null) return new Outcome(false, "Blueprint #" + best.id() + ", signal: " + why, Double.MAX_VALUE);
+        Blueprints.get(level.getServer()).markSignal(best, bestSignal);
+        level.playSound(null, best.signals().get(bestSignal).base(), SoundEvents.METAL_PLACE, SoundSource.BLOCKS, 0.8f, 0.8f);
+        String msg = String.format("Blueprint #%d: signal %d of %d up", best.id(), best.signalsBuilt().cardinality(), best.signals().size());
+        finishIfComplete(level, best, p, at);
+        return new Outcome(true, msg, bestDist);
+    }
+
+    /**
+     * Puts up signal i of a blueprint, paid for like track: the signal, girders and semaphore from the supplies,
+     * and anything in the stack's column dug with a tool (or, when not digging, the column must already be clear).
+     * Null when it's up, else why not (and then nothing has changed).
+     */
+    public static String trySignal(ServerLevel level, Blueprint b, int i, Supplies sup, boolean digging) {
+        ServerPlayer p = sup.actor();
+        Signals.Spot s = b.signals().get(i);
+        boolean creative = sup.free();
+        if (!(level.getBlockState(s.track()).getBlock() instanceof ITrackBlock)) return "its track at " + s.track().toShortString() + " is missing";
+        List<BlockPos> column = Signals.column(s);
+        List<BlockPos> toDig = new ArrayList<>();
+        for (BlockPos pos : column) {
+            BlockState st = level.getBlockState(pos);
+            if (st.isAir()) continue;
+            if (st.getBlock() instanceof ITrackBlock || st.getBlock() instanceof FakeTrackBlock) return "track is in the way at " + pos.toShortString();
+            if (st.canBeReplaced() && st.getFluidState().isEmpty()) continue;
+            if (!digging && !free(level, pos, st)) return "clear the " + name(st) + " at " + pos.toShortString();
+            toDig.add(pos);
+        }
+        for (BlockPos pos : column) {
+            if (!level.mayInteract(p, pos)) return "it would stand in protected land at " + pos.toShortString();
+            BlockEvent.EntityPlaceEvent ev = new BlockEvent.EntityPlaceEvent(BlockSnapshot.create(level.dimension(), level, pos), level.getBlockState(pos.below()), p);
+            if (NeoForge.EVENT_BUS.post(ev).isCanceled()) return "it would stand in protected land at " + pos.toShortString();
+        }
+        for (BlockPos pos : toDig) {
+            BlockState st = level.getBlockState(pos);
+            if (st.getDestroySpeed(level, pos) < 0) return "can't dig " + name(st) + " at " + pos.toShortString();
+            if (level.getBlockEntity(pos) != null) return name(st) + " is in the way at " + pos.toShortString();
+            if (NeoForge.EVENT_BUS.post(new BlockEvent.BreakEvent(level, pos, st, p)).isCanceled()) return "can't dig " + name(st) + " at " + pos.toShortString() + " (protected)";
+        }
+        List<ItemStack> cost = Signals.cost();
+        Map<BlockPos, Supplies.Tool> toolFor = new HashMap<>();
+        if (!creative) {
+            for (ItemStack c : cost)
+                if (sup.count(c.getItem()) < c.getCount())
+                    return String.format("need %d %s, carrying %d", c.getCount(), name(c.getItem()), sup.count(c.getItem()));
+            Map<Object, Integer> uses = new HashMap<>();
+            for (BlockPos pos : toDig) {
+                BlockState st = level.getBlockState(pos);
+                if (free(level, pos, st)) continue;
+                Supplies.Tool tool = sup.tool(st, uses);
+                if (tool == null) return "need " + toolKind(st) + " for " + name(st);
+                uses.merge(tool.key(), 1, Integer::sum);
+                toolFor.put(pos, tool);
+            }
+        }
+        Set<BlockPos> columnSet = new LinkedHashSet<>(column);
+        for (BlockPos pos : toDig) {
+            BlockState st = level.getBlockState(pos);
+            Supplies.Tool tool = toolFor.get(pos);
+            if (!creative && st.getFluidState().isEmpty())
+                for (ItemStack drop : Block.getDrops(st, level, pos, level.getBlockEntity(pos), p, tool == null ? ItemStack.EMPTY : tool.stack())) sup.give(drop);
+            if (tool != null) tool.wear().run();
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+            seal(level, pos, st, columnSet);
+        }
+        String refusal = Signals.build(level, s, standIn(level, p));
+        if (refusal != null) return refusal;
+        if (!creative) for (ItemStack c : cost) sup.take(c.getItem(), c.getCount());
+        return null;
+    }
+
+    /** Places the signal through Create's item as a stand-in for the builder, so their own held item is never touched. */
+    static ServerPlayer standIn(ServerLevel level, ServerPlayer p) {
+        if (p instanceof net.neoforged.neoforge.common.util.FakePlayer) return p;
+        var f = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, p.getGameProfile());
+        f.setPos(p.getX(), p.getY(), p.getZ());
+        return f;
     }
 
     /** Closest distance from a point to the samples of one move, at track height. */

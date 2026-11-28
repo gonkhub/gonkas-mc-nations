@@ -149,6 +149,7 @@ public final class TrackPlanner {
     /** Builds a blueprint all at once, now (tests). */
     public static Builder.Result buildBlueprint(ServerLevel level, Blueprint b) {
         Builder.Result r = Builder.build(level, b.plan(), new Planner.Weights());
+        Signals.buildAll(level, b);
         Blueprints.get(level.getServer()).remove(level.getServer(), b.id());
         return r;
     }
@@ -168,6 +169,10 @@ public final class TrackPlanner {
                                     return 1;
                                 })))
                 .then(Commands.literal("blueprints").executes(TrackPlanner::list))
+                // drop the signals still to be put up along a line (its owner or an op)
+                .then(Commands.literal("signals")
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1))
+                                .then(Commands.literal("off").executes(TrackPlanner::signalsOff))))
                 // a second line beside a blueprint: its owner or an op
                 .then(Commands.literal("parallel")
                         .then(Commands.argument("id", IntegerArgumentType.integer(1))
@@ -210,6 +215,24 @@ public final class TrackPlanner {
                     b.id(), b.owner(), b.start().toShortString(), b.goal().toShortString(), b.length(), b.trackItems(),
                     b.built().cardinality(), b.moves().size())), false);
         return all.size();
+    }
+
+    static int signalsOff(CommandContext<CommandSourceStack> c) {
+        var src = c.getSource();
+        int id = IntegerArgumentType.getInteger(c, "id");
+        Blueprints all = Blueprints.get(src.getServer());
+        Blueprint b = all.byId(id);
+        if (b == null) { src.sendFailure(Component.literal("No blueprint #" + id + ".")); return 0; }
+        ServerPlayer p = src.getPlayer();
+        if (p != null && !b.mayManage(p)) { src.sendFailure(Component.literal("Blueprint #" + id + " is " + b.owner() + "'s.")); return 0; }
+        java.util.List<Signals.Spot> up = new java.util.ArrayList<>();
+        for (int i = 0; i < b.signals().size(); i++) if (b.signalsBuilt().get(i)) up.add(b.signals().get(i));
+        int dropped = b.signals().size() - up.size();
+        all.setSignals(src.getServer(), b, up);
+        b.signalsBuilt().set(0, up.size());
+        if (b.complete()) all.remove(src.getServer(), id);
+        src.sendSuccess(() -> Component.literal("Blueprint #" + id + ": " + dropped + " signals dropped" + (b.complete() ? "; its track is all down, so it is finished." : ".")), false);
+        return 1;
     }
 
     static int parallel(CommandContext<CommandSourceStack> c, int side, int spacing) {

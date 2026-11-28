@@ -61,7 +61,9 @@ public final class Harness {
             new Case("p1_parallel", 600, 300, 1000, 650, false),
             new Case("p2_parallel_hills", -300, -300, -1300, -1100, false),
             // the server stops while a 3 km plan is still loading terrain in the background: it must shut down normally
-            new Case("x1_stop_mid_plan", 300, 300, 2800, 1900, false));
+            new Case("x1_stop_mid_plan", 300, 300, 2800, 1900, false),
+            // automatic signals: one line, double track, survival
+            new Case("g1_signals", 0, 0, 450, -400, false));
 
     @SubscribeEvent
     static void started(ServerStartedEvent e) throws Exception {
@@ -86,6 +88,11 @@ public final class Harness {
         for (Case c : CASES) {
             if (!only.isEmpty() && !Arrays.asList(only.split(",")).contains(c.name())) continue;
             if (c.async()) { startAsync(level, spawn, c); continue; }
+            if (c.name().startsWith("g")) {
+                try { SignalTest.run(level, spawn, c.name(), c.sx(), c.sz(), c.gx(), c.gz(), log); }
+                catch (Throwable t) { log.println("CRASH in " + c.name()); t.printStackTrace(log); }
+                continue;
+            }
             if (c.name().startsWith("x")) {
                 BlockPos s0 = spawn.offset(c.sx(), 0, c.sz()), g0 = spawn.offset(c.gx(), 0, c.gz());
                 com.gonkhub.track_planner.PlanJobs.submit(level, () -> new com.gonkhub.track_planner.PlanJobs.Ends(

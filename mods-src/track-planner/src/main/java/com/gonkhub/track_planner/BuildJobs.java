@@ -93,7 +93,13 @@ public final class BuildJobs {
             } else if (job.phase == 1) {
                 if (job.task.step(System.nanoTime() + BUDGET_MS * 1_000_000L)) job.phase = 2;
                 else if (e.getServer().getTickCount() % 40 == 0) progress(e, job, String.format("building %.0f%%", 100 * job.task.progress()));
-            } else if (++job.settle >= SETTLE_TICKS) {
+            } else if (++job.settle == SETTLE_TICKS / 2) {
+                // the track is in Create's graph by now: put the signals up, then give them the rest of the settle
+                List<String> failed = Signals.buildAll(job.level, job.blueprint);
+                job.report.accept(Component.literal(String.format("Blueprint #%d: %d of %d signals up.", job.blueprint.id(),
+                        job.blueprint.signals().size() - failed.size(), job.blueprint.signals().size())).withStyle(ChatFormatting.AQUA));
+                failed.stream().limit(5).forEach(s -> job.report.accept(Component.literal("  signal: " + s)));
+            } else if (job.settle >= SETTLE_TICKS) {
                 // let Create register the new track before the chunks may unload
                 for (long c : job.chunks) { ChunkPos cp = new ChunkPos(c); source.removeRegionTicket(TICKET, cp, 1, cp); }
                 jobs.remove(job);
