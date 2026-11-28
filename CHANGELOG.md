@@ -24,6 +24,46 @@ record lives in `docs/`, which deliberately stays out of this repo.
   Champions already in the world keep it.
 - Far From Home's ore bonus now covers modded ores too, and Silk Touch no longer gets it.
 - A region's card on the world map shows its enemy spawn rate: Low, Normal or High.
+- **New: Track Planner, Factorio-style rail planning for Create trains.** Craft a Rail Planner
+  (andesite alloy, a map and a compass), right-click where a line starts and right-click the
+  destination: it finds a route up to 4,000 blocks long that Create's track rules allow, avoiding
+  water, steep climbs and deep valleys. You can also plan by clicking two points on the world map
+  (the rail button, top left).
+- Planned lines show as ghost track in the world, through walls, and on the world map, with
+  their length and how much track they need. Ghost track disappears as pieces are built.
+- **Build a line by hand:** press B (or sneak-right-click the air) to switch building on, then
+  walk along your line holding the planner. Pieces within 8 blocks get built from your
+  inventory: track, plus a pickaxe, shovel or axe for anything in the way (tools wear, you keep
+  the drops). Land claims are respected.
+- **Or let a train build it:** put a Track Layer on a train car with chests of track. As the
+  train drives along your line it lays the next piece within 12 blocks; put drills on the front
+  to clear the way. If it runs out of track it says so and brakes, so mind your speed.
+- Only a line's owner (or an op) can build or remove it.
+- Lines can join existing track: click a track as the start or destination and the line
+  connects exactly onto it, carrying on from the end of a track or branching off the middle of
+  one with a junction.
+- **Double track:** press N with the Rail Planner to plan every line with a second one beside it
+  (on the right or the left, 4 blocks apart), following the first line's curves and heights.
+  On the world map, the button under the rail button switches it too.
+- Building never digs up chests, stations or machines in the way; it tells you to move them.
+- The Track Layer has its own look, and only works while it has a redstone signal (its arrow
+  lights up). On Create trains, power it before assembling the train, then switch it on and off
+  as you drive with Contraption Controls; on Loconautics trains a lever on the car does it.
+- **Automatic signals (prototype):** switch them on with the signal button when planning on the
+  world map, and the line gets a Create signal every ~80 blocks, 3 blocks beside the track, topped
+  with 3 metal girders and a Steam 'n' Rails semaphore whose arm reaches over the track. Double
+  track gets them in pairs on both outsides, set up for right-hand running (each signal on the
+  driver's right). They show as ghost posts and go up as you build: by hand or by a Track Layer,
+  from a signal, 3 girders and a semaphore each. `/trackplan signals <id> off` drops the ones still
+  to go up. Lines planned with the Rail Planner itself never get signals.
+- **Signals on existing track:** on the world map, switch the planning clicks to existing track (the
+  fourth button) and click two points on track that's already built: it gets the same signals, every
+  ~80 blocks on the right of trains running from the first point to the second. On double track,
+  signal each line its own way; the second line's signals line up with the first's. Track that
+  already has its signals is left alone. Also `/trackplan signals along <from> <to>`.
+- The world map's planning options (double track, signals) fold into the rail button while you
+  aren't planning; small marks on it show which are on.
+- Fixed: double track could fail to plan beside a line with tight back-to-back curves.
 
 
 ## 0.14.2 - 2026-11-28

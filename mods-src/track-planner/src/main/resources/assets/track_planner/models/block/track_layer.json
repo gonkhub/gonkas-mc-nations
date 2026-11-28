@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "track_planner:block/track_layer_top",
+    "bottom": "track_planner:block/track_layer_bottom",
+    "side": "track_planner:block/track_layer_side",
+    "particle": "track_planner:block/track_layer_side"
+  }
+}

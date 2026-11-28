@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "powered=false": { "model": "track_planner:block/track_layer" },
+    "powered=true": { "model": "track_planner:block/track_layer_on" }
+  }
+}
