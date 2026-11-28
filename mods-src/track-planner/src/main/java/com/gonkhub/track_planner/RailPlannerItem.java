@@ -63,7 +63,7 @@ public final class RailPlannerItem extends Item {
                 .withStyle(ChatFormatting.GRAY), true);
         BlockPos from = start;
         PlanJobs.submit((ServerLevel) level, () -> new PlanJobs.Ends(LineEnd.at((ServerLevel) level, from), LineEnd.at((ServerLevel) level, at)),
-                player.getName().getString(), player.getUUID(), player::sendSystemMessage, parallel(stack), TrackPlanner.SPACING);
+                player.getName().getString(), player.getUUID(), player::sendSystemMessage, parallel(stack), TrackPlanner.SPACING, false);
         return InteractionResult.CONSUME;
     }
 

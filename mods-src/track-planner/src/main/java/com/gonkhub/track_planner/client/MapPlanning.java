@@ -25,17 +25,25 @@ import java.util.List;
  * left-click the destination. The server plans it and the new blueprint appears on the map and as ghost
  * track in the world. Right-click drops the start, or turns planning off when there is none.
  * The button below it switches single / double track (second line on the right or left); it starts from the
- * Rail Planner in hand and changes that planner too, so the map and the N key agree.
+ * Rail Planner in hand and changes that planner too, so the map and the N key agree. The third button turns
+ * automatic signals on or off for lines planned here (off to begin with; the Rail Planner itself never plans them).
  */
 @EventBusSubscriber(modid = TrackPlanner.MOD_ID, value = Dist.CLIENT)
 public final class MapPlanning {
     public static final int BUTTON_X = 3, BUTTON_Y = 46, BUTTON_W = 26, BUTTON_H = 14;
     public static final int DOUBLE_Y = BUTTON_Y + BUTTON_H + 2;
+    public static final int SIGNALS_Y = DOUBLE_Y + BUTTON_H + 2;
     static final int BLUE = 0xFF78CDFF, DARK = 0xC0102030, WHITE = 0xFFFFFFFF, GREY = 0xFF9AA4AE;
 
     static boolean active;
     /** Double track for lines planned here: 0 single, 1 second line on the right, -1 on the left. */
     static int parallel;
+    /** Plan automatic signals along lines planned here. */
+    static boolean signals;
+
+    static boolean overSignals(double mx, double my) {
+        return mx >= BUTTON_X && my >= SIGNALS_Y && mx < BUTTON_X + BUTTON_W && my < SIGNALS_Y + BUTTON_H;
+    }
     /** World x,z of the start, once clicked. */
     static double[] start;
     /** Waiting for the server: when the request went out, and which blueprint set was current then. */
@@ -62,7 +70,8 @@ public final class MapPlanning {
     }
 
     static String parallelLabel() {
-        return switch (parallel) { case 1 -> "double track, second line on the right"; case -1 -> "double track, second line on the left"; default -> "single track"; };
+        String s = switch (parallel) { case 1 -> "double track, second line on the right"; case -1 -> "double track, second line on the left"; default -> "single track"; };
+        return s + (signals ? ", with signals" : "");
     }
 
     static boolean pending() {
@@ -90,6 +99,11 @@ public final class MapPlanning {
             swallow(e);
             return;
         }
+        if (overSignals(mx, my) && e.getButton() == 0) {
+            signals = !signals;
+            swallow(e);
+            return;
+        }
         if (!active) return;
         Minecraft mc = Minecraft.getInstance();
         if (e.getButton() == 1) {
@@ -105,7 +119,7 @@ public final class MapPlanning {
         if (start == null) {
             start = new double[]{wx, wz};
         } else if (!pending()) {
-            PacketDistributor.sendToServer(new MapPlanRequest((int) Math.floor(start[0]), (int) Math.floor(start[1]), (int) Math.floor(wx), (int) Math.floor(wz), parallel));
+            PacketDistributor.sendToServer(new MapPlanRequest((int) Math.floor(start[0]), (int) Math.floor(start[1]), (int) Math.floor(wx), (int) Math.floor(wz), parallel, signals));
             pendingSince = System.currentTimeMillis();
             pendingVersion = BlueprintsPayload.version;
             start = null;
@@ -164,6 +178,15 @@ public final class MapPlanning {
             XaeroMapOverlay.segment(vc, m, BUTTON_X + 3, yTwin, BUTTON_X + BUTTON_W - 3, yTwin, 2.2f, BLUE);
         }
 
+        // the signal button: a little semaphore, post and arm, blue while signals are planned
+        boolean hoverS = overSignals(mx, my);
+        XaeroMapOverlay.quad(vc, m, BUTTON_X, SIGNALS_Y, BUTTON_X, SIGNALS_Y + BUTTON_H, BUTTON_X + BUTTON_W, SIGNALS_Y + BUTTON_H, BUTTON_X + BUTTON_W, SIGNALS_Y,
+                signals ? 0xE0203850 : DARK);
+        int sc = signals ? BLUE : hoverS ? WHITE : GREY;
+        XaeroMapOverlay.segment(vc, m, BUTTON_X + 11, SIGNALS_Y + BUTTON_H - 2, BUTTON_X + 11, SIGNALS_Y + 3, 2f, sc);
+        XaeroMapOverlay.segment(vc, m, BUTTON_X + 11, SIGNALS_Y + 4, BUTTON_X + 19, SIGNALS_Y + 2.5f, 2.2f, signals ? 0xFFE05050 : sc);
+        XaeroMapOverlay.segment(vc, m, BUTTON_X + 8, SIGNALS_Y + BUTTON_H - 2, BUTTON_X + 14, SIGNALS_Y + BUTTON_H - 2, 2f, sc);
+
         // while choosing the destination: a straight guide from the start to the cursor
         if (active && start != null) {
             float sx = (float) v.screenX(start[0]), sy = (float) v.screenY(start[1]);
@@ -192,6 +215,10 @@ public final class MapPlanning {
             g.drawString(mc.font, String.format("%.0f blocks", dist), mx + 10, my + 10, WHITE, true);
         }
         g.pose().popPose();
+        if (hoverS)
+            g.renderComponentTooltip(mc.font, List.of(Component.literal(signals ? "Signals: on" : "Signals: off"),
+                    Component.literal("Click to switch. On: a signal every 80 blocks").withStyle(s -> s.withColor(GREY)),
+                    Component.literal("beside each line, put up as you build").withStyle(s -> s.withColor(GREY))), mx, my);
         if (hoverD)
             g.renderComponentTooltip(mc.font, List.of(Component.literal("Planning " + parallelLabel()),
                     Component.literal("Click to switch: single, double right, double left").withStyle(s -> s.withColor(GREY)),

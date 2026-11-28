@@ -281,15 +281,25 @@ public final class Signals {
     }
 
     /**
-     * The semaphore as a player would set it, standing on the track behind the signal and looking ahead at it:
-     * it faces the oncoming trains, and its arm swings out on the side Steam 'n' Rails picks for that view.
+     * The semaphore as a player would set it standing on the track a little before the signal, looking at the post.
+     * Its FACING is the way its arm reaches (Steam 'n' Rails' arm model sticks out of the block on that side), so it
+     * faces from the post toward the track: the arm reaches over the rails. On diagonal track, of the two compass
+     * directions toward the track, the one turned toward the oncoming trains. FLIPPED (which side of the post the
+     * arm hangs on) is what Steam 'n' Rails picks for that player's view, so the arm's face is toward the trains.
      */
     static BlockState semaphoreState(Block sem, Spot s) {
         int[] u = Moves.DIR[s.travel()];
         Vec3 travel = new Vec3(u[0], 0, u[1]).normalize();
-        Direction facing = Direction.getNearest(-travel.x, 0, -travel.z);
-        Vec3 toStack = Vec3.atCenterOf(s.base()).subtract(Vec3.atCenterOf(s.track())).multiply(1, 0, 1).normalize();
-        Vec3 look = travel.add(toStack.scale(0.6)).normalize();
+        Vec3 toTrack = Vec3.atCenterOf(s.track()).subtract(Vec3.atCenterOf(s.base())).multiply(1, 0, 1);
+        Direction facing;
+        if (Math.abs(toTrack.x) > 0.5 && Math.abs(toTrack.z) > 0.5) {
+            Direction ex = toTrack.x > 0 ? Direction.EAST : Direction.WEST, ez = toTrack.z > 0 ? Direction.SOUTH : Direction.NORTH;
+            double dx = -(ex.getStepX() * travel.x), dz = -(ez.getStepZ() * travel.z);   // how much each faces the oncoming trains
+            facing = dx >= dz ? ex : ez;
+        } else facing = Direction.getNearest(toTrack.x, 0, toTrack.z);
+        // the player: on the track, a few blocks before the signal; looking at the post
+        Vec3 player = Vec3.atCenterOf(s.track()).subtract(travel.scale(4));
+        Vec3 look = Vec3.atCenterOf(s.base()).subtract(player).multiply(1, 0, 1).normalize();
         boolean flipped = look.cross(new Vec3(facing.step())).y < 0;
         BlockState st = sem.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, facing);
         for (var prop : st.getProperties())

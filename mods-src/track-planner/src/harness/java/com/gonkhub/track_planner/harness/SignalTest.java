@@ -46,6 +46,8 @@ final class SignalTest {
         if (a.stats().failure != null) { log.println("FAILED to plan: " + a.stats().failure); return; }
         Blueprint ba = Blueprint.of(all.nextId(), "SignalTester", null, a, start);
         all.add(level.getServer(), ba);
+        log.println("a plain blueprint plans no signals: " + ba.signals().isEmpty());
+        all.setSignals(level.getServer(), ba, Signals.single(a));
         List<Signals.Spot> single = new ArrayList<>(ba.signals());
         log.printf("single line: %.0f blocks, %d signals planned; gaps along the line %s%n", ba.length(), single.size(), gaps(a, single));
         TrackPlanner.buildBlueprint(level, ba);
@@ -92,6 +94,7 @@ final class SignalTest {
             p.setGameMode(GameType.SURVIVAL);
             Blueprint b3 = Blueprint.of(all.nextId(), "SignalWalker", p.getUUID(), p3, s3);
             all.add(level.getServer(), b3);
+            all.setSignals(level.getServer(), b3, Signals.single(p3));
             walked = new ArrayList<>(b3.signals());
             Builder.build(level, p3, w);
             for (int i = 0; i < p3.moves().size(); i++) all.markBuilt(b3, i);
@@ -120,21 +123,42 @@ final class SignalTest {
             check(level, log, "survival", walked, p3);
         }
 
+        // 4. a diagonal line: its semaphores' arms must reach toward the track too
+        BlockPos s4 = start.offset(-200, 0, 200), g4 = s4.offset(260, 0, 260);
+        s4 = new BlockPos(s4.getX(), real.surface(s4.getX(), s4.getZ()) + 1, s4.getZ());
+        g4 = new BlockPos(g4.getX(), real.surface(g4.getX(), g4.getZ()) + 1, g4.getZ());
+        Planner.Plan p4 = new Planner(level, Terrain.Mode.PREFETCH, w).plan(new com.gonkhub.track_planner.LineEnd(s4, 1 << 1, false, false),
+                com.gonkhub.track_planner.LineEnd.free(g4));
+        List<Signals.Spot> diag = new ArrayList<>();
+        if (p4.stats().failure == null) {
+            Blueprint b4 = Blueprint.of(all.nextId(), "SignalTester", null, p4, s4);
+            all.add(level.getServer(), b4);
+            all.setSignals(level.getServer(), b4, Signals.single(p4));
+            diag.addAll(b4.signals());
+            TrackPlanner.buildBlueprint(level, b4);
+            log.printf("diagonal line: %d signals, %d on diagonal track%n", diag.size(), diag.stream().filter(x -> x.travel() % 2 == 1).count());
+            check(level, log, "diagonal", diag, p4);
+        }
+        armCheck(level, log, "all lines", java.util.stream.Stream.of(single, first, twin, walked, diag).flatMap(List::stream).toList());
+
         // camera viewpoints for screenshots of the built stacks (see Camera): a single signal, a double-track pair
         List<String> views = new ArrayList<>();
         if (!single.isEmpty()) views.add(view("signal_single", single.get(single.size() / 2), 9, 6));
         if (!first.isEmpty()) views.add(view("signal_pair", first.get(first.size() / 2), 12, 9));
         if (!first.isEmpty()) views.add(view("signal_pair_driver", first.get(first.size() / 2), 24, 1.5));
+        diag.stream().filter(x -> x.travel() % 2 == 1).findFirst().ifPresent(x -> views.add(view("signal_diagonal", x, 9, 6)));
+        diag.stream().filter(x -> x.travel() % 2 == 1).findFirst().ifPresent(x -> views.add(view("signal_diagonal_driver", x, 16, 1.5)));
         try { java.nio.file.Files.write(java.nio.file.Path.of("viewpoints-signals.txt"), views); } catch (java.io.IOException ignored) {}
 
         // after the game has run: Create's signals on the graph, semaphores seeing them
-        final List<Signals.Spot> f1 = first, f2 = twin, f3 = walked;
+        final List<Signals.Spot> f1 = first, f2 = twin, f3 = walked, f4 = diag;
         Harness.later.add(() -> {
             log.println("--- after 20 s of game time: " + name);
             linked(level, log, "single", single);
             linked(level, log, "double, first line", f1);
             linked(level, log, "double, second line", f2);
             linked(level, log, "survival", f3);
+            linked(level, log, "diagonal", f4);
         });
     }
 
@@ -149,6 +173,21 @@ final class SignalTest {
         double dx = lx - cx, dy = ly - cy, dz = lz - cz;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)), pitch = (float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz)));
         return String.format(java.util.Locale.ROOT, "%s %.1f %.1f %.1f %.1f %.1f", name, cx, cy, cz, yaw, pitch);
+    }
+
+    /** The semaphore's arm reaches toward the track: its FACING points from the post toward the track block. */
+    static void armCheck(ServerLevel level, PrintWriter log, String what, List<Signals.Spot> spots) {
+        if (Signals.semaphoreBlock() == null) return;
+        int toward = 0, n = 0;
+        for (Signals.Spot s : spots) {
+            var st = level.getBlockState(s.base().above(Signals.GIRDERS + 1));
+            if (!st.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING)) continue;
+            n++;
+            var f = st.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING);
+            double dx = s.track().getX() - s.base().getX(), dz = s.track().getZ() - s.base().getZ();
+            if (f.getStepX() * dx + f.getStepZ() * dz > 0) toward++;
+        }
+        log.printf("  %s: %d of %d semaphore arms reach toward their track%n", what, toward, n);
     }
 
     /** Is every stack whole, three blocks off the track on the right side? */
@@ -166,13 +205,13 @@ final class SignalTest {
             int[] u = Moves.DIR[s.travel()];
             double dx = s.base().getX() - s.track().getX(), dz = s.base().getZ() - s.track().getZ();
             double off = Math.hypot(dx, dz);
-            if (Math.abs(off - Signals.OFFSET) < 0.25) offsetOk++;
+            if (Math.abs(off - (s.travel() % 2 == 0 ? Signals.OFFSET : 2 * Math.sqrt(2))) < 0.01) offsetOk++;
             // x east, z south: heading east, the right is south (+z), so right of travel is a positive cross product
             double cross = u[0] * dz - u[1] * dx;
             if (Math.signum(cross) == Math.signum(s.side())) sideOk++;
         }
-        log.printf("  %s: %d of %d stacks whole; %d exactly %d blocks off the track (%d diagonal at 2.8); %d on the planned side%s%n",
-                what, whole, spots.size(), offsetOk, Signals.OFFSET, spots.size() - offsetOk, sideOk, bad.isEmpty() ? "" : "; " + bad);
+        log.printf("  %s: %d of %d stacks whole; %d at the planned offset (3 blocks, or 2 diagonal steps = 2.8 on diagonal track); %d on the planned side%s%n",
+                what, whole, spots.size(), offsetOk, sideOk, bad.isEmpty() ? "" : "; " + bad);
     }
 
     /** Create made a signal of it on the track graph, and the semaphore above found it. */

@@ -60,7 +60,7 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
             }
         }
         return new Blueprint(id, owner, ownerId, start, plan.goal(), plan.anchors(), plan.moves(), length, items, new BitSet(),
-                new ArrayList<>(Signals.single(plan)), new BitSet());
+                new ArrayList<>(), new BitSet());   // signals only when asked for (see PlanJobs)
     }
 
     /** One piece per move: a level straight as a run of track blocks, anything else as the curve Create would lay. */
