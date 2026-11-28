@@ -35,9 +35,10 @@ import java.util.List;
  * girders, encased girders or fences) and stops at the first block that isn't one; any count from 0 to 15
  * works. Three puts the arm four blocks above the rails, above a three-block-tall carriage, in the driver's view.
  *
- * A single line's signals stand on its right and govern trains running start to goal. Double track runs one
- * way per line: the first line start to goal, the second (its twin) goal to start, each with its signals on its
- * far side, so the two lines' signals stand level with each other, neck and neck, outside the pair.
+ * A single line's signals stand on its right and govern trains running start to goal. Double track is
+ * right-hand running, one way per line: the right-hand line (seen from start to goal) carries trains from start
+ * to goal, the other one trains coming back. Each line's signals stand on its far side, the driver's right on
+ * both, level with each other, neck and neck, outside the pair.
  *
  * The signal is placed through Create's own signal item, exactly as a player does it (select the track point
  * and direction, then place the block), so Create links it into the track graph itself. Without Steam 'n' Rails
@@ -78,17 +79,23 @@ public final class Signals {
     }
 
     /**
-     * Signals for double track: first runs start to goal with its signals on its far side; the twin (planned on
-     * first's side twinSide, 1 right / -1 left) runs the other way, with its signals on its own far side, each one
-     * level with one of first's. Returns {first's, twin's}.
+     * Signals for double track, right-hand running: each line is one way, and trains keep to the right, so the
+     * line on the right (looking from start to goal) carries trains running start to goal and the other line the
+     * trains coming back. The twin was planned on first's side twinSide (1 right, -1 left). Each line's signals
+     * stand on its far side, which is then the driver's right on both lines, level with each other.
+     * Returns {first's, twin's}.
      */
     public static List<List<Spot>> pair(Plan first, Plan twin, int twinSide) {
-        List<Spot> a = place(first, -twinSide, false, List.of(first, twin));
-        return List.of(a, follow(a, first, twin, twinSide));
+        boolean firstReturns = twinSide > 0;   // the twin is the right-hand line
+        List<Spot> a = place(first, -twinSide, firstReturns, List.of(first, twin));
+        return List.of(a, follow(a, first, twin, twinSide, !firstReturns));
     }
 
-    /** The twin's signals, each level with one of first's (a), on the twin's far side, for trains running goal to start. */
-    public static List<Spot> follow(List<Spot> a, Plan first, Plan twin, int twinSide) {
+    /**
+     * The twin's signals, each level with one of first's (a), on the twin's far side; reverse: the twin carries
+     * trains running goal to start.
+     */
+    public static List<Spot> follow(List<Spot> a, Plan first, Plan twin, int twinSide, boolean reverse) {
         List<Plan> both = List.of(first, twin);
         List<Candidate> tc = candidates(twin);
         List<Spot> b = new ArrayList<>();
@@ -98,11 +105,11 @@ public final class Signals {
             double bd = 8;
             for (Candidate c : tc) {
                 double d = Math.hypot(c.pos().getX() - s.track().getX(), c.pos().getZ() - s.track().getZ());
-                if (d < bd && (c.dir() & 7) == (s.travel() & 7)) { bd = d; best = c; }
+                if (d < bd && (c.dir() & 3) == (s.travel() & 3)) { bd = d; best = c; }   // same axis
             }
             if (best == null) continue;
             // the twin is first's twinSide neighbour; its far side is twinSide too, in first's terms
-            Spot t = spot(best, twinSide, true);
+            Spot t = spot(best, twinSide, reverse);
             if (clear(t.base(), both)) b.add(t);
         }
         return b;
@@ -134,6 +141,12 @@ public final class Signals {
             if (best != null) out.add(best);
         }
         return out;
+    }
+
+    /** Whether a line's signal governs trains running goal to start (against the line's own heading there). */
+    public static boolean reversed(Plan line, Spot s) {
+        for (Candidate c : candidates(line)) if (c.pos().equals(s.track())) return c.dir() != s.travel();
+        return false;
     }
 
     static Spot spot(Candidate c, int side, boolean reverse) {

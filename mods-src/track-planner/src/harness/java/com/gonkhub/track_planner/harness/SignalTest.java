@@ -69,6 +69,12 @@ final class SignalTest {
             first = both.get(0);
             twin = both.get(1);
             log.printf("double track: %d + %d signals; %s%n", first.size(), twin.size(), pairing(first, twin));
+            // right-hand running: the twin is on the first line's right, so it carries start-to-goal trains
+            long driversRight = java.util.stream.Stream.concat(first.stream(), twin.stream()).filter(x -> x.side() == 1).count();
+            long twinForward = twin.stream().filter(x -> !Signals.reversed(p2, x)).count();
+            long firstBack = first.stream().filter(x -> Signals.reversed(p1, x)).count();
+            log.printf("  right-hand running: %d of %d signals on the driver's right; right-hand line start-to-goal %d of %d, left-hand line goal-to-start %d of %d%n",
+                    driversRight, first.size() + twin.size(), twinForward, twin.size(), firstBack, first.size());
             TrackPlanner.buildBlueprint(level, b1);
             TrackPlanner.buildBlueprint(level, b2);
             check(level, log, "double, first line", first, p1);

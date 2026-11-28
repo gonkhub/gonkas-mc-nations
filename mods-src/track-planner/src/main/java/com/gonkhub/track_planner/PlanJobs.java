@@ -155,7 +155,9 @@ public final class PlanJobs {
                         all.setSignals(server, t, both.get(1));
                     } else {
                         // the first line's signals may already be up where they are: line up with those
-                        all.setSignals(server, t, Signals.follow(of.signals(), of.plan(), t.plan(), side));
+                        // running the opposite way to whatever the first line's signals govern
+                        boolean ofReturns = !of.signals().isEmpty() && Signals.reversed(of.plan(), of.signals().get(0));
+                        all.setSignals(server, t, Signals.follow(of.signals(), of.plan(), t.plan(), side, !ofReturns));
                     }
                 });
             } catch (Throwable ex) {
