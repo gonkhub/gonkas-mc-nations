@@ -77,7 +77,12 @@ public final class GhostTrackRenderer {
             CompoundTag bp = (CompoundTag) bt;
             List<int[]> sigs = new ArrayList<>();
             for (Tag st : bp.getList("signals", Tag.TAG_INT_ARRAY)) sigs.add(((net.minecraft.nbt.IntArrayTag) st).getAsIntArray());
-            if (pts.size() >= 2)
+            if (pts.size() < 2 && !sigs.isEmpty()) {
+                // signals along existing track: no ghost track, only the posts; its ends are the first and last post
+                int[] f = sigs.get(0), l = sigs.get(sigs.size() - 1);
+                out.add(new Line(bp.getInt("id"), bp.getString("owner"), bp.getDouble("length"), 0, List.of(), new java.util.BitSet(),
+                        new Vec3(f[0] + 0.5, f[1], f[2] + 0.5), new Vec3(l[0] + 0.5, l[1], l[2] + 0.5), sigs));
+            } else if (pts.size() >= 2)
                 out.add(new Line(bp.getInt("id"), bp.getString("owner"), bp.getDouble("length"), bp.getInt("trackItems"), pts, builtSeg, pts.get(0), pts.get(pts.size() - 1), sigs));
         }
         lines = out;

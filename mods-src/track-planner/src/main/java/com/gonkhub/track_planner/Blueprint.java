@@ -34,6 +34,9 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
 
     public boolean isBuilt(int move) { return built.get(move); }
 
+    /** A signal can go up once the track it stands by is down (always, for signals along existing track). */
+    public boolean trackReadyFor(Signals.Spot s) { return s.piece() < 0 || built.get(s.piece()); }
+
     public boolean tracksDone() { return built.cardinality() >= moves.size(); }
 
     /** Every piece and every signal is up. */

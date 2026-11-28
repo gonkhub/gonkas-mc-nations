@@ -92,6 +92,7 @@ public final class TrackPlanner {
         reg.playToClient(BlueprintsPayload.TYPE, BlueprintsPayload.STREAM_CODEC, (p, ctx) -> BlueprintsPayload.receive(p));
         reg.playToServer(MapPlanRequest.TYPE, MapPlanRequest.STREAM_CODEC, MapPlanRequest::handle);
         reg.playToServer(PlannerKeyRequest.TYPE, PlannerKeyRequest.STREAM_CODEC, PlannerKeyRequest::handle);
+        reg.playToServer(MapSignalRequest.TYPE, MapSignalRequest.STREAM_CODEC, MapSignalRequest::handle);
     }
 
     static void creativeTab(BuildCreativeModeTabContentsEvent e) {
@@ -148,7 +149,7 @@ public final class TrackPlanner {
 
     /** Builds a blueprint all at once, now (tests). */
     public static Builder.Result buildBlueprint(ServerLevel level, Blueprint b) {
-        Builder.Result r = Builder.build(level, b.plan(), new Planner.Weights());
+        Builder.Result r = b.moves().isEmpty() ? new Builder.Result() : Builder.build(level, b.plan(), new Planner.Weights());
         Signals.buildAll(level, b);
         Blueprints.get(level.getServer()).remove(level.getServer(), b.id());
         return r;
@@ -172,7 +173,18 @@ public final class TrackPlanner {
                 // drop the signals still to be put up along a line (its owner or an op)
                 .then(Commands.literal("signals")
                         .then(Commands.argument("id", IntegerArgumentType.integer(1))
-                                .then(Commands.literal("off").executes(TrackPlanner::signalsOff))))
+                                .then(Commands.literal("off").executes(TrackPlanner::signalsOff)))
+                        // signals along track that is already there, from one point to another (the way trains run)
+                        .then(Commands.literal("along")
+                                .then(Commands.argument("from", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("to", BlockPosArgument.blockPos())
+                                                .executes(c -> {
+                                                    var src = c.getSource();
+                                                    ServerPlayer p = src.getPlayer();
+                                                    Blueprint b = signalsAlong(src.getLevel(), BlockPosArgument.getLoadedBlockPos(c, "from"), BlockPosArgument.getLoadedBlockPos(c, "to"),
+                                                            src.getTextName(), p == null ? null : p.getUUID(), m -> src.sendSuccess(() -> m, false));
+                                                    return b == null ? 0 : 1;
+                                                })))))
                 // a second line beside a blueprint: its owner or an op
                 .then(Commands.literal("parallel")
                         .then(Commands.argument("id", IntegerArgumentType.integer(1))
@@ -215,6 +227,26 @@ public final class TrackPlanner {
                     b.id(), b.owner(), b.start().toShortString(), b.goal().toShortString(), b.length(), b.trackItems(),
                     b.built().cardinality(), b.moves().size())), false);
         return all.size();
+    }
+
+    /** Plans signals along existing track from one point to the other and saves them as a blueprint. Server thread. */
+    public static Blueprint signalsAlong(ServerLevel level, BlockPos from, BlockPos to, String owner, java.util.UUID ownerId, Consumer<Component> report) {
+        ExistingSignals.Result r = ExistingSignals.plan(level, from, to);
+        if (r.failure() != null) {
+            report.accept(Component.literal("Track Planner: " + r.failure()).withStyle(ChatFormatting.RED));
+            return null;
+        }
+        if (r.spots().isEmpty()) {
+            report.accept(Component.literal(String.format("Track Planner: no room for signals along those %.0f blocks of track (they need %.0f blocks of level straight track, with space beside it).",
+                    r.length(), Signals.SPACING)).withStyle(ChatFormatting.GOLD));
+            return null;
+        }
+        Blueprints all = Blueprints.get(level.getServer());
+        Blueprint b = ExistingSignals.blueprint(all.nextId(), owner, ownerId, from, to, r);
+        all.add(level.getServer(), b);
+        report.accept(Component.literal(String.format("Blueprint #%d: %d signals along %.0f blocks of existing track. They go up as you build, or /trackplan build %d.",
+                b.id(), b.signals().size(), r.length(), b.id())).withStyle(ChatFormatting.AQUA));
+        return b;
     }
 
     static int signalsOff(CommandContext<CommandSourceStack> c) {

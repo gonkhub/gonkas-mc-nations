@@ -29,12 +29,15 @@ import java.util.List;
  * line on the right or left); it starts from the
  * Rail Planner in hand and changes that planner too, so the map and the N key agree. The third button turns
  * automatic signals on or off for lines planned here (off to begin with; the Rail Planner itself never plans them).
+ * The fourth switches what the two clicks mean: instead of planning a new line, put signals along the track that is
+ * already there, from the first click to the second (the way trains run).
  */
 @EventBusSubscriber(modid = TrackPlanner.MOD_ID, value = Dist.CLIENT)
 public final class MapPlanning {
     public static final int BUTTON_X = 3, BUTTON_Y = 46, BUTTON_W = 26, BUTTON_H = 14;
     public static final int DOUBLE_Y = BUTTON_Y + BUTTON_H + 2;
     public static final int SIGNALS_Y = DOUBLE_Y + BUTTON_H + 2;
+    public static final int EXISTING_Y = SIGNALS_Y + BUTTON_H + 2;
     static final int BLUE = 0xFF78CDFF, DARK = 0xC0102030, WHITE = 0xFFFFFFFF, GREY = 0xFF9AA4AE;
 
     static boolean active;
@@ -42,6 +45,13 @@ public final class MapPlanning {
     static int parallel;
     /** Plan automatic signals along lines planned here. */
     static boolean signals;
+
+    /** The two clicks put signals along existing track instead of planning a new line. */
+    static boolean existing;
+
+    static boolean overExisting(double mx, double my) {
+        return active && mx >= BUTTON_X && my >= EXISTING_Y && mx < BUTTON_X + BUTTON_W && my < EXISTING_Y + BUTTON_H;
+    }
 
     static boolean overSignals(double mx, double my) {
         return active && mx >= BUTTON_X && my >= SIGNALS_Y && mx < BUTTON_X + BUTTON_W && my < SIGNALS_Y + BUTTON_H;
@@ -101,6 +111,12 @@ public final class MapPlanning {
             swallow(e);
             return;
         }
+        if (overExisting(mx, my) && e.getButton() == 0) {
+            existing = !existing;
+            start = null;
+            swallow(e);
+            return;
+        }
         if (overSignals(mx, my) && e.getButton() == 0) {
             signals = !signals;
             swallow(e);
@@ -120,6 +136,9 @@ public final class MapPlanning {
         double wx = v.worldX(mx), wz = v.worldZ(my);
         if (start == null) {
             start = new double[]{wx, wz};
+        } else if (existing) {
+            PacketDistributor.sendToServer(new com.gonkhub.track_planner.MapSignalRequest((int) Math.floor(start[0]), (int) Math.floor(start[1]), (int) Math.floor(wx), (int) Math.floor(wz)));
+            start = null;
         } else if (!pending()) {
             PacketDistributor.sendToServer(new MapPlanRequest((int) Math.floor(start[0]), (int) Math.floor(start[1]), (int) Math.floor(wx), (int) Math.floor(wz), parallel, signals));
             pendingSince = System.currentTimeMillis();
@@ -179,7 +198,7 @@ public final class MapPlanning {
         }
 
         // the option buttons, only while planning is on
-        boolean hoverD = overDouble(mx, my), hoverS = overSignals(mx, my);
+        boolean hoverD = overDouble(mx, my), hoverS = overSignals(mx, my), hoverE = overExisting(mx, my);
         if (active) {
         // the double-track button: one track, or two with the new second line on its side brighter
         XaeroMapOverlay.quad(vc, m, BUTTON_X, DOUBLE_Y, BUTTON_X, DOUBLE_Y + BUTTON_H, BUTTON_X + BUTTON_W, DOUBLE_Y + BUTTON_H, BUTTON_X + BUTTON_W, DOUBLE_Y,
@@ -201,6 +220,14 @@ public final class MapPlanning {
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 11, SIGNALS_Y + BUTTON_H - 2, BUTTON_X + 11, SIGNALS_Y + 3, 2f, sc);
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 11, SIGNALS_Y + 4, BUTTON_X + 19, SIGNALS_Y + 2.5f, 2.2f, signals ? 0xFFE05050 : sc);
         XaeroMapOverlay.segment(vc, m, BUTTON_X + 8, SIGNALS_Y + BUTTON_H - 2, BUTTON_X + 14, SIGNALS_Y + BUTTON_H - 2, 2f, sc);
+
+        // the existing-track button: a solid (built) track with a signal beside it, blue while the clicks mean that
+        XaeroMapOverlay.quad(vc, m, BUTTON_X, EXISTING_Y, BUTTON_X, EXISTING_Y + BUTTON_H, BUTTON_X + BUTTON_W, EXISTING_Y + BUTTON_H, BUTTON_X + BUTTON_W, EXISTING_Y,
+                existing ? 0xE0203850 : DARK);
+        int ec = existing ? BLUE : hoverE ? WHITE : GREY;
+        XaeroMapOverlay.segment(vc, m, BUTTON_X + 2, EXISTING_Y + BUTTON_H - 3, BUTTON_X + BUTTON_W - 2, EXISTING_Y + BUTTON_H - 3, 2.5f, 0xFF8A8F96);
+        XaeroMapOverlay.segment(vc, m, BUTTON_X + 16, EXISTING_Y + BUTTON_H - 5, BUTTON_X + 16, EXISTING_Y + 2, 1.6f, ec);
+        XaeroMapOverlay.segment(vc, m, BUTTON_X + 16, EXISTING_Y + 3, BUTTON_X + 22, EXISTING_Y + 1.5f, 1.8f, existing ? 0xFFE05050 : ec);
         }
 
         // while choosing the destination: a straight guide from the start to the cursor
@@ -218,7 +245,9 @@ public final class MapPlanning {
         g.flush();
 
         String banner = null;
-        if (pending()) banner = "Planning the line...";
+        if (existing && active) banner = start == null ? "Signals on existing track: click where they start (right-click to stop)"
+                : "Click where they end; trains run from the first click to this one";
+        else if (pending()) banner = "Planning the line...";
         else if (active && start == null) banner = "Track planning, " + parallelLabel() + ": click where the line starts (right-click to stop)";
         else if (active) banner = "Click the destination (right-click to drop the start) - " + parallelLabel();
         if (banner != null) {
@@ -231,6 +260,11 @@ public final class MapPlanning {
             g.drawString(mc.font, String.format("%.0f blocks", dist), mx + 10, my + 10, WHITE, true);
         }
         g.pose().popPose();
+        if (hoverE)
+            g.renderComponentTooltip(mc.font, List.of(Component.literal(existing ? "Signals on existing track: on" : "Signals on existing track: off"),
+                    Component.literal("On: click two points on track that is already built,").withStyle(s -> s.withColor(GREY)),
+                    Component.literal("and it gets a signal every 80 blocks on the right").withStyle(s -> s.withColor(GREY)),
+                    Component.literal("of trains running from the first point to the second").withStyle(s -> s.withColor(GREY))), mx, my);
         if (hoverS)
             g.renderComponentTooltip(mc.font, List.of(Component.literal(signals ? "Signals: on" : "Signals: off"),
                     Component.literal("Click to switch. On: a signal every 80 blocks").withStyle(s -> s.withColor(GREY)),

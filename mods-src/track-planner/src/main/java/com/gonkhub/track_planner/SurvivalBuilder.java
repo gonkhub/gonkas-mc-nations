@@ -154,7 +154,7 @@ public final class SurvivalBuilder {
             if (!b.mayManage(p)) continue;
             for (int i = 0; i < b.signals().size(); i++) {
                 Signals.Spot s = b.signals().get(i);
-                if (b.signalsBuilt().get(i) || !b.isBuilt(s.piece())) continue;
+                if (b.signalsBuilt().get(i) || !b.trackReadyFor(s)) continue;
                 double d = at.distanceTo(Vec3.atBottomCenterOf(s.base()));
                 if (d <= bestDist) { bestDist = d; best = b; bestSignal = i; }
             }

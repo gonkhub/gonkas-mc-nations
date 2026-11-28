@@ -42,10 +42,17 @@ public final class BuildJobs {
         Job(ServerLevel level, Blueprint b, UUID requester, Consumer<Component> report) {
             this.level = level;
             this.blueprint = b;
-            this.task = new Builder.Task(level, b.plan(), new Planner.Weights());
+            // a blueprint of signals along existing track has no track to build
+            this.task = b.moves().isEmpty() ? null : new Builder.Task(level, b.plan(), new Planner.Weights());
             this.requester = requester;
             this.report = report;
-            this.chunks = task.chunks().toLongArray();
+            it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet cs = new it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet();
+            if (task != null) cs.addAll(task.chunks());
+            for (Signals.Spot s : b.signals()) {
+                cs.add(ChunkPos.asLong(s.base().getX() >> 4, s.base().getZ() >> 4));
+                cs.add(ChunkPos.asLong(s.track().getX() >> 4, s.track().getZ() >> 4));
+            }
+            this.chunks = cs.toLongArray();
         }
 
         int loaded() {
@@ -61,7 +68,7 @@ public final class BuildJobs {
     public static String state() {
         StringBuilder b = new StringBuilder();
         for (Job j : jobs) b.append(String.format("#%d phase %d, %d/%d chunks requested, settle %d, slow units %s; ",
-                j.blueprint.id(), j.phase, j.requested, j.chunks.length, j.settle, j.task.slowUnits()));
+                j.blueprint.id(), j.phase, j.requested, j.chunks.length, j.settle, j.task == null ? "" : j.task.slowUnits()));
         return b.toString();
     }
 
@@ -91,7 +98,7 @@ public final class BuildJobs {
                 if (job.requested == job.chunks.length && loaded == job.chunks.length) job.phase = 1;
                 else if (e.getServer().getTickCount() % 40 == 0) progress(e, job, String.format("loading chunks %d of %d", loaded, job.chunks.length));
             } else if (job.phase == 1) {
-                if (job.task.step(System.nanoTime() + BUDGET_MS * 1_000_000L)) job.phase = 2;
+                if (job.task == null || job.task.step(System.nanoTime() + BUDGET_MS * 1_000_000L)) job.phase = 2;
                 else if (e.getServer().getTickCount() % 40 == 0) progress(e, job, String.format("building %.0f%%", 100 * job.task.progress()));
             } else if (++job.settle == SETTLE_TICKS / 2) {
                 // the track is in Create's graph by now: put the signals up, then give them the rest of the settle
@@ -103,7 +110,7 @@ public final class BuildJobs {
                 // let Create register the new track before the chunks may unload
                 for (long c : job.chunks) { ChunkPos cp = new ChunkPos(c); source.removeRegionTicket(TICKET, cp, 1, cp); }
                 jobs.remove(job);
-                Builder.Result r = job.task.result();
+                Builder.Result r = job.task == null ? new Builder.Result() : job.task.result();
                 job.report.accept(Component.literal(String.format("Built blueprint #%d in %.0f s: %d placements, %d refused by Create, %d track items.",
                         job.blueprint.id(), (System.currentTimeMillis() - job.started) / 1000.0, r.placements, r.refused, r.trackItems)).withStyle(ChatFormatting.AQUA));
                 r.refusals.stream().limit(5).forEach(s -> job.report.accept(Component.literal("  refused: " + s)));
