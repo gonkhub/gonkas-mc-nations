@@ -44,9 +44,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
   as you drive with Contraption Controls; on Loconautics trains a lever on the car does it.
 - **Automatic signals (prototype):** planned lines get a Create signal every ~80 blocks, 3 blocks
   beside the track, topped with 3 metal girders and a Steam 'n' Rails semaphore. Double track gets
-  them in pairs on both outsides. They show as ghost posts and go up as you build: by hand or by
-  a Track Layer, from a signal, 3 girders and a semaphore each. `/trackplan signals <id> off`
-  drops the ones still to go up.
+  them in pairs on both outsides, set up for right-hand running (each signal on the driver's
+  right). They show as ghost posts and go up as you build: by hand or by a Track Layer, from a
+  signal, 3 girders and a semaphore each. `/trackplan signals <id> off` drops the ones still to
+  go up.
 
 
 ## 0.14.2 - 2026-11-28
