@@ -1,0 +1,146 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.142'
+}
+
+version = mod_version
+group = 'com.gonk.atlas'
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    // Holder.Reference#bindValue is protected; WorldgenHooks rebinds two registry values.
+    accessTransformers = project.files('src/main/resources/META-INF/accesstransformer.cfg')
+
+    runs {
+        server {
+            server()
+            programArgument '--nogui'
+        }
+        client {
+            client()
+        }
+        configureEach {
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// Finds a jar in the pack's mods folder by a name that may contain *. Used for jars whose
+// four-part versions trip the repo's IP check; also survives a version bump.
+def packJar(String dir, String name) {
+    if (!name.contains("*")) return "${dir}/${name}"
+    def pattern = name.split(/\*/, -1).collect { java.util.regex.Pattern.quote(it) }.join('.*')
+    def hit = file(dir).listFiles()?.find { it.name ==~ pattern }
+    return hit ? hit.path : "${dir}/${name}"
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+// Xaero's World Map, from the nations pack itself: the map layer compiles against exactly the
+// jar players run. 1.47.0 ships its shared classes in xaerolib as a nested jar, so a copy of
+// xaerolib is unpacked from it at build time. compileOnly - the layer is guarded behind
+// ModList.isLoaded and the pack provides the jars at runtime.
+var xaero = files(
+        "${nations_mods_dir}/xaerominimap-neoforge-1.21.1-26.6.0.jar",
+        "${nations_mods_dir}/xaeroworldmap-neoforge-1.21.1-1.47.0.jar")
+        .plus(files(layout.buildDirectory.file("packlibs/xaerolib-neoforge-1.21.1-1.7.3.jar")).builtBy("unpackPackLibs"))
+tasks.register("unpackPackLibs", Sync) {
+    into layout.buildDirectory.dir("packlibs")
+    includeEmptyDirs = false
+    from(zipTree("${nations_mods_dir}/xaeroworldmap-neoforge-1.21.1-1.47.0.jar")) {
+        include "META-INF/jarjar/xaerolib-neoforge-1.21.1-1.7.3.jar"
+        eachFile { it.path = it.name }
+    }
+}
+
+// The two worldgen mods this one layers on, so `runServer` generates the same terrain the
+// pack does. `-Pbop` adds Biomes O' Plenty and its dependencies, to check that TerraBlender
+// biomes still appear inside the rolled climate regions.
+var worldgenMods = files(
+        "${nations_mods_dir}/Continents_26.2_v1.1.14.jar",
+        packJar(nations_mods_dir, "hybrid-beta-*.jar"))
+var bopMods = files(
+        packJar(nations_mods_dir, "BiomesOPlenty-neoforge-1.21.1-*.jar"),
+        packJar(nations_mods_dir, "TerraBlender-neoforge-1.21.1-*.jar"),
+        packJar(nations_mods_dir, "GlitchCore-neoforge-1.21.1-*.jar"))
+
+// `-Pcolonies`: Minecolonies and its dependencies, plus the pack's own omnifix and Silent Gear,
+// to boot-test the omnifix multiple-colonies mixin and Silent Gear next to Atlas.
+var colonyMods = files(
+        "${nations_mods_dir}/minecolonies-1.1.1420-1.21.1.jar",
+        "${nations_mods_dir}/structurize-1.0.839-1.21.1.jar",
+        "${nations_mods_dir}/blockui-1.0.212-1.21.1-snapshot.jar",
+        "${nations_mods_dir}/domum-ornamentum-1.0.237-snapshot-main.jar",
+        "${nations_mods_dir}/multipiston-1.2.58-1.21.1.jar",
+        "${nations_mods_dir}/omnifix-1.5.0.jar",
+        "${nations_mods_dir}/create-1.21.1-6.0.10.jar",
+        "${nations_mods_dir}/DnDesires-1.21.1-2.3a-BETA.jar",
+        packJar(nations_mods_dir, "silent-gear-1.21.1-neoforge-*.jar"),
+        "${nations_mods_dir}/silent-lib-1.21.1-neoforge-10.6.0.jar")
+
+// Wild-plant mods for testing the plant roll: -Pplants. Farmer's Delight's wild crops. Silent
+// Gear's flax and fluffy come with -Pcolonies. Supplementaries is not here: it needs NeoForge
+// 21.1.247+, newer than this dev build's.
+var plantMods = files(
+        "${nations_mods_dir}/FarmersDelight-1.21.1-1.3.4.jar")
+
+dependencies {
+    compileOnly xaero
+    // The biome layout lock compiles against TerraBlender's API; at runtime it only engages when
+    // TerraBlender is installed (see ClimateParameterListMixin).
+    compileOnly files(packJar(nations_mods_dir, "TerraBlender-neoforge-1.21.1-*.jar"))
+    // The continent card's colony and train-station counts (#18). Guarded by ModList.isLoaded and
+    // kept in their own nested classes (ContinentStats), so neither mod is needed at runtime.
+    compileOnly files("${nations_mods_dir}/minecolonies-1.1.1420-1.21.1.jar",
+            "${nations_mods_dir}/create-1.21.1-6.0.10.jar")
+    // Region champion rates (#41): ChampionBoostMixin, in its own optional mixin config.
+    compileOnly files(packJar(nations_mods_dir, "mobchampions-1.21.1-neoforge-*-NEOFORGE.jar"))
+    // Region boons (#40): Thaumaturge's aura API, Tide's fishing hook. Optional at runtime.
+    compileOnly files("${nations_mods_dir}/thaumaturge-1.21.1-NeoForge-1.1.0.jar",
+            "${nations_mods_dir}/tide-neoforge-1.21.1-2.1.1.jar")
+    // `-Pcreate`: Create alone, to boot-test the region boon mixins on its boilers, windmills,
+    // water wheels and basins (#40).
+    if (project.hasProperty("tide")) {
+        localRuntime files("${nations_mods_dir}/tide-neoforge-1.21.1-2.1.1.jar", "${nations_mods_dir}/cloth-config-15.0.140-neoforge.jar")
+    }
+    if (project.hasProperty("create")) {
+        localRuntime files("${nations_mods_dir}/create-1.21.1-6.0.10.jar")
+    }
+    if (project.hasProperty("champions")) {
+        localRuntime files(packJar(nations_mods_dir, "mobchampions-1.21.1-neoforge-*-NEOFORGE.jar"))
+    }
+    if (project.hasProperty("plants")) {
+        localRuntime plantMods
+    }
+    if (project.hasProperty("colonies")) {
+        localRuntime colonyMods
+    }
+    localRuntime worldgenMods
+    if (project.hasProperty("bop")) {
+        localRuntime bopMods
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}

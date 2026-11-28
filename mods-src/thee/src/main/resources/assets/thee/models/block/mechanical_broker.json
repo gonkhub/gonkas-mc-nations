@@ -1,0 +1,22 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "casing": "create:block/brass_casing",
+    "shaft": "create:block/axis_top",
+    "particle": "create:block/brass_casing"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": { "texture": "#shaft", "cullface": "north" },
+        "south": { "texture": "#shaft", "cullface": "south" },
+        "east":  { "texture": "#casing", "cullface": "east" },
+        "west":  { "texture": "#casing", "cullface": "west" },
+        "up":    { "texture": "#casing", "cullface": "up" },
+        "down":  { "texture": "#casing", "cullface": "down" }
+      }
+    }
+  ]
+}

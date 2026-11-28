@@ -1,0 +1,499 @@
+package com.gonk.atlas.geo;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+
+// Where the continents are and how each one is cut into regions. A pure function of
+// (atlas seed, plateSpacing, landChance, x, z): the server uses it to shape terrain, pick
+// climates and place ores, and the client uses the very same code to know which region is under
+// the mouse on the map. Nothing is stored per world.
+//
+// TWO LAYOUTS (#6). Atlas 1.0-1.2 put one continent per square grid cell, all about the same
+// size, which read as a grid. From 1.3.0 the world uses a varied layout, EXCEPT the starter
+// continent: plate (0, 0) and the ocean ring around it come from LegacyLayout, unchanged, so a
+// world made before 1.3.0 keeps the continent its players live on block for block.
+//
+//   keep = 1     inside the starter continent's zone: the sample IS the 1.2 sample, so terrain,
+//                climate, regions, names and rolls there are exactly what they were.
+//   0 < keep < 1 a ring of open ocean around it, where PlateContinents blends the old ocean
+//                floor into the new one. Both layouts are ocean here (guaranteed below), so the
+//                blend never makes or removes land.
+//   keep = 0     the varied layout.
+//
+// THE VARIED LAYOUT. The world is cut into cells `cell` blocks across (0.4 of plateSpacing, so
+// plateSpacing still sets the world's scale). Each cell may propose one continent, centred
+// anywhere in the cell, with a size drawn from a wide skewed range (many small, a few large).
+// Proposals are then thinned: one is dropped if a bigger proposal near it would come within a
+// minimum gap of it, or if it would come near the starter continent's zone. What survives is
+// random in position, size and spacing, so there is no grid to see, and gaps run from narrow
+// straits to wide ocean.
+//
+// A continent is an ellipse with a wobbly radius (three low harmonics) and up to three lobes
+// (smaller ellipses off its side, smooth-unioned onto it), seen through a three-octave domain
+// warp. Distances are NORMALISED as before: d = 1 is the coast, d = 0.5 halfway in. Because the
+// thinning keeps every pair of continents apart by their full reach, continents never touch and
+// the old forced-ocean band between neighbours is not needed: `edge` is reported as NO_BAND.
+//
+// REGIONS. Each continent has 2 to 6 region seeds by size (the old layout: 3 or 4), a point
+// belongs to the nearest seed (Voronoi in the continent's own frame, warped so borders wander).
+// A region is the unit that gets one climate, one name, and one roll of ores and mobs.
+//
+// Plates keep their (i, j) address: the starter continent is (0, 0), every other continent is
+// addressed by the cell it was proposed in. plate(i, j) and cellOf() still enumerate them.
+public final class AtlasGeometry {
+    public static final int MAX_REGIONS = 6;
+
+    // Five temperature and five humidity bands: the ones vanilla's OverworldBiomeBuilder
+    // splits climate into. A region pins its climate inside one band of each, so it keeps
+    // one biome family across its whole area and varies only with terrain (coast, peaks,
+    // rivers), which is what makes a region read as "one biome".
+    public static final double[] TEMPERATURE_CENTRE = {-0.725, -0.3, 0.025, 0.375, 0.775};
+    public static final double[] TEMPERATURE_HALF = {0.275, 0.15, 0.175, 0.175, 0.225};
+    public static final double[] HUMIDITY_CENTRE = {-0.675, -0.225, 0.0, 0.2, 0.65};
+    public static final double[] HUMIDITY_HALF = {0.325, 0.125, 0.1, 0.1, 0.35};
+    // Frozen and scorching are each the rarest; temperate the most common.
+    static final double[] TEMPERATURE_WEIGHT = {1.0, 2.0, 3.0, 2.0, 1.5};
+
+    // `edge` for samples of the varied layout, which has no forced-ocean band.
+    public static final double NO_BAND = 9.99;
+
+    // The starter continent's zone, in its own (1.2) normalised distance d and edge: keep is 1
+    // for d <= KEEP_D and edge >= KEEP_EDGE, falling to 0 by FADE_D / FADE_EDGE. Land in the
+    // 1.2 shape needs d < 1.02 and edge > 0.21 (see ContinentShape.legacy), so every bit of the
+    // starter continent's land is at keep = 1.
+    static final double KEEP_D = 1.15;
+    static final double FADE_D = 1.4;
+    static final double KEEP_EDGE = 0.2;
+    static final double FADE_EDGE = 0.04;
+
+    // Varied-layout normalised distance past which the sea floor is plain open ocean (plate
+    // null). ContinentShape fades the floor into open ocean before it.
+    public static final double INFLUENCE = 1.75;
+
+    // Varied layout knobs. The cell and the sizes are fractions of plateSpacing (the 1.2
+    // continents had a = 0.27 to 0.38 of it).
+    private static final double CELL = 0.4;
+    private static final double PROPOSE_CHANCE = 0.9;
+    private static final double SIZE_MIN = 0.08;
+    private static final double SIZE_RANGE = 0.44;
+    private static final double SIZE_SKEW = 1.6;
+    // A continent's land lies within LAND_REACH of its unit outline (the smooth union can pull
+    // the coast out a little past the plain minimum). A tile lists every continent within
+    // TILE_REACH, which covers INFLUENCE with the same allowance.
+    private static final double LAND_REACH = 1.17;
+    private static final double TILE_REACH = 2.0;
+    // Minimum gap, as a fraction of plateSpacing, between two continents' land reaches.
+    private static final double GAP = 0.02;
+    // The most the varied layout's warp moves a point (900 + 260 + 70, noise within [-1, 1]).
+    private static final double WARP_REACH = 1230;
+    private static final double SMOOTH_K = 8.0;
+    private static final int TILE_SHIFT = 10;
+
+    public final long seed;
+    public final int spacing;
+    public final double landChance;
+    public final int cell;
+
+    private final LegacyLayout legacy;
+    private final Plate origin;
+    // Radius around (0, 0) outside which the starter continent's zone cannot reach.
+    private final double zoneRadius;
+    // How many cells either side a proposal's thinning and a tile's plate list must look.
+    private final int thinReach;
+    private final int tileReach;
+
+    private final Noise warpX1;
+    private final Noise warpZ1;
+    private final Noise warpX2;
+    private final Noise warpZ2;
+    private final Noise warpX3;
+    private final Noise warpZ3;
+    private final Noise regionWarpU;
+    private final Noise regionWarpV;
+    private final ConcurrentHashMap<Long, Body> proposals = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, Plate> plates = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, Body[]> tiles = new ConcurrentHashMap<>();
+
+    public AtlasGeometry(long seed, int spacing, double landChance) {
+        this.seed = seed;
+        this.spacing = spacing;
+        this.landChance = landChance;
+        this.cell = Math.max(1000, (int) Math.round(spacing * CELL));
+        this.legacy = new LegacyLayout(seed, spacing, landChance);
+        this.origin = legacy.plate(0, 0);
+        this.zoneRadius = FADE_D * origin.a() + LegacyLayout.WARP_REACH;
+        final double maxReach = maxUnitReach(spacing);
+        this.thinReach = (int) Math.ceil((2 * LAND_REACH * maxReach + GAP * spacing) / cell) + 1;
+        this.tileReach = (int) Math.ceil((TILE_REACH * maxReach + (1 << TILE_SHIFT)) / cell) + 1;
+        this.warpX1 = new Noise(Hash.of(seed, 201));
+        this.warpZ1 = new Noise(Hash.of(seed, 202));
+        this.warpX2 = new Noise(Hash.of(seed, 203));
+        this.warpZ2 = new Noise(Hash.of(seed, 204));
+        this.warpX3 = new Noise(Hash.of(seed, 207));
+        this.warpZ3 = new Noise(Hash.of(seed, 208));
+        this.regionWarpU = new Noise(Hash.of(seed, 205));
+        this.regionWarpV = new Noise(Hash.of(seed, 206));
+    }
+
+    // ---- plates -----------------------------------------------------------------------
+
+    public record Plate(int i, int j, boolean exists, double cx, double cz, double a, double b,
+            double cos, double sin, int regionCount, double[] seedU, double[] seedV,
+            int[] temperature, int[] humidity) {
+
+        // World position of a point given in this plate's normalised frame.
+        public double worldX(double u, double v) {
+            return cx + u * a * cos - v * b * sin;
+        }
+
+        public double worldZ(double u, double v) {
+            return cz + u * a * sin + v * b * cos;
+        }
+
+        public double regionX(int r) {
+            return worldX(seedU[r], seedV[r]);
+        }
+
+        public double regionZ(int r) {
+            return worldZ(seedU[r], seedV[r]);
+        }
+    }
+
+    // A varied-layout continent: its plate plus the shape the plate record has no room for.
+    // `reach` bounds the unit outline (d = 1) from the centre, in blocks.
+    private record Body(Plate plate, boolean proposed, double priority, double reach, double[] harmonic,
+            Lobe[] lobes) {
+    }
+
+    // A lobe: an ellipse off the side of the main one, in world coordinates.
+    private record Lobe(double cx, double cz, double a, double b, double cos, double sin) {
+    }
+
+    // The continent addressed by cell (i, j). (0, 0) is always the starter continent.
+    public Plate plate(int i, int j) {
+        if (i == 0 && j == 0) {
+            return origin;
+        }
+        final long key = key(i, j);
+        Plate p = plates.get(key);
+        if (p == null) {
+            final Body body = proposal(i, j);
+            p = kept(body) ? body.plate : notHere(body.plate);
+            plates.putIfAbsent(key, p);
+            p = plates.get(key);
+        }
+        return p;
+    }
+
+    // The cell a world position falls in, for enumerating the continents near a point (the map
+    // does this for its labels: a continent's centre is always inside its own cell).
+    public int cellOf(double coord) {
+        return (int) Math.floorDiv((long) Math.floor(coord + cell / 2.0), cell);
+    }
+
+    private static long key(int i, int j) {
+        return ((long) i << 32) | (j & 0xFFFFFFFFL);
+    }
+
+    private static Plate notHere(Plate p) {
+        return new Plate(p.i, p.j, false, p.cx, p.cz, p.a, p.b, p.cos, p.sin, p.regionCount, p.seedU, p.seedV,
+                p.temperature, p.humidity);
+    }
+
+    // The largest unit-outline reach any proposal can have, for sizing the search windows: the
+    // main ellipse with full wobble (1.3), or the farthest lobe (offset 1.0, size 0.6 x 1.3).
+    private static double maxUnitReach(int spacing) {
+        return spacing * (SIZE_MIN + SIZE_RANGE) * Math.max(1.3, 1.0 + 0.6 * 1.3);
+    }
+
+    private Body proposal(int i, int j) {
+        final long key = key(i, j);
+        Body b = proposals.get(key);
+        if (b == null) {
+            b = makeProposal(i, j);
+            proposals.putIfAbsent(key, b);
+            b = proposals.get(key);
+        }
+        return b;
+    }
+
+    private Body makeProposal(int i, int j) {
+        final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 11, i, j));
+        final boolean proposed = rng.nextDouble() < PROPOSE_CHANCE;
+        final double cx = (i + rng.nextDouble() - 0.5) * cell;
+        final double cz = (j + rng.nextDouble() - 0.5) * cell;
+        final double t = rng.nextDouble();
+        final double a = spacing * (SIZE_MIN + SIZE_RANGE * Math.pow(t, SIZE_SKEW));
+        final double b = a * (0.55 + 0.45 * rng.nextDouble());
+        final double rot = rng.nextDouble() * Math.PI;
+        final double cos = Math.cos(rot);
+        final double sin = Math.sin(rot);
+        // Wobble: amplitude and phase for harmonics 2, 3 and 5, at most 0.29 together.
+        final double[] harmonic = {
+                0.06 + 0.08 * rng.nextDouble(), rng.nextDouble() * Math.PI * 2,
+                0.03 + 0.06 * rng.nextDouble(), rng.nextDouble() * Math.PI * 2,
+                0.02 + 0.04 * rng.nextDouble(), rng.nextDouble() * Math.PI * 2};
+        // Lobes: bigger continents grow more of them.
+        final int lobeCount = Math.min(3, (int) Math.floor(rng.nextDouble() * (1.5 + 2.5 * t)));
+        final Lobe[] lobes = new Lobe[lobeCount];
+        double reach = a * 1.3;
+        for (int k = 0; k < lobeCount; k++) {
+            final double ang = rng.nextDouble() * Math.PI * 2;
+            final double off = 0.6 + 0.4 * rng.nextDouble();
+            final double size = 0.3 + 0.3 * rng.nextDouble();
+            final double u = Math.cos(ang) * off;
+            final double v = Math.sin(ang) * off;
+            final double lx = cx + u * a * cos - v * b * sin;
+            final double lz = cz + u * a * sin + v * b * cos;
+            final double la = a * size;
+            final double lb = la * (0.5 + 0.5 * rng.nextDouble());
+            final double lrot = rng.nextDouble() * Math.PI;
+            lobes[k] = new Lobe(lx, lz, la, lb, Math.cos(lrot), Math.sin(lrot));
+            reach = Math.max(reach, Math.hypot(lx - cx, lz - cz) + la * 1.3);
+        }
+        // Regions by size: 2 on an islet, up to 6 on the largest continents. Five or more put
+        // one seed in the middle so the interior is not one long pie slice.
+        final int count = t < 0.15 ? 2 : t < 0.45 ? 3 : t < 0.7 ? 4 : t < 0.9 ? 5 : 6;
+        final double[] su = new double[count];
+        final double[] sv = new double[count];
+        final int[] temp = new int[count];
+        final int[] hum = new int[count];
+        final double base = rng.nextDouble() * Math.PI * 2;
+        final int ring = count >= 5 ? count - 1 : count;
+        for (int r = 0; r < count; r++) {
+            if (r == ring) {
+                su[r] = (rng.nextDouble() - 0.5) * 0.2;
+                sv[r] = (rng.nextDouble() - 0.5) * 0.2;
+            } else {
+                final double ang = base + r * (Math.PI * 2 / ring) + (rng.nextDouble() - 0.5) * 0.6;
+                final double rad = (ring == count ? 0.42 : 0.6) + 0.16 * rng.nextDouble();
+                su[r] = Math.cos(ang) * rad;
+                sv[r] = Math.sin(ang) * rad;
+            }
+            temp[r] = weighted(rng.nextDouble(), TEMPERATURE_WEIGHT);
+            hum[r] = rng.nextInt(5);
+        }
+        final Plate plate = new Plate(i, j, true, cx, cz, a, b, cos, sin, count, su, sv, temp, hum);
+        // Ties between equal sizes broken by a hash, so priority is a strict order.
+        final double priority = reach + Hash.unit(Hash.of(seed, 12, i, j)) * 1e-3;
+        return new Body(plate, proposed, priority, reach, harmonic, lobes);
+    }
+
+    // A proposal survives if it keeps clear of the starter continent's zone and of every
+    // bigger proposal near it that itself survives: biggest first, the rest fit around them.
+    // The recursion only ever climbs to strictly higher priority, so it ends, and the answer
+    // is the same whichever plate is asked about first.
+    private boolean kept(Body p) {
+        if (!p.proposed) {
+            return false;
+        }
+        final double fromOrigin = Math.hypot(p.plate.cx, p.plate.cz);
+        if (fromOrigin < zoneRadius + WARP_REACH + LAND_REACH * p.reach + GAP * spacing) {
+            return false;
+        }
+        final int i = p.plate.i;
+        final int j = p.plate.j;
+        for (int di = -thinReach; di <= thinReach; di++) {
+            for (int dj = -thinReach; dj <= thinReach; dj++) {
+                if ((di == 0 && dj == 0) || (i + di == 0 && j + dj == 0)) {
+                    continue;
+                }
+                final Body q = proposal(i + di, j + dj);
+                if (!q.proposed || q.priority < p.priority) {
+                    continue;
+                }
+                final double gap = Math.hypot(p.plate.cx - q.plate.cx, p.plate.cz - q.plate.cz)
+                        - LAND_REACH * (p.reach + q.reach);
+                if (gap >= GAP * spacing || !plate(i + di, j + dj).exists()) {
+                    continue;
+                }
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static int weighted(double roll, double[] weights) {
+        double total = 0;
+        for (double w : weights) {
+            total += w;
+        }
+        double t = roll * total;
+        for (int k = 0; k < weights.length; k++) {
+            t -= weights[k];
+            if (t < 0) {
+                return k;
+            }
+        }
+        return weights.length - 1;
+    }
+
+    // ---- sampling ---------------------------------------------------------------------
+
+    // What lies at a world position. `plate` is null in open ocean. `d` is the normalised
+    // distance into the nearest continent (lower is further inland), `edge` how far the point
+    // is from the forced-ocean band (starter continent only; NO_BAND elsewhere), `region` the
+    // region of `plate` the point falls in. `keep` is how much of the 1.2 layout applies here
+    // (see the top of the file); when it is strictly between 0 and 1, `fresh` is the varied
+    // layout's sample at the same point, for PlateContinents to blend towards.
+    public record Sample(Plate plate, double d, double edge, int region, double keep, Sample fresh) {
+        public Sample(Plate plate, double d, double edge, int region) {
+            this(plate, d, edge, region, 0, null);
+        }
+
+        public boolean land() {
+            return plate != null && d < 1.0 && edge > 0.22;
+        }
+    }
+
+    private static final Sample OPEN_OCEAN = new Sample(null, Double.MAX_VALUE, Double.MAX_VALUE, -1);
+
+    public Sample sample(double x, double z) {
+        if (x * x + z * z < zoneRadius * zoneRadius) {
+            final Sample old = legacy.sample(x, z);
+            final double keep = keep(old);
+            if (keep >= 1) {
+                return new Sample(old.plate(), old.d(), old.edge(), old.region(), 1, null);
+            }
+            if (keep > 0) {
+                return new Sample(old.plate(), old.d(), old.edge(), old.region(), keep, varied(x, z));
+            }
+        }
+        return varied(x, z);
+    }
+
+    // The 1.2 layout's own sample, for checking that the starter continent is unchanged.
+    public Sample legacySample(double x, double z) {
+        return legacy.sample(x, z);
+    }
+
+    // How much of the 1.2 layout applies at a 1.2 sample: 1 on the starter continent and its
+    // near water, fading out through the ocean around it, 0 on any other 1.2 continent.
+    private double keep(Sample old) {
+        if (old.plate() != origin) {
+            return 0;
+        }
+        return smooth((FADE_D - old.d()) / (FADE_D - KEEP_D))
+                * smooth((old.edge() - FADE_EDGE) / (KEEP_EDGE - FADE_EDGE));
+    }
+
+    private static double smooth(double t) {
+        if (t <= 0) {
+            return 0;
+        }
+        if (t >= 1) {
+            return 1;
+        }
+        return t * t * (3 - 2 * t);
+    }
+
+    private Sample varied(double x, double z) {
+        // Three octaves of warp: a broad one that bends whole outlines, one for capes and bays,
+        // and a fine one that roughens the coast.
+        final double wx = x + 900 * warpX1.sample(x / 3200.0, z / 3200.0)
+                + 260 * warpX2.sample(x / 900.0, z / 900.0)
+                + 70 * warpX3.sample(x / 260.0, z / 260.0);
+        final double wz = z + 900 * warpZ1.sample(x / 3200.0, z / 3200.0)
+                + 260 * warpZ2.sample(x / 900.0, z / 900.0)
+                + 70 * warpZ3.sample(x / 260.0, z / 260.0);
+        Body best = null;
+        double d1 = Double.MAX_VALUE;
+        for (Body body : tile((int) Math.floor(wx) >> TILE_SHIFT, (int) Math.floor(wz) >> TILE_SHIFT)) {
+            final double d = distance(body, wx, wz);
+            if (d < d1) {
+                d1 = d;
+                best = body;
+            }
+        }
+        if (best == null || d1 >= INFLUENCE) {
+            return OPEN_OCEAN;
+        }
+        final Plate p = best.plate;
+        final double dx = wx - p.cx;
+        final double dz = wz - p.cz;
+        final double u = (dx * p.cos + dz * p.sin) / p.a;
+        final double v = (-dx * p.sin + dz * p.cos) / p.b;
+        return new Sample(p, d1, NO_BAND, regionOf(p, u, v));
+    }
+
+    // Normalised distance to a body: the smooth minimum over its main ellipse and its lobes,
+    // each measured against a radius that wobbles with the angle.
+    private static double distance(Body body, double wx, double wz) {
+        final Plate p = body.plate;
+        double sum = Math.exp(-SMOOTH_K * ellipse(wx - p.cx, wz - p.cz, p.a, p.b, p.cos, p.sin, body.harmonic, 0));
+        for (int k = 0; k < body.lobes.length; k++) {
+            final Lobe l = body.lobes[k];
+            sum += Math.exp(-SMOOTH_K * ellipse(wx - l.cx, wz - l.cz, l.a, l.b, l.cos, l.sin, body.harmonic, k + 1));
+        }
+        return -Math.log(sum) / SMOOTH_K;
+    }
+
+    private static double ellipse(double dx, double dz, double a, double b, double cos, double sin, double[] h,
+            int shift) {
+        final double u = (dx * cos + dz * sin) / a;
+        final double v = (-dx * sin + dz * cos) / b;
+        final double r = Math.sqrt(u * u + v * v);
+        if (r < 1e-9) {
+            return 0;
+        }
+        final double th = Math.atan2(v, u) + shift * 1.7;
+        final double wobble = 1 + h[0] * Math.cos(2 * th + h[1]) + h[2] * Math.cos(3 * th + h[3])
+                + h[4] * Math.cos(5 * th + h[5]);
+        return r / wobble;
+    }
+
+    // The surviving continents whose influence can reach a 1024-block tile (of warped space).
+    private Body[] tile(int ti, int tj) {
+        final long key = key(ti, tj);
+        Body[] list = tiles.get(key);
+        if (list == null) {
+            list = buildTile(ti, tj);
+            tiles.putIfAbsent(key, list);
+        }
+        return list;
+    }
+
+    private Body[] buildTile(int ti, int tj) {
+        final double size = 1 << TILE_SHIFT;
+        final double x0 = ti * size;
+        final double z0 = tj * size;
+        final int ci = cellOf(x0 + size / 2);
+        final int cj = cellOf(z0 + size / 2);
+        final List<Body> out = new ArrayList<>();
+        for (int di = -tileReach; di <= tileReach; di++) {
+            for (int dj = -tileReach; dj <= tileReach; dj++) {
+                final int i = ci + di;
+                final int j = cj + dj;
+                if ((i == 0 && j == 0) || !plate(i, j).exists()) {
+                    continue;
+                }
+                final Body b = proposal(i, j);
+                // Distance from the continent's centre to the tile rectangle.
+                final double nx = Math.max(x0, Math.min(b.plate.cx, x0 + size));
+                final double nz = Math.max(z0, Math.min(b.plate.cz, z0 + size));
+                if (Math.hypot(b.plate.cx - nx, b.plate.cz - nz) < TILE_REACH * b.reach) {
+                    out.add(b);
+                }
+            }
+        }
+        return out.toArray(new Body[0]);
+    }
+
+    private int regionOf(Plate p, double u, double v) {
+        final double ru = u + 0.16 * regionWarpU.sample(u * 2.2 + p.i * 7.1, v * 2.2 + p.j * 3.3);
+        final double rv = v + 0.16 * regionWarpV.sample(u * 2.2 + p.i * 7.1, v * 2.2 + p.j * 3.3);
+        int best = 0;
+        double bestD = Double.MAX_VALUE;
+        for (int r = 0; r < p.regionCount; r++) {
+            final double du = ru - p.seedU[r];
+            final double dv = rv - p.seedV[r];
+            final double dd = du * du + dv * dv;
+            if (dd < bestD) {
+                bestD = dd;
+                best = r;
+            }
+        }
+        return best;
+    }
+}

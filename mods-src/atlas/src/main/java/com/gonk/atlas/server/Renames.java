@@ -1,0 +1,144 @@
+package com.gonk.atlas.server;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.gonk.atlas.Atlas;
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.net.AtlasNetwork;
+import com.gonk.atlas.net.RegionInfo;
+import com.gonk.atlas.roll.Names;
+import com.gonk.atlas.world.AtlasNames;
+
+import net.minecraft.server.MinecraftServer;
+
+// Renaming a continent or region (#18), shared by the map card (the discoverer) and
+// /atlas rename (operators). Only AtlasNames changes - no chunk, roll or config - and every online
+// player is sent the changed infos so their map and cards update at once.
+public final class Renames {
+    // Long enough for "Great Northern Reach", short enough for the map label and the card. The
+    // client's edit box stops at the same length.
+    public static final int MAX_NAME = 24;
+    // How many plates around a renamed continent are checked for a generated name it would clash
+    // with. Generated names are never stored, so they cannot all be checked; 10 covers far past
+    // where anyone has been.
+    private static final int CLASH_PLATES = 10;
+
+    // What happened, for the player: `ok` and a sentence either way.
+    public record Result(boolean ok, String message) {
+    }
+
+    private Renames() {
+    }
+
+    // Collapses runs of spaces and trims; what is stored and what problem() checks.
+    public static String clean(String raw) {
+        return raw == null ? "" : raw.strip().replaceAll("\\s+", " ");
+    }
+
+    // name == null resets to the generated name.
+    public static Result apply(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Plate plate, int region,
+            boolean continent, String name, String who) {
+        final RegionInfo before = RegionInfoService.info(server, plate, region);
+        final String old = continent ? before.continent() : before.name();
+        final String kind = continent ? "continent" : "region";
+        if (name != null) {
+            name = clean(name);
+            final String problem = problem(server, g, plate, region, continent, name);
+            if (problem != null) {
+                return new Result(false, problem);
+            }
+            if (name.equals(old)) {
+                return new Result(false, "The " + kind + " is already called " + old);
+            }
+        }
+        final AtlasNames names = AtlasNames.get(server);
+        if (continent) {
+            names.setContinent(plate.i(), plate.j(), name);
+        } else {
+            names.setRegion(plate.i(), plate.j(), region, name);
+        }
+        final RegionInfo after = pushPlate(server, plate, continent ? -1 : region);
+        final String now = continent ? after.continent() : after.name();
+        Atlas.LOGGER.info("{} renamed {} {} (plate {},{}{}) to {}", who, kind, old, plate.i(), plate.j(),
+                continent ? "" : " region " + region, now);
+        return new Result(true, name == null
+                ? "The " + kind + " " + old + " is back to its generated name, " + now
+                : "Renamed the " + kind + " " + old + " to " + now);
+    }
+
+    // Sends every online player the plate's infos again - all regions when `region` is -1, as a
+    // continent's name and finder sit in each of them. Returns the first info sent.
+    static RegionInfo pushPlate(MinecraftServer server, AtlasGeometry.Plate plate, int region) {
+        final List<RegionInfo> changed = new ArrayList<>();
+        for (int r = 0; r < plate.regionCount(); r++) {
+            if (region < 0 || r == region) {
+                changed.add(RegionInfoService.info(server, plate, r));
+            }
+        }
+        AtlasNetwork.pushToAll(changed);
+        return changed.get(0);
+    }
+
+    // Why a new name is refused, or null if it is fine. Letters (any language), digits, spaces,
+    // apostrophes, hyphens and full stops; starts with a letter; at most MAX_NAME characters; not
+    // already the name of another continent (or, for a region, another region on the same
+    // continent or any renamed region). Case-insensitive, so "Kaldria" and "kaldria" clash.
+    public static String problem(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Plate plate, int region,
+            boolean continent, String name) {
+        if (name.isEmpty()) {
+            return "A name cannot be empty";
+        }
+        if (name.length() > MAX_NAME) {
+            return "That name is " + name.length() + " characters; the most is " + MAX_NAME;
+        }
+        if (!Character.isLetter(name.codePointAt(0))) {
+            return "A name has to start with a letter";
+        }
+        for (int k = 0; k < name.length(); k++) {
+            final char ch = name.charAt(k);
+            if (!allowed(ch)) {
+                return "A name can only use letters, digits, spaces, apostrophes, hyphens and full stops (not '"
+                        + ch + "')";
+            }
+        }
+        final AtlasNames names = AtlasNames.get(server);
+        if (continent) {
+            for (var e : names.continents().entrySet()) {
+                if (!e.getKey().equals(AtlasNames.continentKey(plate.i(), plate.j()))
+                        && e.getValue().equalsIgnoreCase(name)) {
+                    return "Another continent is already called " + e.getValue();
+                }
+            }
+            for (int i = plate.i() - CLASH_PLATES; i <= plate.i() + CLASH_PLATES; i++) {
+                for (int j = plate.j() - CLASH_PLATES; j <= plate.j() + CLASH_PLATES; j++) {
+                    if ((i == plate.i() && j == plate.j()) || !g.plate(i, j).exists()
+                            || names.continent(i, j) != null) {
+                        continue;
+                    }
+                    if (Names.continent(g.seed, i, j).equalsIgnoreCase(name)) {
+                        return "Another continent is already called " + name;
+                    }
+                }
+            }
+        } else {
+            for (var e : names.regions().entrySet()) {
+                if (!e.getKey().equals(AtlasNames.regionKey(plate.i(), plate.j(), region))
+                        && e.getValue().equalsIgnoreCase(name)) {
+                    return "Another region is already called " + e.getValue();
+                }
+            }
+            for (int r = 0; r < plate.regionCount(); r++) {
+                if (r != region && RegionInfoService.info(server, plate, r).name().equalsIgnoreCase(name)) {
+                    return "Another region on this continent is already called " + name;
+                }
+            }
+        }
+        return null;
+    }
+
+    // Shared with the client's edit box, so it refuses the same characters as it types.
+    public static boolean allowed(char ch) {
+        return Character.isLetterOrDigit(ch) || ch == ' ' || ch == '\'' || ch == '-' || ch == '.';
+    }
+}

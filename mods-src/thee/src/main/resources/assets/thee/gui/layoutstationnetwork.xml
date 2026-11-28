@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The caravan station's Network tab (thee 1.51.0, #33). A row per colony this one can trade with:
+  name, how the goods go, and up to three icons of what it sells. IDs here are contract with
+  NetworkWindow.
+-->
+<window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
+        size="190 244">
+    <image source="minecolonies:textures/gui/builderhut/builder_paper.png" size="190 244"/>
+
+    <text size="150 11" pos="20 10" textalign="MIDDLE" color="black"
+          label="$(com.thee.trade.network)"/>
+
+    <list id="rows" size="170 214" pos="10 26"
+          emptytext="$(com.thee.trade.network.empty)" emptycolor="black">
+        <box size="100% 26" linewidth="1">
+            <text id="name" size="100 11" pos="2 2" color="black" textscale="0.8"/>
+            <text id="how" size="155 11" pos="2 14" color="black" textscale="0.6"/>
+            <itemicon id="sell0" size="12 12" pos="104 1"/>
+            <itemicon id="sell1" size="12 12" pos="118 1"/>
+            <itemicon id="sell2" size="12 12" pos="132 1"/>
+        </box>
+    </list>
+</window>

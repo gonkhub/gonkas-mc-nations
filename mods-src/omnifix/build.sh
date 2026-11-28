@@ -3,26 +3,23 @@
 # Run from Git Bash:  sh build.sh
 set -e
 
-# Every path below can be overridden from the environment; the defaults assume a Prism
-# Launcher install on Windows with the nations instance named gonkas-mc-nations.
+HERE="$(cd "$(dirname "$0")" && pwd)"
+HERE="$(cygpath -m "$HERE")"
+REPO="$(cygpath -m "$(cd "$HERE/../.." && pwd)")"
+
+# Every path can be overridden from the environment. The defaults need only this repo and
+# Prism Launcher: third-party jars come from the pack's own minecraft/mods folder, and the
+# Minecraft + NeoForge compile jar from mods-src/thee (run ./gradlew build there once).
 APPDATA_M="$(cygpath -m "${APPDATA:-$HOME/AppData/Roaming}")"
 HOME_M="$(cygpath -m "${USERPROFILE:-$HOME}")"
 PRISM="${PRISM:-$APPDATA_M/PrismLauncher}"
 JDK="${JDK:-$PRISM/java/java-runtime-delta/bin}"
 LIB="${LIB:-$PRISM/libraries}"
-# The nations pack's mods folder: every third-party jar omnifix compiles against is here.
-NATIONS_MODS="${NATIONS_MODS:-$PRISM/instances/gonkas-mc-nations/minecraft/mods}"
+NATIONS_MODS="${NATIONS_MODS:-$REPO/minecraft/mods}"
 MODS="${MODS:-$NATIONS_MODS}"
-# A merged Minecraft + NeoForge 21.1.x compile jar. Any ModDevGradle project produces one:
-# run `./gradlew build` in mods-src/desire-paths once, then point NEOFORGE_JAR at
-# mods-src/desire-paths/build/moddev/artifacts/neoforge-<version>.jar.
-NEOFORGE_JAR="${NEOFORGE_JAR:-$HOME_M/Desktop/thee-template-1.21.1/build/moddev/artifacts/neoforge-21.1.243.jar}"
+NEOFORGE_JAR="${NEOFORGE_JAR:-$REPO/mods-src/thee/build/moddev/artifacts/neoforge-21.1.243.jar}"
 MIXINEXTRAS="${MIXINEXTRAS:-$HOME_M/.gradle/caches/modules-2/files-2.1/io.github.llamalad7/mixinextras-neoforge/0.5.3/a0919957808de97707c5fb4ce073e66aeef3e187/mixinextras-neoforge-0.5.3.jar}"
 
-# javac.exe and jar.exe are Windows binaries: every path handed to them must be a Windows
-# path, not a Git Bash /c/... one. cygpath -m does that conversion.
-HERE="$(cd "$(dirname "$0")" && pwd)"
-HERE="$(cygpath -m "$HERE")"
 
 CREATE="$MODS/create-1.21.1-6.0.10.jar"
 DND="$MODS/DnDesires-1.21.1-2.3a-BETA.jar"

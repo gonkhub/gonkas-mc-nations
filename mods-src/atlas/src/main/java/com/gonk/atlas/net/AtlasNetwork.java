@@ -1,0 +1,284 @@
+package com.gonk.atlas.net;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.gonk.atlas.Atlas;
+import com.gonk.atlas.ClientAtlas;
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.server.ContinentStats;
+import com.gonk.atlas.server.RegionInfoService;
+import com.gonk.atlas.server.Renames;
+import com.gonk.atlas.world.AtlasNames;
+import com.gonk.atlas.world.WorldgenState;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+// The packets.
+//   Params        server -> client at login: the atlas seed and layout, so the client's map can
+//                 work out continents and regions itself (AtlasGeometry is the same code on both
+//                 sides).
+//   Request       client -> server: "tell me about these regions" (the ones on screen).
+//   Infos         server -> client: the answers - and, unasked, the new infos after a rename or a
+//                 discovery.
+//   StatsRequest  client -> server: the continent card opened on plate i,j (#18).
+//   Stats         server -> client: that continent's numbers.
+//   Rename        client -> server: the discoverer typed a new name on a card (#18). Checked on
+//                 the server: only the finder may, and the name goes through Renames.problem.
+//   Notice        server -> client: how a rename went, shown on the card.
+// The client never learns the world seed, only the atlas seed derived from it.
+public final class AtlasNetwork {
+    private static final int MAX_REQUEST = 48;
+
+    private AtlasNetwork() {
+    }
+
+    public record Params(long seed, int spacing, double landChance) implements CustomPacketPayload {
+        public static final Type<Params> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "params"));
+        public static final StreamCodec<FriendlyByteBuf, Params> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeLong(p.seed);
+                    buf.writeVarInt(p.spacing);
+                    buf.writeDouble(p.landChance);
+                },
+                buf -> new Params(buf.readLong(), buf.readVarInt(), buf.readDouble()));
+
+        @Override
+        public Type<Params> type() {
+            return TYPE;
+        }
+    }
+
+    public record Request(int[] triples) implements CustomPacketPayload {
+        public static final Type<Request> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "request"));
+        public static final StreamCodec<FriendlyByteBuf, Request> CODEC = StreamCodec.of(
+                (buf, p) -> buf.writeVarIntArray(p.triples),
+                buf -> new Request(buf.readVarIntArray(MAX_REQUEST * 3)));
+
+        @Override
+        public Type<Request> type() {
+            return TYPE;
+        }
+    }
+
+    public record Infos(List<RegionInfo> infos) implements CustomPacketPayload {
+        public static final Type<Infos> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "infos"));
+        public static final StreamCodec<FriendlyByteBuf, Infos> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.infos.size());
+                    p.infos.forEach(i -> i.write(buf));
+                },
+                buf -> {
+                    final int n = Math.min(buf.readVarInt(), MAX_REQUEST);
+                    final List<RegionInfo> list = new ArrayList<>(n);
+                    for (int k = 0; k < n; k++) {
+                        list.add(RegionInfo.read(buf));
+                    }
+                    return new Infos(List.copyOf(list));
+                });
+
+        @Override
+        public Type<Infos> type() {
+            return TYPE;
+        }
+    }
+
+    public record StatsRequest(int i, int j) implements CustomPacketPayload {
+        public static final Type<StatsRequest> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "stats_request"));
+        public static final StreamCodec<FriendlyByteBuf, StatsRequest> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.i);
+                    buf.writeVarInt(p.j);
+                },
+                buf -> new StatsRequest(buf.readVarInt(), buf.readVarInt()));
+
+        @Override
+        public Type<StatsRequest> type() {
+            return TYPE;
+        }
+    }
+
+    // -1 for a count whose mod is not installed. width/depth are the continent's extent in blocks.
+    // 1.6.0 (#42): the enemy level range (-1 when there is none), deaths, Mob Champions slain, the
+    // deadliest foe (an entity id, empty when no mob has killed anyone) and the top deaths by player.
+    // The train station and Nether portal counts are gone.
+    public record Stats(int i, int j, int colonies, int citizens, int regionsFound, int regionCount, int players,
+            int width, int depth, int levelMin, int levelMax, int deaths, int champions, String foe, int foeKills,
+            List<String> topDeaths) implements CustomPacketPayload {
+        public static final Type<Stats> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "stats"));
+        public static final StreamCodec<FriendlyByteBuf, Stats> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    for (int v : new int[] {p.i, p.j, p.colonies + 1, p.citizens + 1, p.regionsFound, p.regionCount,
+                            p.players, p.width, p.depth, p.levelMin + 1, p.levelMax + 1, p.deaths, p.champions,
+                            p.foeKills}) {
+                        buf.writeVarInt(v);
+                    }
+                    buf.writeUtf(p.foe);
+                    buf.writeCollection(p.topDeaths, FriendlyByteBuf::writeUtf);
+                },
+                buf -> {
+                    final int[] v = new int[14];
+                    for (int k = 0; k < v.length; k++) {
+                        v[k] = buf.readVarInt();
+                    }
+                    final String foe = buf.readUtf();
+                    final List<String> top = buf.readList(FriendlyByteBuf::readUtf);
+                    return new Stats(v[0], v[1], v[2] - 1, v[3] - 1, v[4], v[5], v[6], v[7], v[8], v[9] - 1,
+                            v[10] - 1, v[11], v[12], foe, v[13], List.copyOf(top.subList(0, Math.min(5, top.size()))));
+                });
+
+        @Override
+        public Type<Stats> type() {
+            return TYPE;
+        }
+    }
+
+    // region is ignored when continent is true.
+    public record Rename(int i, int j, int region, boolean continent, String name) implements CustomPacketPayload {
+        public static final Type<Rename> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "rename"));
+        public static final StreamCodec<FriendlyByteBuf, Rename> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.i);
+                    buf.writeVarInt(p.j);
+                    buf.writeVarInt(p.region);
+                    buf.writeBoolean(p.continent);
+                    buf.writeUtf(p.name, 64);
+                },
+                buf -> new Rename(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(),
+                        buf.readUtf(64)));
+
+        @Override
+        public Type<Rename> type() {
+            return TYPE;
+        }
+    }
+
+    public record Notice(boolean ok, String message) implements CustomPacketPayload {
+        public static final Type<Notice> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "notice"));
+        public static final StreamCodec<FriendlyByteBuf, Notice> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeBoolean(p.ok);
+                    buf.writeUtf(p.message, 256);
+                },
+                buf -> new Notice(buf.readBoolean(), buf.readUtf(256)));
+
+        @Override
+        public Type<Notice> type() {
+            return TYPE;
+        }
+    }
+
+    // server -> client whenever the player walks into a different region (#40): what that region
+    // does, for the client-side parts (hazard fog, boat speed).
+    public record Here(List<String> hazards, List<String> boons) implements CustomPacketPayload {
+        public static final Type<Here> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "here"));
+        public static final StreamCodec<FriendlyByteBuf, Here> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeCollection(p.hazards, FriendlyByteBuf::writeUtf);
+                    buf.writeCollection(p.boons, FriendlyByteBuf::writeUtf);
+                },
+                buf -> new Here(buf.readList(FriendlyByteBuf::readUtf), buf.readList(FriendlyByteBuf::readUtf)));
+
+        @Override
+        public Type<Here> type() {
+            return TYPE;
+        }
+    }
+
+    public static void register(RegisterPayloadHandlersEvent event) {
+        // optional(): a client without Atlas can still join; it just has no region map.
+        // "3" since 1.4.0 added the finders and region kind to Infos and the card packets (#18);
+        // a client on an older layout gets no map data rather than misreading it.
+        // "4" since 1.6.0 (#40-#42): Here, and region effects and level ranges on the cards.
+        // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
+        final PayloadRegistrar r = event.registrar("5").optional();
+        r.playToClient(Params.TYPE, Params.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance)));
+        r.playToClient(Infos.TYPE, Infos.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p.infos)));
+        r.playToClient(Stats.TYPE, Stats.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p)));
+        r.playToClient(Notice.TYPE, Notice.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.notice(p)));
+        r.playToClient(Here.TYPE, Here.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.effects.ClientRegion.set(p.hazards, p.boons)));
+        r.playToServer(Request.TYPE, Request.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> answer((ServerPlayer) ctx.player(), p.triples)));
+        r.playToServer(StatsRequest.TYPE, StatsRequest.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> stats((ServerPlayer) ctx.player(), p)));
+        r.playToServer(Rename.TYPE, Rename.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> rename((ServerPlayer) ctx.player(), p)));
+    }
+
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g != null && event.getEntity() instanceof ServerPlayer player) {
+            PacketDistributor.sendToPlayer(player, new Params(g.seed, g.spacing, g.landChance));
+        }
+    }
+
+    // After a rename or a discovery: every online client gets the changed regions' infos again.
+    // ClientAtlas replaces cached infos by key, so the change shows without a relog.
+    public static void pushToAll(List<RegionInfo> infos) {
+        for (int k = 0; k < infos.size(); k += MAX_REQUEST) {
+            PacketDistributor.sendToAllPlayers(
+                    new Infos(List.copyOf(infos.subList(k, Math.min(infos.size(), k + MAX_REQUEST)))));
+        }
+    }
+
+    private static void answer(ServerPlayer player, int[] triples) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            return;
+        }
+        final List<RegionInfo> out = new ArrayList<>();
+        for (int k = 0; k + 2 < triples.length && out.size() < MAX_REQUEST; k += 3) {
+            final AtlasGeometry.Plate plate = g.plate(triples[k], triples[k + 1]);
+            final int region = triples[k + 2];
+            if (plate.exists() && region >= 0 && region < plate.regionCount()) {
+                out.add(RegionInfoService.info(player.server, plate, region));
+            }
+        }
+        if (!out.isEmpty()) {
+            PacketDistributor.sendToPlayer(player, new Infos(List.copyOf(out)));
+        }
+    }
+
+    private static void stats(ServerPlayer player, StatsRequest p) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null || !g.plate(p.i, p.j).exists()) {
+            return;
+        }
+        PacketDistributor.sendToPlayer(player, ContinentStats.of(player.server, p.i, p.j));
+    }
+
+    private static void rename(ServerPlayer player, Rename p) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            return;
+        }
+        final AtlasGeometry.Plate plate = g.plate(p.i, p.j);
+        if (!plate.exists() || (!p.continent && (p.region < 0 || p.region >= plate.regionCount()))) {
+            return;
+        }
+        final int region = p.continent ? 0 : p.region;
+        final AtlasNames names = AtlasNames.get(player.server);
+        final AtlasNames.Finder finder = p.continent ? names.continentFinder(p.i, p.j)
+                : names.regionFinder(p.i, p.j, region);
+        if (finder == null || !finder.id().equals(player.getUUID())) {
+            PacketDistributor.sendToPlayer(player, new Notice(false,
+                    "Only the first player to set foot there can rename it"));
+            return;
+        }
+        final Renames.Result r = Renames.apply(player.server, g, plate, region, p.continent, p.name,
+                player.getGameProfile().getName());
+        PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
+    }
+}

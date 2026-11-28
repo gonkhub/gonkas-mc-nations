@@ -1,0 +1,51 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:tuff",
+    "minecraft:calcite",
+    {
+      "id": "create:limestone",
+      "required": false
+    },
+    {
+      "id": "create:scoria",
+      "required": false
+    },
+    {
+      "id": "create:scorchia",
+      "required": false
+    },
+    {
+      "id": "create:asurine",
+      "required": false
+    },
+    {
+      "id": "create:crimsite",
+      "required": false
+    },
+    {
+      "id": "create:ochrum",
+      "required": false
+    },
+    {
+      "id": "create:veridium",
+      "required": false
+    },
+    {
+      "id": "quark:jasper",
+      "required": false
+    },
+    {
+      "id": "quark:shale",
+      "required": false
+    },
+    {
+      "id": "quark:limestone",
+      "required": false
+    },
+    {
+      "id": "quark:permafrost",
+      "required": false
+    }
+  ]
+}

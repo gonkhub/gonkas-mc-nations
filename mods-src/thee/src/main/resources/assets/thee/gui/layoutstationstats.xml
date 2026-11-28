@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The caravan station's Trade Stats tab (thee 1.45.0). Same paper and geometry as the
+  Minimum Stock tab beside it. IDs here are contract with StationStatsWindow.
+-->
+<window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
+        size="190 244">
+    <image source="minecolonies:textures/gui/builderhut/builder_paper.png" size="190 244"/>
+
+    <text size="150 11" pos="20 10" textalign="MIDDLE" color="black"
+          label="$(com.thee.station.stats)"/>
+    <text id="net" size="160 11" pos="15 24" textalign="MIDDLE" color="black"/>
+    <text id="money" size="160 11" pos="15 37" textalign="MIDDLE" color="black" textscale="0.8"/>
+    <text id="caravans" size="160 11" pos="15 48" textalign="MIDDLE" color="black" textscale="0.8"/>
+
+    <text size="68 11" pos="29 64" color="black" textscale="0.8" label="$(com.thee.station.stats.item)"/>
+    <text size="34 11" pos="96 64" color="black" textscale="0.8" textalign="MIDDLE_RIGHT"
+          label="$(com.thee.station.stats.sent)"/>
+    <text size="34 11" pos="132 64" color="black" textscale="0.8" textalign="MIDDLE_RIGHT"
+          label="$(com.thee.station.stats.received)"/>
+
+    <list id="items" size="170 158" pos="10 76"
+          emptytext="$(com.thee.station.stats.empty)" emptycolor="black">
+        <box size="100% 17" linewidth="1">
+            <itemicon id="icon" size="16 16" pos="1 1"/>
+            <text id="name" size="66 12" pos="19 3" color="black" textscale="0.8"/>
+            <!-- Both figures end well short of the scrollbar; see layoutstation.xml. -->
+            <text id="sent" size="34 12" pos="86 3" color="black" textscale="0.8" textalign="MIDDLE_RIGHT"/>
+            <text id="received" size="34 12" pos="122 3" color="black" textscale="0.8" textalign="MIDDLE_RIGHT"/>
+        </box>
+    </list>
+</window>

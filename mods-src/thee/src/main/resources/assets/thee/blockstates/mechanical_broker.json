@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=z": { "model": "thee:block/mechanical_broker" },
+    "axis=x": { "model": "thee:block/mechanical_broker", "y": 90 }
+  }
+}

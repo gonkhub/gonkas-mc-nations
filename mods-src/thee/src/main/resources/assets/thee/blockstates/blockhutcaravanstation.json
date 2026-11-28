@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "thee:block/blockhutcaravanstation" },
+    "facing=east":  { "model": "thee:block/blockhutcaravanstation", "y": 90 },
+    "facing=south": { "model": "thee:block/blockhutcaravanstation", "y": 180 },
+    "facing=west":  { "model": "thee:block/blockhutcaravanstation", "y": 270 }
+  }
+}

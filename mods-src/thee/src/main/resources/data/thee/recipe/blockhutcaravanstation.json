@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "XSX",
+    "ICI",
+    "XXX"
+  ],
+  "key": {
+    "X": { "tag": "minecraft:planks" },
+    "S": { "item": "structurize:sceptergold" },
+    "I": { "tag": "c:chests" },
+    "C": { "item": "create:brass_casing" }
+  },
+  "result": {
+    "id": "thee:blockhutcaravanstation",
+    "count": 1
+  }
+}

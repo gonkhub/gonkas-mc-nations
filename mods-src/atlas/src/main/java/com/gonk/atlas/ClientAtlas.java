@@ -1,0 +1,119 @@
+package com.gonk.atlas;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.net.AtlasNetwork;
+import com.gonk.atlas.net.RegionInfo;
+
+import net.neoforged.neoforge.network.PacketDistributor;
+
+// The client's copy of the atlas: the geometry (computed locally from the params the server
+// sent) and whatever region infos it has asked for. Deliberately free of client-only classes,
+// because the packet handlers that fill it are registered from common code.
+public final class ClientAtlas {
+    private static volatile AtlasGeometry geometry;
+    private static final Map<Long, RegionInfo> infos = new ConcurrentHashMap<>();
+    private static final Set<Long> asked = ConcurrentHashMap.newKeySet();
+    private static final List<int[]> queue = new ArrayList<>();
+
+    private ClientAtlas() {
+    }
+
+    public static AtlasGeometry geometry() {
+        return geometry;
+    }
+
+    public static void setParams(long seed, int spacing, double landChance) {
+        geometry = new AtlasGeometry(seed, spacing, landChance);
+        infos.clear();
+        asked.clear();
+    }
+
+    public static void clear() {
+        geometry = null;
+        infos.clear();
+        asked.clear();
+        stats.clear();
+        notice = null;
+        synchronized (queue) {
+            queue.clear();
+        }
+    }
+
+    // ---- the continent card and renames (#18) -------------------------------------------
+
+    private static final Map<Long, AtlasNetwork.Stats> stats = new ConcurrentHashMap<>();
+    private static volatile AtlasNetwork.Notice notice;
+    private static volatile long noticeAt;
+
+    public static void receive(AtlasNetwork.Stats s) {
+        stats.put(RegionInfo.key(s.i(), s.j(), 0), s);
+    }
+
+    // The last numbers the server sent for the continent, or null until they arrive.
+    public static AtlasNetwork.Stats stats(int i, int j) {
+        return stats.get(RegionInfo.key(i, j, 0));
+    }
+
+    // Asked each time the card opens, so its numbers are never older than the opening.
+    public static void requestStats(int i, int j) {
+        PacketDistributor.sendToServer(new AtlasNetwork.StatsRequest(i, j));
+    }
+
+    public static void rename(int i, int j, int region, boolean continent, String name) {
+        PacketDistributor.sendToServer(new AtlasNetwork.Rename(i, j, region, continent, name));
+    }
+
+    public static void notice(AtlasNetwork.Notice n) {
+        notice = n;
+        noticeAt = System.currentTimeMillis();
+    }
+
+    // How the last rename went, for six seconds after the answer arrives.
+    public static AtlasNetwork.Notice notice() {
+        final AtlasNetwork.Notice n = notice;
+        return n != null && System.currentTimeMillis() - noticeAt < 6000 ? n : null;
+    }
+
+    public static void receive(List<RegionInfo> list) {
+        for (RegionInfo i : list) {
+            infos.put(i.key(), i);
+        }
+    }
+
+    // The info for a region, or null - in which case it has been asked for and will turn up.
+    public static RegionInfo info(int i, int j, int region) {
+        final long key = RegionInfo.key(i, j, region);
+        final RegionInfo info = infos.get(key);
+        if (info == null && asked.add(key)) {
+            synchronized (queue) {
+                queue.add(new int[] {i, j, region});
+            }
+        }
+        return info;
+    }
+
+    // Called once a frame by the map layer: sends whatever was asked for since the last frame.
+    public static void flush() {
+        final int[] triples;
+        synchronized (queue) {
+            if (queue.isEmpty()) {
+                return;
+            }
+            final int n = Math.min(queue.size(), 48);
+            triples = new int[n * 3];
+            for (int k = 0; k < n; k++) {
+                final int[] t = queue.remove(0);
+                triples[k * 3] = t[0];
+                triples[k * 3 + 1] = t[1];
+                triples[k * 3 + 2] = t[2];
+            }
+        }
+        PacketDistributor.sendToServer(new AtlasNetwork.Request(triples));
+    }
+}

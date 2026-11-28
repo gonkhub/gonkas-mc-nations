@@ -1,0 +1,455 @@
+package com.gonk.atlas.server;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.net.AtlasNetwork;
+import com.gonk.atlas.net.RegionInfo;
+import com.gonk.atlas.world.TerraBlenderLayout;
+import com.gonk.atlas.world.AtlasNames;
+import com.gonk.atlas.world.WorldgenState;
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.ColumnPosArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ColumnPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+// /atlas here              the region you are standing in (anyone)
+// /atlas at <x> <z>        the region at a position (anyone)
+// /atlas survey <radius>   ore, log and wild-plant blocks in the chunks around you, generating
+//                          them (operators) - the way to check a region's rolls actually show up
+// /atlas presets <plates>  every region near the origin that rolled a region preset (operators)
+// /atlas stats             what the plant and tree gates decided since start (operators)
+// /atlas biomes [x z]      every biome on the region's land, by share (operators) - how mixed a
+//                          region is, and which TerraBlender layout it was given
+// /atlas rename continent <x z> <name>         rename the continent / region at a position
+// /atlas rename region <x z> <name>            (operators; "~ ~" is where you stand). Stored per
+// /atlas rename reset continent|region <x z>   world, shown to everyone at once; reset brings
+//                                              back the generated name
+public final class AtlasCommand {
+    private AtlasCommand() {
+    }
+
+    public static void register(RegisterCommandsEvent event) {
+        final CommandDispatcher<CommandSourceStack> d = event.getDispatcher();
+        d.register(Commands.literal("atlas")
+                .then(Commands.literal("here").executes(c -> describe(c,
+                        (int) c.getSource().getPosition().x, (int) c.getSource().getPosition().z)))
+                .then(Commands.literal("at")
+                        .then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .executes(c -> describe(c, IntegerArgumentType.getInteger(c, "x"),
+                                                IntegerArgumentType.getInteger(c, "z"))))))
+                .then(Commands.literal("list").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("plates", IntegerArgumentType.integer(0, 4))
+                                .executes(c -> list(c, IntegerArgumentType.getInteger(c, "plates")))))
+                .then(Commands.literal("presets").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("plates", IntegerArgumentType.integer(0, 12))
+                                .executes(c -> presets(c, IntegerArgumentType.getInteger(c, "plates")))))
+                .then(Commands.literal("rename").requires(s -> s.hasPermission(2))
+                        .then(Commands.literal("continent")
+                                .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                .executes(c -> rename(c, true,
+                                                        StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("region")
+                                .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                .executes(c -> rename(c, false,
+                                                        StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("reset")
+                                .then(Commands.literal("continent")
+                                        .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                                .executes(c -> rename(c, true, null))))
+                                .then(Commands.literal("region")
+                                        .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                                .executes(c -> rename(c, false, null))))))
+                .then(Commands.literal("selftest").requires(s -> s.hasPermission(2))
+                        .executes(c -> {
+                            final String text = String.join("\n",
+                                    com.gonk.atlas.effects.SelfTest.run(c.getSource().getServer().overworld()));
+                            c.getSource().sendSuccess(() -> Component.literal(text), false);
+                            return 1;
+                        }))
+                .then(Commands.literal("stats").requires(s -> s.hasPermission(2))
+                        .executes(AtlasCommand::stats))
+                .then(Commands.literal("biomes").requires(s -> s.hasPermission(2))
+                        .executes(c -> biomes(c, (int) c.getSource().getPosition().x,
+                                (int) c.getSource().getPosition().z))
+                        .then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .executes(c -> biomes(c, IntegerArgumentType.getInteger(c, "x"),
+                                                IntegerArgumentType.getInteger(c, "z"))))))
+                .then(Commands.literal("survey").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(0, 8))
+                                .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "radius"),
+                                        BlockPos.containing(c.getSource().getPosition())))
+                                .then(Commands.argument("x", IntegerArgumentType.integer())
+                                        .then(Commands.argument("z", IntegerArgumentType.integer())
+                                                .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "radius"),
+                                                        new BlockPos(IntegerArgumentType.getInteger(c, "x"), 64,
+                                                                IntegerArgumentType.getInteger(c, "z")))))))));
+    }
+
+    private static int describe(CommandContext<CommandSourceStack> c, int x, int z) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            c.getSource().sendFailure(Component.literal("Atlas is not running on this server"));
+            return 0;
+        }
+        final AtlasGeometry.Sample s = g.sample(x, z);
+        if (s.plate() == null) {
+            c.getSource().sendSuccess(() -> Component.literal("Open ocean"), false);
+            return 1;
+        }
+        final RegionInfo info = RegionInfoService.info(c.getSource().getServer(), s.plate(), s.region());
+        final StringBuilder b = new StringBuilder();
+        b.append(info.name()).append(", ").append(info.continent())
+                .append(s.land() ? "" : " (offshore)")
+                .append("\n  discovered by: ").append(info.regionFinder().isEmpty() ? "nobody yet" : info.regionFinder())
+                .append(" (continent: ").append(info.continentFinder().isEmpty() ? "nobody yet" : info.continentFinder())
+                .append(")")
+                .append(info.preset().isEmpty() ? "" : "\n  preset: " + info.preset() + " (" + info.tier() + ")")
+                .append("\n  stone: ").append(stone(info.stone()))
+                .append("\n  ores: ").append(list(info.ores()))
+                .append("\n  wild plants: ").append(list(info.plants()))
+                .append("\n  trees: ").append(list(info.trees()))
+                .append("\n  monsters: ").append(list(info.monsters()))
+                .append("\n  animals: ").append(list(info.creatures()));
+        if (info.levelMin() >= 0) {
+            b.append("\n  enemies: level ").append(info.levelMin()).append("-").append(info.levelMax());
+        }
+        if (!info.traits().isEmpty()) {
+            b.append("\n  traits: ").append(String.join(", ", info.traits()));
+        }
+        if (!info.hazards().isEmpty()) {
+            b.append("\n  hazards: ").append(String.join(", ", info.hazards()));
+        }
+        if (!info.boons().isEmpty()) {
+            b.append("\n  boons: ").append(String.join(", ", info.boons()));
+        }
+        if (c.getSource().hasPermission(2)) {
+            final var rolls = WorldgenState.rolls();
+            final var e = rolls.roll(s.plate(), s.region()).effects();
+            final var book = rolls.book();
+            b.append("\n  rules version ").append(book == null ? 0 : book.indexOf(s.plate()))
+                    .append(book != null && book.frozen(s.plate()) ? " (frozen)" : " (current)")
+                    .append(String.format("  trees x%.2f plants x%.2f monsterCap x%.2f danger %+d champions x%.2f",
+                            e.treeDensity(), e.plantDensity(), e.monsterCap(), e.danger(), e.champions()));
+            if (!e.surface().isEmpty()) {
+                b.append("\n  surface: ").append(String.join(", ", e.surface())).append(" (depth ")
+                        .append(e.surfaceDepth()).append(")");
+            }
+            if (!e.features().isEmpty()) {
+                b.append("\n  features: ").append(String.join(", ", e.features()));
+            }
+            if (!e.wanderers().isEmpty()) {
+                b.append("\n  wanderers: ").append(String.join("; ", e.wanderers()))
+                        .append(String.format(" (%.1f/min)", e.wanderRate()));
+            }
+        }
+        // The numbers behind it, for operators checking the generator.
+        if (c.getSource().hasPermission(2)) {
+            b.append(String.format("\n  plate %d,%d region %d  d=%.2f edge=%.2f", s.plate().i(), s.plate().j(),
+                    s.region(), s.d(), s.edge()));
+            final var router = c.getSource().getServer().overworld().getChunkSource().randomState().router();
+            final var point = new net.minecraft.world.level.levelgen.DensityFunction.SinglePointContext(x, 64, z);
+            b.append(String.format("\n  continentalness %.3f  temperature %.3f  humidity %.3f",
+                    router.continents().compute(point), router.temperature().compute(point),
+                    router.vegetation().compute(point)));
+        }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    // Renames (or, with name == null, un-renames) the continent or region at the position: the
+    // operator override for the discoverer's rename on the map (#18). See Renames.
+    private static int rename(CommandContext<CommandSourceStack> c, boolean continent, String raw) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            c.getSource().sendFailure(Component.literal("Atlas is not running on this server"));
+            return 0;
+        }
+        final ColumnPos pos = ColumnPosArgument.getColumnPos(c, "pos");
+        final AtlasGeometry.Sample s = g.sample(pos.x(), pos.z());
+        if (s.plate() == null) {
+            c.getSource().sendFailure(Component.literal("That is open ocean - no continent or region at "
+                    + pos.x() + " " + pos.z()));
+            return 0;
+        }
+        final Renames.Result r = Renames.apply(c.getSource().getServer(), g, s.plate(), s.region(), continent, raw,
+                c.getSource().getTextName());
+        if (!r.ok()) {
+            c.getSource().sendFailure(Component.literal(r.message()));
+            return 0;
+        }
+        c.getSource().sendSuccess(() -> Component.literal(r.message()), true);
+        return 1;
+    }
+
+    // Every continent within `plates` plates of the origin, with each region's rolls. For
+    // checking a world's layout without walking it.
+    private static int list(CommandContext<CommandSourceStack> c, int plates) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            return 0;
+        }
+        final StringBuilder b = new StringBuilder();
+        for (int i = -plates; i <= plates; i++) {
+            for (int j = -plates; j <= plates; j++) {
+                final AtlasGeometry.Plate p = g.plate(i, j);
+                if (!p.exists()) {
+                    continue;
+                }
+                for (int r = 0; r < p.regionCount(); r++) {
+                    final RegionInfo info = RegionInfoService.info(c.getSource().getServer(), p, r);
+                    if (r == 0) {
+                        b.append(String.format("\n%s (plate %d,%d, centre %d %d, %d x %d blocks)", info.continent(),
+                                i, j, (int) p.cx(), (int) p.cz(), (int) (2 * p.a()), (int) (2 * p.b())));
+                    }
+                    b.append(String.format("\n  %-20s %d %d  stone: %s  ores: %s  plants: %s  trees: %s",
+                            info.name(), (int) p.regionX(r), (int) p.regionZ(r), stone(info.stone()),
+                            list(info.ores()), list(info.plants()), list(info.trees())));
+                }
+            }
+        }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    // Every region within `plates` cells of the origin that rolled a preset, with where its seed
+    // point is, then how many of each preset turned up. For finding one to walk to.
+    private static int presets(CommandContext<CommandSourceStack> c, int plates) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final var rolls = WorldgenState.rolls();
+        if (g == null || rolls == null) {
+            return 0;
+        }
+        final StringBuilder b = new StringBuilder();
+        final Map<String, Integer> counts = new TreeMap<>();
+        final Map<String, Integer> traits = new TreeMap<>();
+        final java.util.List<String> intruders = new java.util.ArrayList<>();
+        int regions = 0;
+        for (int i = -plates; i <= plates; i++) {
+            for (int j = -plates; j <= plates; j++) {
+                final AtlasGeometry.Plate p = g.plate(i, j);
+                if (!p.exists()) {
+                    continue;
+                }
+                for (int r = 0; r < p.regionCount(); r++) {
+                    regions++;
+                    final var preset = rolls.presets().at(p, r);
+                    final var roll = rolls.roll(p, r);
+                    roll.traits().forEach(t -> traits.merge(t, 1, Integer::sum));
+                    if (preset == null && !roll.effects().wanderers().isEmpty()) {
+                        intruders.add(roll.effects().wanderers().get(0).split(",")[0] + " at plate " + p.i() + ","
+                                + p.j() + " region " + r);
+                    }
+                    if (preset == null) {
+                        continue;
+                    }
+                    counts.merge(preset.id(), 1, Integer::sum);
+                    b.append(String.format("\n  %-18s %-10s plate %d,%d region %d at %d %d", preset.id(),
+                            preset.tier(), i, j, r, (int) p.regionX(r), (int) p.regionZ(r)));
+                }
+            }
+        }
+        final String text = counts.values().stream().mapToInt(Integer::intValue).sum() + " of " + regions
+                + " regions rolled a preset (" + rolls.presets().all().size() + " presets loaded): " + counts + b
+                + "\ntraits: " + traits + "\nintruders: " + intruders;
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    // Blocks the plant pool's features place: Farmer's Delight's wild_* crops, flax, fluffy, and
+    // the vanilla patches. A heuristic for the survey only.
+    private static boolean wildPlant(String path) {
+        return path.startsWith("wild_") || path.equals("pumpkin") || path.equals("melon")
+                || path.equals("sweet_berry_bush") || path.equals("bamboo") || path.contains("flax")
+                || path.contains("fluffy") || path.contains("pepper");
+    }
+
+    private static java.util.Set<net.minecraft.resources.ResourceLocation> allowedTrunks(BlockPos at) {
+        final java.util.Set<net.minecraft.resources.ResourceLocation> out = new java.util.HashSet<>();
+        final AtlasGeometry g = WorldgenState.geometry();
+        final var rolls = WorldgenState.rolls();
+        if (g == null || rolls == null) {
+            return out;
+        }
+        rolls.universalTrees().forEach(t -> out.addAll(t.trunks()));
+        final AtlasGeometry.Sample s = g.sample(at.getX(), at.getZ());
+        if (s.plate() != null) {
+            rolls.roll(s.plate(), s.region()).trees().forEach(t -> out.addAll(t.trunks()));
+        }
+        return out;
+    }
+
+    private static java.util.Set<net.minecraft.resources.ResourceLocation> managedTrunks() {
+        final java.util.Set<net.minecraft.resources.ResourceLocation> out = new java.util.HashSet<>();
+        final var rolls = WorldgenState.rolls();
+        if (rolls != null) {
+            rolls.trees().forEach(t -> out.addAll(t.trunks()));
+        }
+        return out;
+    }
+
+    private static String stone(String id) {
+        if (id.isEmpty()) {
+            return "stone";
+        }
+        return id.startsWith("minecraft:") ? id.substring(10) : id;
+    }
+
+    private static String list(java.util.List<RegionInfo.Entry> entries) {
+        if (entries.isEmpty()) {
+            return "none";
+        }
+        final StringBuilder b = new StringBuilder();
+        for (RegionInfo.Entry e : entries) {
+            if (b.length() > 0) {
+                b.append(", ");
+            }
+            final String id = e.id().startsWith("minecraft:") ? e.id().substring(10) : e.id();
+            b.append(id).append(e.abundant() ? " (ABUNDANT)" : "");
+        }
+        return b.toString();
+    }
+
+    private static int stats(CommandContext<CommandSourceStack> c) {
+        final StringBuilder b = new StringBuilder("Plant and tree gate decisions since start:");
+        com.gonk.atlas.world.RegionStats.snapshot().forEach((k, v) -> b.append(String.format("%n  %8d  %s", v, k)));
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    private static int biomes(CommandContext<CommandSourceStack> c, int x, int z) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            return 0;
+        }
+        final AtlasGeometry.Sample s = g.sample(x, z);
+        if (s.plate() == null) {
+            c.getSource().sendFailure(Component.literal("Open ocean"));
+            return 0;
+        }
+        final ServerLevel overworld = c.getSource().getServer().overworld();
+        final RegionInfo info = RegionInfoService.info(c.getSource().getServer(), s.plate(), s.region());
+        final Map<String, Integer> mix = RegionInfoService.biomeMix(overworld, g, s.plate(), s.region());
+        final int total = mix.values().stream().mapToInt(Integer::intValue).sum();
+        final StringBuilder b = new StringBuilder(info.name()).append(": ").append(mix.size())
+                .append(" biomes over ").append(total).append(" land points");
+        if (ModList.get().isLoaded("terrablender")) {
+            final String table = TerraBlenderLayout.tableName(s.plate(), s.region());
+            b.append("\n  TerraBlender layout: ").append(table == null ? "mixed (lock off)" : table);
+        }
+        mix.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
+                .forEach(e -> b.append(String.format("\n  %5.1f%%  %s", 100.0 * e.getValue() / Math.max(1, total),
+                        e.getKey())));
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    private static int survey(CommandContext<CommandSourceStack> c, int radius, BlockPos at) {
+        final ServerLevel level = c.getSource().getLevel() != null ? c.getSource().getLevel()
+                : c.getSource().getServer().overworld();
+        final int cx0 = at.getX() >> 4;
+        final int cz0 = at.getZ() >> 4;
+        final Map<String, Integer> counts = new TreeMap<>();
+        final Map<String, Integer> biomes = new TreeMap<>();
+        final Map<String, Integer> stones = new TreeMap<>();
+        final Map<String, Integer> logs = new TreeMap<>();
+        // A log of a tree type the region did not roll, with where the first one was found: the
+        // tree gate should leave none, so any here is a structure, a missed feature, or a bug.
+        final Map<String, BlockPos> stray = new TreeMap<>();
+        final java.util.Set<net.minecraft.resources.ResourceLocation> allowed = allowedTrunks(at);
+        final java.util.Set<net.minecraft.resources.ResourceLocation> managed = managedTrunks();
+        final Map<String, Integer> plants = new TreeMap<>();
+        final Map<String, Integer> ground = new TreeMap<>();
+        int chunks = 0;
+        for (int cx = cx0 - radius; cx <= cx0 + radius; cx++) {
+            for (int cz = cz0 - radius; cz <= cz0 + radius; cz++) {
+                final ChunkAccess chunk = level.getChunk(cx, cz);
+                chunks++;
+                level.getBiome(new BlockPos((cx << 4) + 8, 70, (cz << 4) + 8)).unwrapKey()
+                        .ifPresent(k -> biomes.merge(k.location().getPath(), 1, Integer::sum));
+                final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+                // The ground: the highest block under any leaves and plants, per column (#41 surfaces).
+                for (int dx = 0; dx < 16; dx++) {
+                    for (int dz = 0; dz < 16; dz++) {
+                        final int top = chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types
+                                .MOTION_BLOCKING_NO_LEAVES, dx, dz) - 1;
+                        final BlockState g = chunk.getBlockState(p.set((cx << 4) + dx, top, (cz << 4) + dz));
+                        if (g.getFluidState().isEmpty()) {
+                            ground.merge(BuiltInRegistries.BLOCK.getKey(g.getBlock()).getPath(), 1, Integer::sum);
+                        }
+                    }
+                }
+                for (int y = level.getMinBuildHeight(); y < level.getMaxBuildHeight(); y++) {
+                    for (int dx = 0; dx < 16; dx++) {
+                        for (int dz = 0; dz < 16; dz++) {
+                            p.set((cx << 4) + dx, y, (cz << 4) + dz);
+                            final BlockState st = chunk.getBlockState(p);
+                            final String id = BuiltInRegistries.BLOCK.getKey(st.getBlock()).getPath();
+                            if (id.endsWith("_ore") || id.startsWith("ore_")) {
+                                counts.merge(id.replace("deepslate_", ""), 1, Integer::sum);
+                            } else if (st.is(net.minecraft.tags.BlockTags.LOGS)) {
+                                final var key = BuiltInRegistries.BLOCK.getKey(st.getBlock());
+                                logs.merge(key.toString(), 1, Integer::sum);
+                                if (managed.contains(key) && !allowed.contains(key)) {
+                                    stray.putIfAbsent(key.toString(), p.immutable());
+                                }
+                            } else if (wildPlant(id)) {
+                                plants.merge(BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString(), 1,
+                                        Integer::sum);
+                            } else if (st.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)) {
+                                stones.merge(BuiltInRegistries.BLOCK.getKey(st.getBlock()).toString(), 1,
+                                        Integer::sum);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        final int n = chunks;
+        final StringBuilder b = new StringBuilder("Ore blocks in " + n + " chunks:");
+        counts.forEach((k, v) -> b.append(String.format("\n  %-22s %6d  (%.1f/chunk)", k, v, v / (double) n)));
+        b.append("\nStone blocks: ").append(stones);
+        b.append("\nLog blocks: ").append(logs);
+        b.append("\nWild plant blocks: ").append(plants);
+        if (!stray.isEmpty()) {
+            b.append("\nLogs of tree types this region did not roll (first found at): ").append(stray);
+        }
+        b.append("\nGround (top block per land column): ").append(ground);
+        b.append("\nBiomes (chunk centres): ").append(biomes);
+        final BlockPos mid = new BlockPos(at.getX(),
+                level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, at.getX(), at.getZ()),
+                at.getZ());
+        final var biome = level.getBiome(mid);
+        for (MobCategory cat : new MobCategory[] {MobCategory.MONSTER, MobCategory.CREATURE}) {
+            final var base = level.getChunkSource().getGenerator().getMobsAt(biome, level.structureManager(), cat, mid);
+            final var list = net.neoforged.neoforge.event.EventHooks.getPotentialSpawns(level, cat, mid, base);
+            b.append("\n").append(cat.getName()).append(" spawns at centre: ");
+            list.unwrap().forEach(d -> b.append(BuiltInRegistries.ENTITY_TYPE.getKey(d.type).getPath())
+                    .append("(").append(d.getWeight().asInt()).append(") "));
+        }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+}

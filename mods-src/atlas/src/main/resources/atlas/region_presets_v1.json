@@ -1,0 +1,221 @@
+{
+  "_comment": "Atlas region presets (#10). Copy to config/atlas-presets.json to change them; see RegionPresets.java for every field. Climate bands are 0..4 (temperature: frozen..hot, humidity: arid..wet). Only newly generated chunks pick up a preset's biomes, stone, ores, plants, trees and structures; mob spawning follows it live. The starter continent never rolls one.",
+  "chance": 0.25,
+  "tiers": {
+    "common": 60,
+    "uncommon": 25,
+    "rare": 12,
+    "legendary": 3
+  },
+  "structureExempt": ["minecraft:stronghold", "minecraft:trial_chambers", "minecraft:ancient_city", "minecraft:mineshaft", "minecraft:mineshaft_mesa"],
+  "presets": [
+    {
+      "id": "great_desert", "name": "Great Desert", "tier": "common",
+      "temperature": 4, "humidity": 0,
+      "biomes": ["minecraft:desert", "biomesoplenty:dryland", "biomesoplenty:lush_desert"],
+      "stones": ["minecraft:sandstone"],
+      "monsters": ["minecraft:husk,100,4,4,abundant", "minecraft:skeleton,60,4,4", "minecraft:spider,60,4,4", "minecraft:creeper,60,4,4"],
+      "creatures": ["minecraft:rabbit,10,2,3", "minecraft:camel,4,1,1", "minecraft:armadillo,6,1,2"],
+      "trees": ["dead", "palm"], "oak": false
+    },
+    {
+      "id": "red_mesa", "name": "Red Mesa", "tier": "common",
+      "temperature": 4, "humidity": 0,
+      "biomes": ["#minecraft:is_badlands"],
+      "stones": ["minecraft:red_sandstone", "minecraft:terracotta"],
+      "ores": ["gold!", "copper", "redstone"],
+      "monsters": ["minecraft:husk,80,4,4", "minecraft:skeleton,100,4,4", "minecraft:spider,60,4,4"],
+      "creatures": ["minecraft:armadillo,10,1,2", "minecraft:horse,5,2,6", "minecraft:rabbit,4,2,3"],
+      "trees": ["dead", "acacia"], "oak": false
+    },
+    {
+      "id": "endless_taiga", "name": "Endless Taiga", "tier": "common",
+      "temperature": 1, "humidity": 3,
+      "biomes": ["#minecraft:is_taiga", "minecraft:grove", "biomesoplenty:coniferous_forest", "biomesoplenty:snowy_coniferous_forest"],
+      "creatures": ["minecraft:wolf,10,4,4", "minecraft:fox,10,2,4", "minecraft:rabbit,6,2,3", "minecraft:sheep,8,4,4"],
+      "plants": ["sweet_berries!"],
+      "trees": ["spruce", "fir", "pine"], "oak": false
+    },
+    {
+      "id": "drowned_coast", "name": "Drowned Coast", "tier": "common",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:swamp", "minecraft:mangrove_swamp", "#minecraft:is_beach", "biomesoplenty:marsh", "biomesoplenty:wetland"],
+      "monsters": ["minecraft:drowned,100,4,4,abundant", "minecraft:bogged,60,4,4", "minecraft:slime,40,4,4", "minecraft:zombie,40,4,4"],
+      "creatures": ["minecraft:frog,10,2,5", "minecraft:turtle,6,2,5"],
+      "plants": ["rice!"],
+      "trees": ["mangrove", "willow"]
+    },
+    {
+      "id": "bamboo_wilds", "name": "Bamboo Wilds", "tier": "common",
+      "temperature": 4, "humidity": 4,
+      "biomes": ["#minecraft:is_jungle", "biomesoplenty:rainforest", "biomesoplenty:tropics"],
+      "creatures": ["minecraft:panda,8,1,2", "minecraft:parrot,40,1,2", "minecraft:ocelot,6,1,3", "minecraft:chicken,6,2,4"],
+      "plants": ["bamboo!", "melon"],
+      "trees": ["jungle", "mahogany"]
+    },
+    {
+      "id": "mushroom_lowlands", "name": "Mushroom Lowlands", "tier": "common",
+      "temperature": 2, "humidity": 3,
+      "biomes": ["minecraft:mushroom_fields"],
+      "creatures": ["minecraft:mooshroom,10,4,8,abundant"], "onlyMobs": true,
+      "structuresBlock": ["#minecraft:village", "minecraft:pillager_outpost"]
+    },
+    {
+      "id": "golden_meadows", "name": "Golden Meadows", "tier": "common",
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:flower_forest", "biomesoplenty:field", "biomesoplenty:prairie"],
+      "creatures": ["minecraft:horse,10,2,6,abundant", "minecraft:donkey,3,1,3", "minecraft:sheep,10,4,4", "minecraft:cow,8,4,4", "minecraft:bee,10,2,4"],
+      "plants": ["carrot", "potato", "beetroot", "onion", "cabbage"],
+      "trees": ["birch"]
+    },
+    {
+      "id": "frozen_wastes", "name": "Frozen Wastes", "tier": "uncommon",
+      "temperature": 0, "humidity": 1,
+      "biomes": ["minecraft:ice_spikes", "minecraft:frozen_peaks", "minecraft:snowy_plains", "minecraft:jagged_peaks", "biomesoplenty:tundra"],
+      "stones": ["minecraft:packed_ice", "quark:permafrost"],
+      "monsters": ["minecraft:stray,100,4,4,abundant", "minecraft:skeleton,40,4,4", "minecraft:creeper,40,4,4"],
+      "creatures": ["minecraft:polar_bear,6,1,2,abundant", "minecraft:fox,6,2,4", "minecraft:rabbit,6,2,3", "minecraft:goat,4,1,3"],
+      "trees": ["spruce"], "oak": false
+    },
+    {
+      "id": "cherry_court", "name": "Cherry Court", "tier": "uncommon",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:cherry_grove", "minecraft:meadow", "biomesoplenty:jacaranda_glade", "biomesoplenty:snowblossom_grove"],
+      "stones": ["minecraft:calcite"],
+      "creatures": ["minecraft:bee,20,2,4,abundant", "minecraft:rabbit,8,2,3", "minecraft:sheep,8,4,4"],
+      "trees": ["cherry", "jacaranda"], "oak": false
+    },
+    {
+      "id": "ashlands", "name": "Ashlands", "tier": "uncommon",
+      "temperature": 4, "humidity": 0,
+      "biomes": ["biomesoplenty:volcanic_plains", "biomesoplenty:volcano", "biomesoplenty:wasteland", "minecraft:badlands", "minecraft:eroded_badlands"],
+      "stones": ["minecraft:blackstone", "minecraft:basalt"],
+      "ores": ["gold", "coal!", "diamond"],
+      "monsters": ["minecraft:magma_cube,60,1,3,abundant", "minecraft:wither_skeleton,20,1,3", "minecraft:husk,60,4,4", "minecraft:skeleton,60,4,4"],
+      "creatures": ["minecraft:rabbit,4,2,3"],
+      "trees": ["dead"], "oak": false
+    },
+    {
+      "id": "witchwater_bog", "name": "Witchwater Bog", "tier": "uncommon",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:swamp", "biomesoplenty:bayou", "biomesoplenty:bog", "biomesoplenty:fungal_jungle"],
+      "stones": ["minecraft:mud"],
+      "monsters": ["minecraft:witch,60,1,2,abundant", "minecraft:slime,100,4,4", "minecraft:bogged,60,4,4"],
+      "creatures": ["minecraft:frog,20,2,5,abundant"],
+      "trees": ["willow", "umbran"], "oak": false
+    },
+    {
+      "id": "glass_coast", "name": "Glass Coast", "tier": "uncommon",
+      "temperature": 3, "humidity": 2,
+      "biomes": ["minecraft:beach", "biomesoplenty:white_beach"],
+      "stones": ["minecraft:amethyst_block", "minecraft:calcite"],
+      "creatures": ["minecraft:turtle,20,2,5,abundant", "minecraft:chicken,4,2,4"],
+      "trees": ["palm"], "oak": false
+    },
+    {
+      "id": "redwood_giants", "name": "Redwood Giants", "tier": "uncommon",
+      "requires": ["biomesoplenty"],
+      "temperature": 2, "humidity": 3,
+      "biomes": ["biomesoplenty:redwood_forest", "minecraft:old_growth_spruce_taiga", "minecraft:old_growth_pine_taiga"],
+      "creatures": ["minecraft:wolf,10,4,4", "minecraft:fox,6,2,4", "minecraft:rabbit,4,2,3"],
+      "trees": ["redwood", "spruce"], "oak": false
+    },
+    {
+      "id": "rootworld", "name": "Rootworld", "tier": "rare",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:mangrove_swamp"],
+      "keepWater": false,
+      "stones": ["minecraft:deepslate"],
+      "monsters": ["minecraft:bogged,100,4,4,abundant", "minecraft:drowned,60,4,4"],
+      "creatures": ["minecraft:frog,20,2,5"],
+      "trees": ["mangrove"], "oak": false
+    },
+    {
+      "id": "ghost_orchard", "name": "Ghost Orchard", "tier": "rare",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:dark_forest", "biomesoplenty:dead_forest", "biomesoplenty:ominous_woods"],
+      "monsters": ["minecraft:phantom,40,1,3,abundant", "minecraft:zombie_villager,60,1,3", "minecraft:skeleton,60,4,4", "minecraft:witch,10,1,1"],
+      "creatures": ["minecraft:skeleton_horse,4,1,2"], "onlyMobs": true,
+      "plants": ["pumpkin!"],
+      "trees": ["dead", "dark_oak"], "oak": false,
+      "structuresBlock": ["minecraft:village_plains", "minecraft:village_taiga"]
+    },
+    {
+      "id": "big_pumpkin", "name": "The Big Pumpkin", "tier": "rare",
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:plains", "minecraft:sunflower_plains", "biomesoplenty:pumpkin_patch"],
+      "monsters": ["minecraft:zombie,100,4,4", "minecraft:skeleton,100,4,4", "minecraft:witch,20,1,1"],
+      "creatures": ["minecraft:pig,10,4,4", "minecraft:chicken,10,4,4", "minecraft:cow,8,4,4"],
+      "plants": ["pumpkin!", "melon!"],
+      "trees": ["maple"]
+    },
+    {
+      "id": "the_overgrowth", "name": "The Overgrowth", "tier": "rare",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["#minecraft:is_forest", "#minecraft:is_jungle", "minecraft:swamp"],
+      "stones": ["minecraft:moss_block"],
+      "plants": ["onion!", "cabbage!", "tomato!", "carrot!", "potato!", "beetroot!", "rice!", "pumpkin!", "melon!", "sweet_berries!", "bamboo!", "flax!", "silent_flax!", "fluffy!", "sichuan_pepper!"],
+      "trees": ["spruce", "birch", "dark_oak", "jungle", "acacia", "cherry", "mangrove", "fir", "pine", "maple", "redwood", "mahogany", "jacaranda", "palm", "willow", "dead", "magic", "umbran"]
+    },
+    {
+      "id": "bone_fields", "name": "Bone Fields", "tier": "rare",
+      "temperature": 4, "humidity": 1,
+      "biomes": ["minecraft:savanna", "minecraft:savanna_plateau", "minecraft:desert"],
+      "stones": ["minecraft:bone_block"],
+      "monsters": ["minecraft:skeleton,150,4,6,abundant", "minecraft:stray,40,4,4", "minecraft:bogged,40,4,4"],
+      "creatures": ["minecraft:skeleton_horse,10,1,3,abundant"], "onlyMobs": true,
+      "trees": ["dead"], "oak": false,
+      "structuresOnly": ["minecraft:desert_pyramid", "#minecraft:ruined_portal"]
+    },
+    {
+      "id": "slime_shire", "name": "Slime Shire", "tier": "rare",
+      "temperature": 2, "humidity": 3,
+      "biomes": ["minecraft:swamp", "minecraft:plains", "biomesoplenty:wetland"],
+      "monsters": ["minecraft:slime,200,4,6,abundant"], "onlyMobs": true,
+      "creatures": ["minecraft:frog,20,2,5"]
+    },
+    {
+      "id": "llama_kingdom", "name": "Llama Kingdom", "tier": "legendary",
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:savanna_plateau", "minecraft:windswept_savanna", "minecraft:meadow", "minecraft:windswept_hills"],
+      "creatures": ["minecraft:llama,100,4,8,abundant", "minecraft:trader_llama,10,1,3"], "onlyMobs": true,
+      "structuresBlock": ["#minecraft:village", "minecraft:pillager_outpost"]
+    },
+    {
+      "id": "sheep_storm", "name": "Sheep Storm", "tier": "legendary",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:plains", "minecraft:meadow", "minecraft:windswept_hills"],
+      "stones": ["minecraft:white_wool"],
+      "creatures": ["minecraft:sheep,100,6,10,abundant"], "onlyMobs": true,
+      "structuresBlock": ["#minecraft:village"]
+    },
+    {
+      "id": "wrong_dimension", "name": "The Wrong Dimension", "tier": "legendary",
+      "temperature": 2, "humidity": 0,
+      "biomes": ["minecraft:stony_peaks", "minecraft:windswept_gravelly_hills", "minecraft:stony_shore"],
+      "stones": ["minecraft:end_stone"],
+      "monsters": ["minecraft:enderman,100,1,4,abundant", "minecraft:endermite,40,1,2"], "onlyMobs": true,
+      "creatures": ["minecraft:rabbit,4,1,2"],
+      "trees": ["dead"], "oak": false,
+      "structuresOnly": ["#minecraft:ruined_portal"]
+    },
+    {
+      "id": "inverted_ocean", "name": "Inverted Ocean", "tier": "legendary",
+      "temperature": 3, "humidity": 2,
+      "biomes": ["minecraft:beach", "minecraft:stony_shore"],
+      "stones": ["minecraft:prismarine"],
+      "monsters": ["minecraft:drowned,100,4,4,abundant"],
+      "creatures": ["minecraft:turtle,40,2,5,abundant"], "onlyMobs": true,
+      "trees": ["palm"], "oak": false
+    },
+    {
+      "id": "cake_plateau", "name": "Cake Plateau", "tier": "legendary",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:meadow", "minecraft:cherry_grove", "minecraft:snowy_slopes"],
+      "stones": ["minecraft:pink_terracotta", "minecraft:white_terracotta"],
+      "creatures": ["minecraft:rabbit,20,2,4,abundant", "minecraft:bee,10,2,4", "minecraft:chicken,10,2,4"],
+      "plants": ["sweet_berries!", "melon!"],
+      "trees": ["cherry"], "oak": false
+    }
+  ]
+}

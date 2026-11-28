@@ -1,0 +1,398 @@
+{
+  "_comment": "Atlas region presets (#10, #40, #41). Copy to config/atlas-presets.json to change them; see RegionPresets.java and Effects.java for every field. Climate bands are 0..4 (temperature: frozen..hot, humidity: arid..wet). Continents that already have chunks keep the rules they were generated with (#39): editing this only changes continents nobody has reached. The starter continent never rolls a preset, trait or intruder.",
+  "chance": 0.25,
+  "tiers": {
+    "common": 60,
+    "uncommon": 25,
+    "rare": 12,
+    "legendary": 3
+  },
+  "structureExempt": ["minecraft:stronghold", "minecraft:trial_chambers", "minecraft:ancient_city", "minecraft:mineshaft", "minecraft:mineshaft_mesa"],
+
+  "_traits": "Ordinary regions (no preset) roll 0, 1 or 2 of these, weighted by traitCounts. climate: the pool's climate tags, all must hold.",
+  "traitCounts": [50, 38, 12],
+  "traits": [
+    {"id": "dense_woods", "name": "Dense Woods", "weight": 10, "treeDensity": 2.0, "features": ["minecraft:patch_large_fern%40"]},
+    {"id": "barren", "name": "Barren", "weight": 6, "treeDensity": 0.3, "plantDensity": 0.5, "monsterCap": 0.8},
+    {"id": "boulders", "name": "Boulder-strewn", "weight": 8, "features": ["minecraft:forest_rock*2"]},
+    {"id": "fertile", "name": "Fertile", "weight": 7, "plantDensity": 1.5, "boons": ["fertile_soil"]},
+    {"id": "restless", "name": "Restless", "weight": 8, "monsterCap": 1.5, "danger": 2, "champions": 1.5, "hazards": ["whispers"]},
+    {"id": "proving", "name": "Proving Grounds", "weight": 5, "danger": 1, "boons": ["proving_grounds"]},
+    {"id": "stormy", "name": "Stormy", "weight": 5, "hazards": ["thunderheads"], "boons": ["high_winds"]},
+    {"id": "windswept", "name": "Windswept", "weight": 5, "hazards": ["gusts"], "boons": ["high_winds"]},
+    {"id": "frostbitten", "name": "Frostbitten", "weight": 6, "climate": ["cold"], "hazards": ["frostbite"]},
+    {"id": "sweltering", "name": "Sweltering", "weight": 6, "climate": ["hot"], "hazards": ["heat_exhaustion"], "boons": ["geothermal"]},
+    {"id": "buggy", "name": "Mosquito-ridden", "weight": 5, "climate": ["wet"], "hazards": ["mosquitoes"], "boons": ["fishing_grounds"]},
+    {"id": "rivers", "name": "River Country", "weight": 5, "boons": ["swift_rivers", "fishing_grounds"]},
+    {"id": "hallowed", "name": "Hallowed", "weight": 3, "monsterCap": 0.6, "boons": ["hallowed_ground"]},
+    {"id": "pastoral", "name": "Pastoral", "weight": 6, "boons": ["rich_pasture"]},
+    {"id": "buzzing", "name": "Buzzing", "weight": 5, "climate": ["notcold"], "hazards": ["pollen"], "boons": ["bee_country"]},
+    {"id": "brittle", "name": "Brittle Stone", "weight": 5, "hazards": ["rockfall"], "boons": ["brittle_stone"]},
+    {"id": "infested", "name": "Infested", "weight": 4, "hazards": ["infested"]},
+    {"id": "venomous", "name": "Venomous", "weight": 4, "champions": 1.3, "hazards": ["venom"]},
+    {"id": "miasmic", "name": "Miasmic", "weight": 4, "climate": ["wet"], "hazards": ["miasma"]},
+    {"id": "uneasy", "name": "Uneasy", "weight": 4, "hazards": ["whispers", "tremors"]},
+    {"id": "arcane", "name": "Arcane", "weight": 4, "boons": ["ley_convergence"], "features": ["thaumaturge:nodes_wild%30"]}
+  ],
+
+  "_intruders": "An ordinary region may roll one rare intruder: a dangerous mob from elsewhere that atlas spawns near players there (never bosses). Entries: entity,weight,maxNearby[,night|day][,climate tags]. rate: spawn attempts per player per minute.",
+  "intruders": {
+    "chance": 0.05,
+    "rate": 0.6,
+    "pool": [
+      "cataclysm:kobolediator,1,1,hot,dry", "cataclysm:wadjet,1,1,hot,dry", "cataclysm:koboleton,1,2,night,hot,dry",
+      "cataclysm:ignited_berserker,1,1,hot", "cataclysm:aptrgangr,1,1,cold", "cataclysm:draugr,1,3,night,cold",
+      "cataclysm:elite_draugr,1,1,night,cold", "cataclysm:amethyst_crab,1,1,notcold", "cataclysm:endermaptera,1,2,night",
+      "mowziesmobs:naga,1,1,notcold", "mowziesmobs:foliaath,1,2,wet,notcold", "mowziesmobs:umvuthana_raptor,1,1,hot",
+      "mowziesmobs:grottol,1,1", "deeperdarker:stalker,1,1,night", "thaumaturge:mind_spider,1,2,night",
+      "thaumaturge:firebat,1,2,night,hot", "alexscaves:vallumraptor,1,3,notcold", "alexscaves:teletor,1,2"
+    ]
+  },
+
+  "presets": [
+    {
+      "id": "great_desert", "name": "Great Desert", "tier": "common",
+      "temperature": 4, "humidity": 0,
+      "biomes": ["minecraft:desert", "biomesoplenty:dryland", "biomesoplenty:lush_desert"],
+      "stones": ["minecraft:sandstone"],
+      "monsters": ["minecraft:husk,100,4,4,abundant", "minecraft:skeleton,60,4,4", "minecraft:spider,60,4,4", "minecraft:creeper,60,4,4"],
+      "creatures": ["minecraft:rabbit,10,2,3", "minecraft:camel,4,1,1", "minecraft:armadillo,6,1,2"],
+      "trees": ["dead", "palm"], "oak": false,
+      "features": ["minecraft:fossil_upper%15", "minecraft:patch_dead_bush_2"],
+      "hazards": ["heat_exhaustion", "sandstorm"], "boons": ["geothermal"],
+      "wanderers": ["cataclysm:koboleton,3,2,night", "cataclysm:wadjet,1,1"], "wanderRate": 0.5
+    },
+    {
+      "id": "red_mesa", "name": "Red Mesa", "tier": "common",
+      "temperature": 4, "humidity": 0,
+      "biomes": ["#minecraft:is_badlands"],
+      "stones": ["minecraft:red_sandstone", "minecraft:terracotta"],
+      "ores": ["gold!", "copper", "redstone"],
+      "monsters": ["minecraft:husk,80,4,4", "minecraft:skeleton,100,4,4", "minecraft:spider,60,4,4"],
+      "creatures": ["minecraft:armadillo,10,1,2", "minecraft:horse,5,2,6", "minecraft:rabbit,4,2,3"],
+      "trees": ["dead", "acacia"], "oak": false,
+      "features": ["minecraft:patch_dead_bush_badlands", "minecraft:fossil_upper%10"],
+      "hazards": ["heat_exhaustion"], "boons": ["tailwinds"]
+    },
+    {
+      "id": "endless_taiga", "name": "Endless Taiga", "tier": "common",
+      "temperature": 1, "humidity": 3,
+      "biomes": ["#minecraft:is_taiga", "minecraft:grove", "biomesoplenty:coniferous_forest", "biomesoplenty:snowy_coniferous_forest"],
+      "creatures": ["minecraft:wolf,10,4,4", "minecraft:fox,10,2,4", "minecraft:rabbit,6,2,3", "minecraft:sheep,8,4,4"],
+      "plants": ["sweet_berries!"],
+      "trees": ["spruce", "fir", "pine"], "oak": false,
+      "treeDensity": 1.5, "features": ["minecraft:forest_rock*2", "minecraft:patch_large_fern"],
+      "hazards": ["frostbite"], "boons": ["swift_rivers"]
+    },
+    {
+      "id": "drowned_coast", "name": "Drowned Coast", "tier": "common",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:swamp", "minecraft:mangrove_swamp", "#minecraft:is_beach", "biomesoplenty:marsh", "biomesoplenty:wetland"],
+      "monsters": ["minecraft:drowned,100,4,4,abundant", "minecraft:bogged,60,4,4", "minecraft:slime,40,4,4", "minecraft:zombie,40,4,4"],
+      "creatures": ["minecraft:frog,10,2,5", "minecraft:turtle,6,2,5"],
+      "plants": ["rice!"],
+      "trees": ["mangrove", "willow"],
+      "hazards": ["mosquitoes"], "boons": ["fishing_grounds", "swift_rivers"],
+      "wanderers": ["cataclysm:deepling,2,3,night"], "wanderRate": 0.4
+    },
+    {
+      "id": "bamboo_wilds", "name": "Bamboo Wilds", "tier": "common",
+      "temperature": 4, "humidity": 4,
+      "biomes": ["#minecraft:is_jungle", "biomesoplenty:rainforest", "biomesoplenty:tropics"],
+      "creatures": ["minecraft:panda,8,1,2", "minecraft:parrot,40,1,2", "minecraft:ocelot,6,1,3", "minecraft:chicken,6,2,4"],
+      "plants": ["bamboo!", "melon"],
+      "trees": ["jungle", "mahogany"],
+      "treeDensity": 1.3, "hazards": ["venom"],
+      "wanderers": ["mowziesmobs:umvuthana_raptor,1,1"], "wanderRate": 0.4
+    },
+    {
+      "id": "golden_meadows", "name": "Golden Meadows", "tier": "common",
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:plains", "minecraft:sunflower_plains", "minecraft:meadow", "minecraft:flower_forest", "biomesoplenty:field", "biomesoplenty:prairie"],
+      "creatures": ["minecraft:horse,10,2,6,abundant", "minecraft:donkey,3,1,3", "minecraft:sheep,10,4,4", "minecraft:cow,8,4,4", "minecraft:bee,10,2,4"],
+      "plants": ["carrot", "potato", "beetroot", "onion", "cabbage"],
+      "trees": ["birch"],
+      "hazards": ["pollen"], "boons": ["fertile_soil", "rich_pasture"]
+    },
+    {
+      "id": "mushroom_lowlands", "name": "Mushroom Lowlands", "tier": "uncommon",
+      "temperature": 2, "humidity": 3,
+      "biomes": ["minecraft:mushroom_fields"],
+      "creatures": ["minecraft:mooshroom,10,4,8,abundant"], "onlyMobs": true,
+      "structuresBlock": ["#minecraft:village", "minecraft:pillager_outpost"],
+      "surface": ["minecraft:mycelium"], "features": ["minecraft:mushroom_island_vegetation"],
+      "boons": ["hallowed_ground", "rich_pasture"]
+    },
+    {
+      "id": "frozen_wastes", "name": "Frozen Wastes", "tier": "uncommon",
+      "temperature": 0, "humidity": 1,
+      "biomes": ["minecraft:ice_spikes", "minecraft:frozen_peaks", "minecraft:snowy_plains", "minecraft:jagged_peaks", "biomesoplenty:tundra"],
+      "stones": ["minecraft:packed_ice", "quark:permafrost"],
+      "monsters": ["minecraft:stray,100,4,4,abundant", "minecraft:skeleton,40,4,4", "minecraft:creeper,40,4,4"],
+      "creatures": ["minecraft:polar_bear,6,1,2,abundant", "minecraft:fox,6,2,4", "minecraft:rabbit,6,2,3", "minecraft:goat,4,1,3"],
+      "trees": ["spruce"], "oak": false,
+      "features": ["minecraft:ice_spike%40", "minecraft:ice_patch"],
+      "danger": 2, "hazards": ["freezing"],
+      "wanderers": ["mowziesmobs:grottol,1,1", "cataclysm:draugr,3,3,night"], "wanderRate": 0.5
+    },
+    {
+      "id": "cherry_court", "name": "Cherry Court", "tier": "uncommon",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:cherry_grove", "minecraft:meadow", "biomesoplenty:jacaranda_glade", "biomesoplenty:snowblossom_grove"],
+      "stones": ["minecraft:calcite"],
+      "creatures": ["minecraft:bee,20,2,4,abundant", "minecraft:rabbit,8,2,3", "minecraft:sheep,8,4,4"],
+      "trees": ["cherry", "jacaranda"], "oak": false,
+      "features": ["minecraft:flower_cherry*2"],
+      "hazards": ["pollen"], "boons": ["bee_country"]
+    },
+    {
+      "id": "ashlands", "name": "Ashlands", "tier": "uncommon",
+      "temperature": 4, "humidity": 0,
+      "biomes": ["biomesoplenty:volcanic_plains", "biomesoplenty:volcano", "biomesoplenty:wasteland", "minecraft:badlands", "minecraft:eroded_badlands"],
+      "stones": ["minecraft:blackstone", "minecraft:basalt"],
+      "ores": ["gold", "coal!", "diamond"],
+      "monsters": ["minecraft:magma_cube,60,1,3,abundant", "minecraft:wither_skeleton,20,1,3", "minecraft:husk,60,4,4", "minecraft:skeleton,60,4,4"],
+      "creatures": ["minecraft:rabbit,4,2,3"],
+      "trees": ["dead"], "oak": false,
+      "surface": ["minecraft:coarse_dirt", "minecraft:blackstone", "minecraft:basalt", "minecraft:gravel"], "surfaceDepth": 2,
+      "features": ["minecraft:small_basalt_columns%35", "minecraft:lake_lava_surface%8"],
+      "monsterCap": 1.3, "danger": 2, "champions": 1.5,
+      "hazards": ["ash_fall", "heat_exhaustion"], "boons": ["geothermal_2"],
+      "wanderers": ["cataclysm:ignited_berserker,1,1", "thaumaturge:firebat,2,2,night"], "wanderRate": 0.5
+    },
+    {
+      "id": "witchwater_bog", "name": "Witchwater Bog", "tier": "uncommon",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:swamp", "biomesoplenty:bayou", "biomesoplenty:bog", "biomesoplenty:fungal_jungle"],
+      "stones": ["minecraft:mud"],
+      "monsters": ["minecraft:witch,60,1,2,abundant", "minecraft:slime,100,4,4", "minecraft:bogged,60,4,4"],
+      "creatures": ["minecraft:frog,20,2,5,abundant"],
+      "trees": ["willow", "umbran"], "oak": false,
+      "surface": ["minecraft:mud", "minecraft:grass_block", "minecraft:podzol"],
+      "hazards": ["witchwater", "mosquitoes", "miasma"], "boons": ["alchemical_springs", "flux_sink"]
+    },
+    {
+      "id": "glass_coast", "name": "Glass Coast", "tier": "uncommon",
+      "temperature": 3, "humidity": 2,
+      "biomes": ["minecraft:beach", "biomesoplenty:white_beach", "minecraft:meadow"],
+      "stones": ["minecraft:amethyst_block", "minecraft:calcite"],
+      "creatures": ["minecraft:turtle,20,2,5,abundant", "minecraft:chicken,4,2,4"],
+      "trees": ["palm"], "oak": false,
+      "surface": ["minecraft:calcite", "minecraft:sand", "minecraft:amethyst_block", "minecraft:sand"],
+      "features": ["thaumaturge:crystals*2"],
+      "boons": ["crystal_fields", "calm_waters"],
+      "wanderers": ["cataclysm:amethyst_crab,1,1"], "wanderRate": 0.3
+    },
+    {
+      "id": "redwood_giants", "name": "Redwood Giants", "tier": "uncommon",
+      "requires": ["biomesoplenty"],
+      "temperature": 2, "humidity": 3,
+      "biomes": ["biomesoplenty:redwood_forest", "minecraft:old_growth_spruce_taiga", "minecraft:old_growth_pine_taiga"],
+      "creatures": ["minecraft:wolf,10,4,4", "minecraft:fox,6,2,4", "minecraft:rabbit,4,2,3"],
+      "trees": ["redwood", "spruce"], "oak": false,
+      "treeDensity": 1.3, "surface": ["minecraft:podzol", "minecraft:grass_block"], "features": ["minecraft:forest_rock"],
+      "boons": ["swift_rivers"]
+    },
+    {
+      "id": "hot_springs", "name": "Hot Springs", "tier": "uncommon",
+      "temperature": 1, "humidity": 3,
+      "biomes": ["biomesoplenty:hot_springs", "minecraft:meadow", "minecraft:old_growth_spruce_taiga"],
+      "trees": ["spruce", "fir"], "oak": false,
+      "features": ["minecraft:spring_water*6", "minecraft:disk_clay"],
+      "hazards": ["miasma"], "boons": ["geothermal", "alchemical_springs", "fertile_soil"]
+    },
+    {
+      "id": "vineyard_hills", "name": "Vineyard Hills", "tier": "uncommon",
+      "temperature": 3, "humidity": 2,
+      "biomes": ["biomesoplenty:mediterranean_forest", "biomesoplenty:orchard", "biomesoplenty:lavender_field", "minecraft:meadow"],
+      "creatures": ["minecraft:bee,10,2,4", "minecraft:sheep,8,4,4", "minecraft:horse,4,2,4"],
+      "plants": ["tomato!", "onion!", "cabbage", "melon"],
+      "trees": ["maple", "birch"],
+      "plantDensity": 1.5, "hazards": ["pollen"], "boons": ["fertile_soil", "bee_country"]
+    },
+    {
+      "id": "rootworld", "name": "Rootworld", "tier": "rare",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:mangrove_swamp"],
+      "keepWater": false,
+      "stones": ["minecraft:deepslate"],
+      "monsters": ["minecraft:bogged,100,4,4,abundant", "minecraft:drowned,60,4,4"],
+      "creatures": ["minecraft:frog,20,2,5"],
+      "trees": ["mangrove"], "oak": false,
+      "surface": ["minecraft:mud", "minecraft:muddy_mangrove_roots"], "treeDensity": 2.0,
+      "features": ["minecraft:vines*2"],
+      "hazards": ["mosquitoes"], "boons": ["fishing_grounds"]
+    },
+    {
+      "id": "ghost_orchard", "name": "Ghost Orchard", "tier": "rare",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:dark_forest", "biomesoplenty:dead_forest", "biomesoplenty:ominous_woods", "thaumaturge:eerie"],
+      "monsters": ["minecraft:phantom,40,1,3,abundant", "minecraft:zombie_villager,60,1,3", "minecraft:skeleton,60,4,4", "minecraft:witch,10,1,1"],
+      "creatures": ["minecraft:skeleton_horse,4,1,2"], "onlyMobs": true,
+      "plants": ["pumpkin!"],
+      "trees": ["dead", "dark_oak"], "oak": false,
+      "structuresBlock": ["minecraft:village_plains", "minecraft:village_taiga"],
+      "surface": ["minecraft:podzol", "minecraft:coarse_dirt"],
+      "monsterCap": 1.5, "danger": 3, "champions": 2.0,
+      "hazards": ["unending_dusk", "whispers"], "boons": ["proving_grounds"],
+      "wanderers": ["deeperdarker:stalker,1,1,night"], "wanderRate": 0.4
+    },
+    {
+      "id": "big_pumpkin", "name": "The Big Pumpkin", "tier": "rare",
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:plains", "minecraft:sunflower_plains", "biomesoplenty:pumpkin_patch"],
+      "monsters": ["minecraft:zombie,100,4,4", "minecraft:skeleton,100,4,4", "minecraft:witch,20,1,1"],
+      "creatures": ["minecraft:pig,10,4,4", "minecraft:chicken,10,4,4", "minecraft:cow,8,4,4"],
+      "plants": ["pumpkin!", "melon!"],
+      "trees": ["maple"],
+      "features": ["minecraft:patch_pumpkin*3"],
+      "boons": ["rich_pasture", "fertile_soil"]
+    },
+    {
+      "id": "the_overgrowth", "name": "The Overgrowth", "tier": "rare",
+      "temperature": 3, "humidity": 4,
+      "biomes": ["biomesoplenty:undergrowth", "biomesoplenty:overgrown_greens", "biomesoplenty:rainforest", "minecraft:dark_forest", "minecraft:jungle"],
+      "stones": ["minecraft:moss_block"],
+      "monsters": ["minecraft:spider,120,2,4,abundant", "minecraft:cave_spider,40,1,3", "minecraft:zombie,60,4,4", "minecraft:creeper,40,2,4"],
+      "plants": ["sweet_berries!", "pumpkin", "melon", "tomato"],
+      "trees": ["dark_oak", "jungle", "mahogany", "willow", "magic"], "oak": false,
+      "surface": ["minecraft:moss_block", "minecraft:moss_block", "minecraft:rooted_dirt"],
+      "treeDensity": 3.0,
+      "features": ["minecraft:dark_forest_vegetation", "minecraft:vines*4", "minecraft:glow_lichen", "minecraft:patch_large_fern*2", "minecraft:mushroom_island_vegetation%20"],
+      "monsterCap": 1.3, "hazards": ["thorns", "miasma"], "boons": ["fertile_soil"],
+      "wanderers": ["mowziesmobs:foliaath,3,3"], "wanderRate": 0.8
+    },
+    {
+      "id": "bone_fields", "name": "Bone Fields", "tier": "rare",
+      "temperature": 4, "humidity": 1,
+      "biomes": ["minecraft:savanna", "minecraft:savanna_plateau", "minecraft:desert"],
+      "stones": ["minecraft:bone_block"],
+      "monsters": ["minecraft:skeleton,150,4,6,abundant", "minecraft:stray,40,4,4", "minecraft:bogged,40,4,4"],
+      "creatures": ["minecraft:skeleton_horse,10,1,3,abundant"], "onlyMobs": true,
+      "trees": ["dead"], "oak": false,
+      "structuresOnly": ["minecraft:desert_pyramid", "#minecraft:ruined_portal"],
+      "surface": ["minecraft:coarse_dirt", "minecraft:sand", "minecraft:bone_block"],
+      "features": ["minecraft:fossil_upper*2"],
+      "monsterCap": 1.4, "danger": 2,
+      "hazards": ["gloom", "whispers"], "boons": ["proving_grounds"],
+      "wanderers": ["minecraft:wither_skeleton,2,2,night"], "wanderRate": 0.6
+    },
+    {
+      "id": "slime_shire", "name": "Slime Shire", "tier": "rare",
+      "temperature": 2, "humidity": 3,
+      "biomes": ["minecraft:swamp", "minecraft:plains", "biomesoplenty:wetland"],
+      "monsters": ["minecraft:slime,200,4,6,abundant"], "onlyMobs": true,
+      "creatures": ["minecraft:frog,20,2,5"],
+      "features": ["minecraft:disk_clay*2"],
+      "boons": ["fertile_soil"]
+    },
+    {
+      "id": "thunder_steppe", "name": "Thunder Steppe", "tier": "rare",
+      "temperature": 3, "humidity": 1,
+      "biomes": ["minecraft:savanna", "minecraft:windswept_savanna", "biomesoplenty:prairie", "biomesoplenty:grassland"],
+      "creatures": ["minecraft:horse,20,2,6,abundant", "minecraft:donkey,4,1,3", "minecraft:cow,6,4,4"],
+      "trees": ["acacia"], "oak": false,
+      "features": ["minecraft:forest_rock%30"],
+      "hazards": ["thunderheads", "gusts"], "boons": ["high_winds", "tailwinds"]
+    },
+    {
+      "id": "llama_kingdom", "name": "Llama Kingdom", "tier": "rare",
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:savanna_plateau", "minecraft:windswept_savanna", "minecraft:meadow", "minecraft:windswept_hills"],
+      "creatures": ["minecraft:llama,100,4,8,abundant", "minecraft:trader_llama,10,1,3"], "onlyMobs": true,
+      "structuresBlock": ["#minecraft:village", "minecraft:pillager_outpost"],
+      "boons": ["tailwinds"]
+    },
+    {
+      "id": "sheep_storm", "name": "Sheep Storm", "tier": "rare",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:plains", "minecraft:meadow", "minecraft:windswept_hills"],
+      "stones": ["minecraft:white_wool"],
+      "creatures": ["minecraft:sheep,100,6,10,abundant"], "onlyMobs": true,
+      "structuresBlock": ["#minecraft:village"],
+      "boons": ["rich_pasture"]
+    },
+    {
+      "id": "wrong_dimension", "name": "The Wrong Dimension", "tier": "legendary",
+      "temperature": 2, "humidity": 0,
+      "biomes": ["minecraft:stony_peaks", "minecraft:windswept_gravelly_hills", "minecraft:stony_shore"],
+      "stones": ["minecraft:end_stone"],
+      "monsters": ["minecraft:enderman,100,1,4,abundant", "minecraft:endermite,40,1,2"], "onlyMobs": true,
+      "creatures": ["minecraft:rabbit,4,1,2"],
+      "trees": ["dead"], "oak": false,
+      "structuresOnly": ["#minecraft:ruined_portal"],
+      "surface": ["minecraft:end_stone", "minecraft:gravel"], "surfaceDepth": 2,
+      "hazards": ["ender_drift"], "boons": ["low_gravity"],
+      "wanderers": ["cataclysm:endermaptera,3,3"], "wanderRate": 0.6
+    },
+    {
+      "id": "inverted_ocean", "name": "Inverted Ocean", "tier": "legendary",
+      "temperature": 3, "humidity": 2,
+      "biomes": ["minecraft:beach", "minecraft:stony_shore"],
+      "stones": ["minecraft:prismarine"],
+      "monsters": ["minecraft:drowned,100,4,4,abundant"],
+      "creatures": ["minecraft:turtle,40,2,5,abundant"], "onlyMobs": true,
+      "trees": ["palm"], "oak": false,
+      "surface": ["minecraft:prismarine", "minecraft:sand", "minecraft:dark_prismarine", "minecraft:sand"],
+      "features": ["minecraft:sea_pickle*2"],
+      "boons": ["calm_waters", "fishing_grounds"],
+      "wanderers": ["cataclysm:deepling,3,3", "cataclysm:deepling_brute,1,1,night"], "wanderRate": 0.6
+    },
+    {
+      "id": "cake_plateau", "name": "Cake Plateau", "tier": "legendary",
+      "temperature": 2, "humidity": 2,
+      "biomes": ["minecraft:meadow", "minecraft:cherry_grove", "minecraft:snowy_slopes"],
+      "stones": ["minecraft:pink_terracotta", "minecraft:white_terracotta"],
+      "creatures": ["minecraft:rabbit,20,2,4,abundant", "minecraft:bee,10,2,4", "minecraft:chicken,10,2,4"],
+      "plants": ["sweet_berries!", "melon!"],
+      "trees": ["cherry"], "oak": false,
+      "surface": ["minecraft:pink_terracotta", "minecraft:white_terracotta", "minecraft:grass_block"],
+      "monsterCap": 0.5, "boons": ["bee_country", "fertile_soil", "hallowed_ground"]
+    },
+    {
+      "id": "lost_world", "name": "The Lost World", "tier": "legendary",
+      "requires": ["alexscaves"],
+      "temperature": 3, "humidity": 4,
+      "biomes": ["minecraft:jungle", "minecraft:sparse_jungle", "biomesoplenty:rainforest", "minecraft:swamp"],
+      "stones": ["alexscaves:limestone"],
+      "trees": ["jungle", "mahogany"], "oak": false,
+      "treeDensity": 1.5, "features": ["minecraft:patch_large_fern*4"],
+      "danger": 2, "hazards": ["tremors"], "boons": ["rich_pasture"],
+      "wanderers": ["alexscaves:vallumraptor,4,4", "alexscaves:grottoceratops,4,3", "alexscaves:subterranodon,3,3", "alexscaves:relicheirus,2,2", "alexscaves:tremorsaurus,1,1"],
+      "wanderRate": 3.0
+    },
+    {
+      "id": "tainted_lands", "name": "The Tainted Lands", "tier": "legendary",
+      "requires": ["thaumaturge"],
+      "temperature": 2, "humidity": 3,
+      "biomes": ["thaumaturge:tainted_lands", "biomesoplenty:wasteland", "biomesoplenty:dead_forest"],
+      "trees": ["dead", "umbran"], "oak": false,
+      "surface": ["minecraft:mycelium", "minecraft:coarse_dirt"],
+      "monsterCap": 1.3, "danger": 3,
+      "hazards": ["corrosive_rain", "miasma"], "boons": ["flux_sink", "ley_convergence"],
+      "wanderers": ["thaumaturge:taint_crawler,3,3", "thaumaturge:mind_spider,2,2,night"], "wanderRate": 1.0
+    },
+    {
+      "id": "toxic_barrens", "name": "The Toxic Barrens", "tier": "legendary",
+      "requires": ["alexscaves"],
+      "temperature": 3, "humidity": 0,
+      "biomes": ["biomesoplenty:wasteland", "minecraft:badlands", "minecraft:desert"],
+      "stones": ["alexscaves:radrock"],
+      "trees": ["dead"], "oak": false,
+      "surface": ["alexscaves:radrock", "minecraft:coarse_dirt", "alexscaves:acidic_radrock"],
+      "danger": 3, "hazards": ["radiation"], "boons": ["brittle_stone"],
+      "wanderers": ["alexscaves:gammaroach,4,4", "alexscaves:raycat,2,2", "alexscaves:brainiac,1,1,night"], "wanderRate": 1.0
+    },
+    {
+      "id": "magnetic_highlands", "name": "The Magnetic Highlands", "tier": "legendary",
+      "requires": ["alexscaves"],
+      "temperature": 2, "humidity": 1,
+      "biomes": ["minecraft:stony_peaks", "minecraft:windswept_gravelly_hills", "minecraft:jagged_peaks", "minecraft:windswept_hills"],
+      "stones": ["alexscaves:galena"],
+      "ores": ["iron!", "copper!"],
+      "surface": ["alexscaves:galena", "minecraft:gravel"],
+      "danger": 2, "hazards": ["gusts", "rockfall"], "boons": ["low_gravity", "brittle_stone"],
+      "wanderers": ["alexscaves:teletor,3,3", "alexscaves:magnetron,1,1,night", "alexscaves:ferrouslime,2,2"], "wanderRate": 0.8
+    }
+  ]
+}

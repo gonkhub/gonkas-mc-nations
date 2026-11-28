@@ -1,0 +1,1225 @@
+{
+  "_comment": "Settlement price table (ECONOMY_DESIGN.md 6.3). Values are deliberate placeholders for Phase 2 tuning, not balanced numbers. Editable live: change and run /reload.",
+  "_comment_model": "SECOND PATCH (2026-07-29): price used to be driven by DAYS OF SUPPLY - stock divided by demand - which is GONE at the user's explicit instruction to scrap it (alongside settlement 'health'). What replaces it: a settlement's own activity (trade busyness) and population now nudge price directly, gently, inside the same narrow clamp the old scarcity curve used. A project's active want (project_multiplier) is still the dominant signal, and per-trade pressure still makes a big sale move the price and drift back. No biome term and no distance term: Pillar A was cut, and 7.2 is explicit that frontier reward is a yield bonus, never a sale-price multiplier.",
+  "_comment_defaults": "Retuned 2026-07-29 after a reported and reproduced round-trip exploit: selling one copper ingot to a settlement and buying it straight back paid +12 spurs a cycle, because an empty warehouse priced at the ceiling and a single unit then knocked the multiplier down by 2.8x - far more than the spread could absorb. Retuned again the same day (second patch) when the scarcity term itself was removed. Read PricingEngine's header before touching any of this. The invariant that must hold is ask(stock+1) > bid(stock) for every item at every stock level.",
+  "defaults": {
+    "_comment": "target_days/outflow_window_days are no longer read for pricing - they survive here only because CaravanService's goods-flow matching still uses them (this record is shared config, not pricing-exclusive). baseline_demand_per_day similarly survives purely to scale trade-pressure impact per unit, not to drive price.",
+    "_comment_narrow_band": "floor/ceiling are deliberately NARROW (0.8..1.4, a 1.75x total range). A narrow band is the main structural defence: it caps how far a single unit's pressure, or the activity/housing nudge, can move the price (~3-10%) well inside what the spread can absorb (~26%).",
+    "_comment_no_arbitrage": "round_trip_margin is the hard backstop - every bid is capped below what buying that unit back would cost, and every ask floored above what selling it back would pay, so the round trip loses money no matter how the rest of this block is set. Raising trade_impact or widening the clamp cannot reopen the exploit, but it CAN make prices lurch; keep trade_impact small enough that one unit is negligible and a full stack is not.",
+    "_comment_project_premium": "project_multiplier is the explicit 'this settlement is building with it' premium, applied to BOTH directions. Keyed on the project bill, which trading cannot change, so it is safe to be large.",
+    "_comment_activity_housing": "activity_price_weight/housing_price_weight are the second-patch replacement for the old scarcity term. Both apply inside the same 0.8..1.4 clamp, reusing the exact activity/housing figures that already drive passive income (TreasuryService) and production (ProductionProfiles) - one number for a player to reason about, not several. Gentle by design: at 0.10/0.25 the full activity and housing ranges move price roughly -9%..+10% and 0%..+20% respectively, not a new scarcity curve to be exploited. (housing = beds in range, reworked from a villager headcount to actually represent capacity rather than a moment-in-time census.)",
+    "spread": 0.3,
+    "trade_impact": 0.04,
+    "target_days": 3.0,
+    "baseline_demand_per_day": 15.0,
+    "outflow_window_days": 2.0,
+    "floor_multiplier": 0.8,
+    "ceiling_multiplier": 1.4,
+    "pressure_half_life_ticks": 24000,
+    "project_multiplier": 2.5,
+    "round_trip_margin": 1.02,
+    "activity_price_weight": 0.1,
+    "housing_price_weight": 0.25
+  },
+  "_comment_charter": "Cost to charter a village into a settlement (6.1). Paid in EMERALDS, never coins - Numismatics ships no recipe for any coin, so the only way coins enter the world is a settlement paying a player. Chartering is the act that creates the money supply and therefore cannot itself cost money. required_level is a gate only; xp_cost is what is actually consumed, the way an anvil gates on level without eating it. starting_funds IS GONE (thee 1.24.0, the user's call: 'settlements do not start with a fund'). It was 60,000 spurs conjured at charter, which made founding the second-largest faucet in the pack and meant a brand new holding was richer than one that had traded for a week. A settlement starts at ZERO and earns by selling - to players at its market, and to other colonies by caravan once a road reaches it. The seeded stock below is what it has to sell.",
+  "_comment_starting_stock": "starting_stock is what a village already has on the shelf the day it is chartered. Without it a new settlement's Buy buttons are all dead and the market is sell-only. Amounts are derived from VALUE, not counts: each good gets roughly value_per_item spurs' worth at its base price, rolled +/- variance, so a founding stock is comparable wealth in each good rather than 30 diamonds next to 30 cobblestone. max_per_item stops sub-spur goods arriving by the hundred; capacity_fraction bounds the whole seed as a share of tier capacity so the settlement still has room to buy from players. Set value_per_item to 0 to disable seeding entirely.",
+  "charter": {
+    "required_level": 30,
+    "xp_cost": 100,
+    "emerald_cost": 64,
+    "village_search_radius": 32,
+    "starting_stock": {
+      "_comment": "Randomised on TWO axes so villages have character: min_goods/max_goods pick HOW MANY of the eligible goods this village deals in at all, and value_spread scales HOW MUCH of each (log-uniform, so 1.3 means x0.27 to x3.7 of the nominal value, symmetric in ratio rather than in absolute spurs). REWRITTEN 2026-08-23 after settlements were found in play opening with late-game Create blocks in stock - one had a Create Addition alternator. The seeding code had not changed; the price table it draws from grew from 93 raw materials to 317 entries covering netherite, precision mechanisms and nether stars, and this walked over all of it. max_item_value is the fix a player notices: a village stall holds sand, wool, planks and a few tools, and no amount of tuning the AMOUNT makes an alternator plausible. min_goods/max_goods is the fix that matters to whoever edits this next - the old min/max_goods_fraction pair was written against a 33-item table and read as '5 to 28 goods', and the same 0.15-0.85 against 317 items silently meant 48 to 269. Never size an assortment as a fraction of a table someone else maintains. The fractions are still read if no counts are set.",
+      "value_per_item": 450,
+      "value_spread": 1.3,
+      "min_goods": 8,
+      "max_goods": 24,
+      "max_item_value": 200,
+      "max_per_item": 128,
+      "capacity_fraction": 0.5
+    }
+  },
+  "_comment_unlisted": "Goods with no entry below are still tradeable - settlements are asynchronous trade posts between players, not just a shop front for the simulated economy, and a 33-entry table cannot serve a pack with thousands of items. Their base is the cheapest material content the recipe graph can reach from the priced items, marked down by craft_discount. That discount is NOT a flavour knob: buying a good's ingredients, crafting, and selling the result back must never profit, and the worst case (output at the ceiling, inputs at the floor) bounds it at floor*(1+spread/2) / (ceiling*(1-spread/2)) = 0.773. 0.70 keeps a margin. Items with NO recipe reaching a priced one (rotten_flesh, most pure mob drops with no crafting use) get fallback_base instead - this is genuinely 'no idea what this is worth', not a curated value, and was 15 until found live (6.3e recycling testing) to be priced ABOVE dirt(3)/netherrack(5) and on par with clay_ball(15), i.e. exactly backwards for what is almost always true junk. Dropped to 1 - below every real curated good - so the fallback path prices like the 'nobody wants this, take a penny for it' floor it is supposed to be, not a hidden mid-tier good. Set enabled=false to go back to refusing anything unpriced.",
+  "unlisted": {
+    "enabled": true,
+    "craft_discount": 0.7,
+    "fallback_base": 1,
+    "max_base": 4000
+  },
+  "_comment_caravans": "Tier SCALES trade rather than gating it. The original design let only a Township organise a route at all, which made the whole caravan system dead content until 750,000 spurs of upgrades - and inverted the hub logic, since routes are what CREATE hubs. A Township now reaches 25x further and carries 8x more, which is investment enough. There is deliberately NO route cap: range is already the binding constraint, because village structures generate roughly every 544 blocks and CHARTERED settlements are far rarer still. Cross-dimension shipments use a notional distance of 12,000 - larger than any lower tier's reach - so they stay a Township capability without needing a special case. TRADE REACH IS GONE (thee 1.23.0). `range` used to give each tier a radius, 1,000 blocks at outpost out to 1,000,000 at township, and it was the main thing settlement tier existed for. Two settlements now trade when a ROAD or a RAIL LINE joins them and not otherwise - the user's reasoning being that players have to build roads anyway, so a separate purchased radius was a second answer to a question the world already answers. A road is a Minecolonies colony connection: a sign at each gatehouse, a real pathfinding job between the colonies, torn down again if the road breaks. Indirect connections count, so a chain of roads is one network. Rail is unchanged and is the trunk network. Without Minecolonies there are no roads and rail is the only link. max_load survives, re-keyed to TOWN HALL LEVEL, because how much a place moves per shipment is a real question. merchant_min_level replaces merchant_tiers: reselling needs a level-4 town hall, which is where 'town' sat in the list it replaces.",
+  "caravans": {
+    "scan_interval_ticks": 6000,
+    "_comment_max_load": "RAISED at town/township 2026-08-21. Before the bulk category, max_load was never the binding constraint - the destination's shortfall was always far smaller, so multiplying the cap did nothing. Bulk demand inverted that: a Township wanting 2,240 diorite/day hit the 512 ceiling immediately and the scan compensated by sending FOUR caravans of 512 in one tick, which is the right total but the wrong shape - the point of the exercise is one large shipment, not a convoy of small ones. Town and Township now carry a consignment; the lower three tiers are untouched, since their demand never approaches even 313.",
+    "max_load": { "0": 0, "1": 256, "2": 384, "3": 512, "4": 768, "5": 1024 },
+    "surplus_factor": 1.5,
+    "deficit_factor": 0.75,
+    "_comment_min_load_150": "thee 1.50.0 (#32): 64, and a load under it leaves only after its order has waited small_order_wait_ticks (one game day). The old floor was min(min_load, wanted), which shipped one carrot for a one-carrot request. route_hold_days: how long goods of a routed sale may sit at a colony with no way onward before they go back to the seller and the buyer is refunded. relay_fee_fraction and max_relay_per_scan belonged to the one-bridge relay, which the trade network replaced; only the operator's manual relay command still reads them. max_load is raised to 256/384/512/768/1024 by town hall level, because one building level is 300-1,500 blocks (measured on the live server, 2026-11-26) and the old 64 at town hall 1 could not move a real order.",
+    "min_load": 64,
+    "small_order_wait_ticks": 24000,
+    "route_hold_days": 3.0,
+    "_comment_relay": "The bridging mechanic (item 1): a settlement neither end of a shipment can reach directly still trades if a third settlement reaches both. relay_fee_fraction is the bridge's cut of the PAYMENT (not the goods), taken from the buyer on top of the goods' own price - a toll for providing the route, credited the instant the first leg departs regardless of whether the second leg ever completes. max_relay_per_scan bounds how many NEW bridge routes get discovered per scan interval, same reasoning as the direct scan's own per-hub cap: a steady trickle that makes routes legible, not a burst. Verified live in the first playtest: one Township bridged 50+ trades across a whole session purely because its reach dwarfed everyone else's - exactly the 'very rewarding for townships' property this was built for.",
+    "relay_fee_fraction": 0.12,
+    "max_relay_per_scan": 3,
+    "_comment_bulk": "LONG-HAUL CONSIGNMENTS (2026-08-21). Past bulk_min_distance a route trades at bulk_load_multiplier x normal scale, applied in TWO places that both had to move: the destination orders that multiple of its ordinary SHORTFALL (a supplier that far away is serviced rarely, so stocking one shipment is not worth the trip), and the per-tier max_load ceiling is raised to let it through. Raising max_load ALONE was the first attempt and did nothing measurable - a match is bounded by both the cap and the shortfall, and the shortfall is far smaller: its ceiling is lineTotal/durationDays x target_days x deficit_factor, which for the largest bill line seen on the live server (1470 crimson stem over 7 days) is ~472, under the 512 a Township could already carry. The cap was never the binding constraint, so a distant route moves a real consignment instead of the same trickle a neighbouring pair gets - the economic reason to build and fly a hauler rather than walk a backpack. Still bounded by exactly what bounded an ordinary match (the origin's surplus and the destination's deficit), so this raises a CEILING and never invents demand: a settlement with nothing spare ships nothing however far away the buyer is. 3000 blocks is chosen against observed live spacing - settlements sit roughly 700-3000 apart, and Outpost caravan reach is only 1000 - so this bites on exactly the routes the NPC network is worst at serving and leaves short local trade untouched.",
+    "bulk_load_multiplier": 4.0,
+    "bulk_min_distance": 3000,
+    "_comment_merchant": "MERCHANT RESALE (broker.BrokerTradeService + CaravanService.resaleDemand). The one place a settlement spends treasury on a BET rather than on a need: a Town or Township may buy goods it does not itself want off a Mechanical Broker, at the price of a good that is not on its bill at all, purely because a settlement it can reach IS short of them - and the ordinary export scan then resells them at that buyer's rate. This is what makes a factory worth building next to a town whose own project wants nothing it produces. merchant_tiers: who may do it; an empty list turns the mechanic off entirely. merchant_reserve_fraction: the share of treasury never put at risk, so a run of resales that fall through (a buyer's project completing while the caravan is still loading) cannot hollow out the treasury that pays for everything else. merchant_min_margin: how much better than cost the resale must look before it is worth making - a thin margin is a bad bet even when it is technically positive, and barely-profitable churn still eats a caravan slot and moves prices at both ends.",
+    "merchant_reserve_fraction": 0.5,
+    "merchant_min_margin": 0.2,
+    "_comment_rail": "RAIL LINKS (thee 1.10.0). Two colonies on the same Create track graph can trade HOWEVER FAR APART THEY ARE, which is what makes rail the trunk network. A colony is on a graph when one of its caravan-station huts has a Create station within rail_station_range blocks of it - about the span of a station building, so a platform built around a hut qualifies and a mainline passing a hundred blocks away does not. This EXTENDS tier reach rather than replacing it: a neighbouring pair still trades with no track between them, and distance is checked first because it is the common case in a young world. Set to 0 to disable rail links entirely. The query is a walk over Create's own in-memory track graphs - no pathfinding, no chunk loading - which is why rail eligibility is cheap and water/land eligibility is not (nobody maintains a graph for those). See /settlement routes.",
+    "rail_station_range": 24,
+    "merchant_min_level": 4
+  },
+  "_comment_caravan_staging": "Caravan jobs, staging phase. A matched trade withdraws goods and payment immediately, then waits here for food provisions (ticks_per_provision converts the shipment's distance-scaled travel time into a food requirement) before becoming a travelling caravan. FREIGHT is charged to the buyer on top of the goods: payment x (courier_reward_fraction + distance_reward_fraction x km, km capped at distance_reward_cap_blocks/1000), paid to the origin colony when the haul completes. The key names say 'courier' and 'reward' because players could once claim a job as a courier package; that was cut in thee 1.41.0, and the keys were kept rather than renamed.",
+  "_comment_staging_expiry": "staging_expiry_days is a DEADLOCK BREAKER, not a balance knob. A staged job has already withdrawn its cargo from the origin and its payment from the buyer, and before this existed the only two ways out of staging were promotion and a player claim - so a job that could never provision held real goods and real coin out of the economy forever. Observed on the live server: five jobs frozen 8.5-17.2 in-game days holding 410 items and 22,090 spurs, because the origin (a Hamlet sitting on 981 hay_block) held not one item carrying a FOOD component. On expiry the cargo returns to the origin and the payment to the buyer - goods payment only for a direct job, goods payment PLUS the relay fee for a bridged one, since a relay buyer was charged both up front. Generous on purpose: normal provisioning takes required x 20 ticks, on the order of a game minute, so anything approaching 3 days is a genuine deadlock rather than a slow shipment.",
+  "caravan_staging": {
+    "ticks_per_provision": 2000,
+    "courier_reward_fraction": 0.15,
+    "staging_expiry_days": 3.0,
+    "_comment_distance_pay": "The distance term of FREIGHT: distance_reward_fraction of the goods payment per 1000 blocks of haul, capped at distance_reward_cap_blocks. At 0.05 a 1000-block run adds 5% of the payment and a 10,000-block run adds 50%. It is a cost of carriage paid to whoever ran the haul and moves no colony's prices, so it does not break the rule against distance price multipliers.",
+    "distance_reward_fraction": 0.05,
+    "distance_reward_cap_blocks": 10000
+  },
+  "_comment_freight": "RAIL FREIGHT (thee 1.42.0). A colony's PLATFORM is any Create station within caravans.rail_station_range of one of its caravan-station huts. When two colonies trade and a train's schedule names a platform of each (or rail is their only link), the goods wait at the origin platform instead of forming a caravan. When any train stops at a platform, thee loads waiting goods bound for a colony the train's schedule visits into its carriages, and unloads goods addressed to this colony onto its export shelf. Money follows the caravan rule: buyer pays goods + freight at sale, origin is paid on delivery, anything missing from the train or never delivered is refunded to the buyer. Players build and schedule the trains; thee never drives one. WATER ROUTES (thee 1.47.0): two colonies are linked by water when each has a DOCK (a built fisherman's hut, Colonial's Dock being one; or a dock decoration built with a Decoration Controller: Nordic waterfront docks, Acacia boardwalk docks and piers, Cavern's main-gate dock) and the docks are on one continuous body of water, found by a cached path survey over the water (re-run daily and whenever a dock is built or lost; never generates terrain; never beyond water_route_max_blocks). Goods on a water route wait at the origin for a player's ship (a Sable vehicle on water, docked within vessel_dock_range blocks of a dock, slower than vessel_max_speed blocks/second) that loads them into chests, barrels and item vaults aboard (block tag thee:vessel_cargo) and unloads them at the destination's dock; the origin does not wait for one: it sends its own NPC boat as soon as the boat is provisioned with food from its station (caravan_staging.ticks_per_provision per ration), travelling at boat_ticks_per_block along the surveyed water path. A pair that also shares a railway waits for a train and never sends a boat. Airships and carts carry nothing and link nothing. A ship that docked at both ends within vessel_route_days serves the pair, so its goods wait for ships even where a road exists. Name a vessel with a Simulated nameplate; the station screen uses the name. check_interval_ticks: how often stopped trains are examined. waiting_expiry_days: an unshipped consignment returns to the origin and is refunded. aboard_expiry_days: goods still aboard after this long are written off and refunded; they stay on the train.",
+  "freight": {
+    "enabled": true,
+    "check_interval_ticks": 20,
+    "waiting_expiry_days": 3.0,
+    "aboard_expiry_days": 5.0,
+    "vessels": true,
+    "vessel_dock_range": 24,
+    "vessel_max_speed": 0.5,
+    "vessel_route_days": 7.0,
+    "water_route_max_blocks": 1500,
+    "water_survey_chunks": 8,
+    "boat_ticks_per_block": 4.0
+  },
+  "_comment_economy": "MONEY SHELVED (thee 1.47.0, #11). enabled=false (default): every colony trades free with every colony it can reach (no price, freight, toll or treasury check), coin trade with colonies and the Mechanical Broker are off, and nations are cosmetic (no leases, pooled research or seat-leader rights). The Sculk is unchanged. Set true to bring every money and nation path back exactly as it was.",
+  "_comment_economy_150": "MONEY IS BACK (thee 1.50.0, gonkhub/gonkas-mc-nations#32), NATIONS ARE NOT. enabled=true runs treasuries and paid trade again; nations=false keeps nation membership cosmetic as #11 left it (no free trade inside a nation, no leases, no seat rights). Money in: founding_grant once per colony with a caravan station (existing colonies included), and mint_fraction of the goods price paid to the seller as NEW money whenever a shipment reaches a buyer whose colony asked for it, at most mint_daily_cap per seller per game day. Money out: market_fee of every goods payment is credited to nobody. transit_fee is what each colony a routed sale passes through earns, paid by the buyer up front (a transfer, not a mint).",
+  "_comment_caravan_travel": "thee 1.50.0 (#32): losses on the road made rare at the user's request. 0.1% per 1,000 blocks, never more than 2%, halved for a mounted caravan. A porter a player or mob actually kills is still lost whatever the roll said.",
+  "caravan_travel": { "loss_chance_per_thousand_blocks": 0.001, "max_loss_chance": 0.02 },
+  "economy": {
+    "enabled": true,
+    "nations": false,
+    "founding_grant": 25000,
+    "mint_fraction": 0.2,
+    "mint_daily_cap": 5000,
+    "market_fee": 0.05,
+    "transit_fee": 0.03
+  },
+  "_comment_nations": "FOUNDING A NATION (thee 1.11.0). NATIONS.md said players found nations from villages; the pack cut vanilla villages and villagers, so there was nothing to found one from - and no code path that founded one at all. The replacement, settled in NATION-MODEL-SURVEY.md, is to found from a MINECOLONIES COLONY: the AFK principle says resources come from colony effort, which makes the colony the unit of effort and nationhood something you EARN by building one. So the gate is GROWTH, not money. min_citizens is how many people chose to live there; min_town_hall_level is how much was invested in the seat itself. BOTH, because either alone is gameable - a colony can be levelled with no population, and a crowd can live in huts. xp_cost is a toll on top so founding is a deliberate act, kept small because the threshold is the real price. starting_treasury seeds the nation so a tithe has somewhere to land. Defaults are deliberately reachable: a level-3 town hall with eight citizens is a few sessions' work, and NATIONS.md plans for ten city-states consolidating to two or three empires, which needs ten foundings to be possible at all. See /nation check. NATION INCOME (thee 1.12.0): levy_fraction is the cut of each member settlement's PASSIVE income that goes to the nation holding it, taken at source. Income rather than savings, because a cut of savings is a drain that eventually empties a settlement however well it is run; and passive income rather than trade income, because taxing trade would discourage the one behaviour this pack is built to encourage. It scales for free - passive accrual already multiplies by activity and population, so a nation earns well from busy populous holdings and almost nothing from a neglected one. tithe_fraction is what a vassal passes up to its overlord as a share of each levy it receives, applied up the WHOLE chain one hop at a time, so a grandchild's income reaches a top seat thinned twice: 0.20 of a 0.15 levy means about 3% of a grandchild settlement's passive income. Small on purpose - an empire should be worth having without being worth farming. Both are at source rather than scheduled, which removes the shortfall case entirely: the money being taxed is arriving as it is taxed, so there is no partial collection and no retry state to persist. One faucet consequence worth knowing: the treasury cap bounds a settlement's BALANCE, so a taxed settlement reaches it later and keeps accruing for longer - more thin-air money enters the world over its life, bounded by the same per-day rate. See /nation info for the spurs-per-day estimate. WHAT MEMBERSHIP IS WORTH (thee 1.14.0). Two benefits, because vassalage is agreement-only (see NATIONS.md 'Absentees, reconsidered') and a casual player therefore has to WANT to accept - which turns 'a small productive city-state has to end up richer inside an empire than outside it' from an aspiration into the thing the layer lives on. (1) RESEARCH SHARING: a member colony gains one research its empire-mates have already finished per game day, lowest depth first, effects included. An independent colony researches exactly as before - what an empire adds is a second route up the same ladder. This deliberately overturns the 'Research tree: untouched' row in MINECOLONIES-INTEGRATION.md. (2) DEFENCE: defence_cost is what a nation pays per mercenary squad via /nation defend, anywhere in its empire. A service bought rather than a shortcut granted, which is the distinction that makes it fair where a funded tier upgrade was not - hired defenders answer a raid the colony was going to face anyway. Raid difficulty itself is NOT writable (getRaidDifficultyModifier has no setter), so an empire cannot weaken its members' raids, only put bodies on the ground - which is better anyway: it costs something, it is visible, and it does not quietly reduce the threat the pack is built around. Minecolonies' own two-in-game-day cooldown per colony bounds it regardless, so this is a cost and not a rate limit. 0 makes defence free. ROADS BEFORE EMPIRES (thee 1.19.0). require_connection makes vassalage need a MINECOLONIES COLONY CONNECTION between the two nations' seats. That is not a flag two players agree on: a colony sign placed at each gatehouse runs a real pathfinding job between the colonies, the connection exists only if a walkable route is found, and Minecolonies tears it down again if the road is destroyed (its own messages are colonyconnection.broken, item.sign.disrupted, item.sign.missinglink, item.sign.toofar). So an empire has to be built on the ground, its extent is legible by walking it, and cutting a road means something. NATION-MODEL-SURVEY.md proposed exactly this for water and land links - 'rather than detect geography, let player-built infrastructure declare the link... which is also better game design, because it makes the connection something you BUILD' - and Minecolonies already shipped it. Indirect connections count, so a far member reached through an intermediate ally is allowed; checked between SEATS rather than every pair of holdings, because requiring every holding of a sprawling empire to be individually connected would make growth punishing rather than demanding. Checked twice, at offer and at accept, because a road can be cut between the two moments and the accept is the write. On a successful vassalage thee also triggers ALLY_CONFIRMED in Minecolonies' own diplomacy, so empire members get its ally features - see /nation info, whose 'roads to:' line is the only way a player can discover this precondition without attempting an offer and reading the refusal. Set false to go back to agreement alone, which is what a pack without Minecolonies gets automatically. THE EMPIRE ECONOMY, REBUILT (thee 1.24.0). levy_fraction and tithe_fraction are GONE. Both were a cut of a settlement's passive income, and passive income no longer exists, so there was nothing left to skim - and re-basing them onto trade was rejected for the same reason the original comment gave: taxing trade would discourage the one behaviour this pack is built to encourage. starting_treasury is 0 for the same reason settlements get no founding grant. WHAT REPLACES TRIBUTE: money flows UP AS PAYMENT FOR SERVICES. A vassal leases soldiers (defence_cost) and research (research_cost) from its empire and pays its overlord, so a seat's income is revenue rather than tax. This INVERTS both benefits - research used to be pushed down free on a daily timer and defence used to be bought by the seat on a member's behalf, which cost a vassal nothing and gave a small player nothing to spend money on. The loop the user set out: a quiet colony that farms wheat sells it to the empire's trade capital (which has real demand, because the player running the empire is buying up everything for a main base), accumulates a stash it earned doing the one thing it does, and spends that stash on soldiers and research. A benefit a vassal chose and paid for is legible; a gift on a timer is not. research_cost is dearer than a squad on purpose: a squad answers one raid and is gone, a research is permanent and compounds. THE ONLY FAUCET IS THE SCULK, and it is BUILT as of thee 1.25.0: spurs are minted as the reward for beating it back, paid to the empire that ran the campaign. See the sculk section.",
+  "nations": {
+    "min_citizens": 8,
+    "min_town_hall_level": 3,
+    "xp_cost": 100,
+    "starting_treasury": 0,
+    "defence_cost": 5000,
+    "require_connection": true,
+    "research_cost": 20000
+  },
+  "_comment_tiers": "THE COLONY BORDER, IN CHUNKS, BY TOWN HALL LEVEL (thee 1.23.0). MINECOLONIES-INTEGRATION.md's first real conflict was two territory systems on one map; the resolution recorded there - 'there is one border, and thee sets it' - is built, and it is now keyed to the town hall rather than to a purchased tier. Minecolonies already grows a claim a little as a town hall rises (BuildingTownHall.getClaimRadius: 1 chunk at level 1, about 4 at level 5, plus 1-2 per other building); thee keeps that shape and makes the numbers mean something at a national scale. So UPGRADING YOUR SETTLEMENT IS UPGRADING YOUR TOWN HALL, in Minecolonies' own GUI, the same way you upgrade everything else in a colony - there is no thee upgrade command at all. Level 1 is 4 chunks, which is Minecolonies' own initialColonySize, so nothing changes retroactively for a colony that has only just started. Level 5 is 16, under max_colony_size 20, leaving room for building claims to push past the ring. Note min_colony_distance 8: a level-5 ring WILL reach a neighbour, which is why ClaimService never takes a chunk another colony already owns - borders go to whoever got there first. Written only into chunks the game has ALREADY LOADED, because claiming one generates terrain that is not there and a level-5 ring is 1089 chunks; the border therefore fills in over normal play, and claims persist once written. A town hall LOST or demolished gives ground back, but never a chunk the colony has built in, since Minecolonies' removeColony drops every building claim in the chunk along with the static one. upgrade_cost is gone with the paid tier it priced - WHICH LEAVES THE PACK WITH NO LARGE SPUR SINK, by that key's own description the 'reason players want spurs at all'. That is an open design question, not an oversight.",
+  "tiers": {
+    "claim_radius": {
+      "0": 0,
+      "1": 4,
+      "2": 6,
+      "3": 8,
+      "4": 12,
+      "5": 16
+    }
+  },
+  "_comment_food_needs": "FAMINE PRICE (thee 1.41.0). Food sold by or to a colony whose citizens are going hungry costs more. The signal is Minecolonies' own citizen saturation, averaged as a per-citizen shortfall below comfort_saturation (10, Minecolonies' AVERAGE_SATURATION): 0 when everyone is fed, 1 when everyone is at zero. The multiplier is max_price_multiplier raised to that hunger, so a colony half-way hungry pays about 2.4x at 6.0 and a starving one pays 6x. It sits outside the 0.8..1.4 clamp other price signals share, because a famine is not a supply nudge. It does not depend on the trade ledger, so a trade cannot move it and it opens no arbitrage. The old larder model (per_resident_per_day, min_residents, stock_target_days, comfort_days, caravan food orders and an export reserve) is gone: it counted thee's trade ledger, which is not what citizens eat from. Hungry colonies still import food, because their cooks and restaurant raise Minecolonies requests like any other building.",
+  "food_needs": {
+    "enabled": true,
+    "comfort_saturation": 10.0,
+    "max_price_multiplier": 6.0
+  },
+  "_comment_staleness": "Stock nobody has wanted for days loses value on BOTH sides of the spread - it becomes cheap to buy as well as cheap to sell, i.e. a clearance shelf. A settlement is not a free warehouse, and dumping goods into a market with no demand should be a losing move rather than a neutral one. The clock is reset by a CARAVAN hauling goods out, or by fresh stock landing on a bare shelf - deliberately NOT by a player purchase and NOT by topping up a shelf that is already sitting untouched. Refreshing on purchase is what used to stop stale goods getting cheap to buy: the no-arbitrage backstop prices the sell-back leg at whatever state a trade leaves behind, so if buying made stock fresh the ask had to stay high or the round trip printed money. Because the multiplier scales bid and ask identically, the spread - and therefore the invariant that buying always costs more than selling - is untouched. At these values a good holds full price for 4 days, halves by day 7, and bottoms out at 10% around day 16. Test with '/settlement age <name> <days>'; note /time add does NOT work, it moves the sun but not getGameTime(). Use /tick sprint for real elapsed ticks.",
+  "staleness": {
+    "grace_days": 4.0,
+    "half_life_days": 3.0,
+    "floor_multiplier": 0.1,
+    "purchase_recovery": 0.5
+  },
+  "_comment_treasury": "WHAT IS LEFT HERE FEEDS PRICING, NOT INCOME (thee 1.24.0). passive_income_per_day and passive_cap are GONE, and with them the largest faucet in the pack - up to about 27,000 spurs a day per settlement (7,500 base at town hall 5, times activity up to 2.0, times housing up to 1.8), with passive_cap bounding the BALANCE rather than the total, so every spur a settlement spent freed room to mint more. The user's design principle retired it: 'on a local level, spurs aren't really used. Once you start trading with another colony, or you start needing to pay for operations or features that are unique to an empire, this is where spurs go.' Passive income was the exact opposite - spurs appearing locally, from a settlement merely existing, with no trade involved. A settlement's income is now the payment it receives when another colony BUYS its goods, which is a settlement-to-settlement transfer and therefore zero-sum: spurs circulate instead of accumulating. activity_* and housing_* stay because PricingEngine's settlement nudge reads both - they move PRICES, not balances.",
+  "treasury": {
+    "activity_reference_volume": 20000,
+    "min_activity_factor": 0.15,
+    "max_activity_factor": 2.0,
+    "activity_half_life_ticks": 48000,
+    "housing_bonus_per_bed": 0.04,
+    "housing_cap": 20
+  },
+  "_comment_roots": "GRAPH ROOTS. Several items below are priced not because a settlement especially wants them, but because 6.3c derives every unlisted item's value by walking recipes back to a priced one - and a root with no recipe of its own terminates that walk. Without sand there is no glass or concrete; without string no wool, bed or fishing rod; without create:raw_zinc none of Create's brass tree. Add ROOTS rather than individual outputs. NOTE: comment keys must stay at TOP LEVEL. The 'items' block is a map whose every value must be a price object, so a stray comment string in there breaks the whole table.",
+  "_comment_stone_family": "CURATED 2026-08-21. These are the commonest blocks in the world and must price like it. Left to 6.3c's recipe-derived valuation, diorite came out at 148.7 and granite at 112.4 - fifteen to thirty times cobblestone - because their ONLY recipe routes through quartz (base 80), and the derived walk faithfully priced the cheapest path it could find. That is the derived system working exactly as designed on an input that happens to mislead it: in play these are stone-generation blocks a quarry produces by the tens of thousands, not quartz products. Found when a single 11,198-diorite bulk line put a Township project bill at 1.66M spurs on its own. Curated entries win outright over derived ones, so listing them here fixes it at the source for pricing, caravan matching and recycling alike.",
+  "_comment_wood_family": "CURATED 2026-08-22, with the village-theming pass, and it fixes a live defect as well as enabling a feature. A log has no recipe that produces it, so 6.3c's recipe-derived valuation cannot see one at all and every unlisted wood fell to the unlisted `fallback_base` of 1 - which quietly meant jungle, acacia, cherry and mangrove logs have been worth ONE spur while oak, spruce and birch were worth 30, and Settlement/Town building bills ask for 400-1200 of them. Every wood in the pack is listed here now, vanilla and modded alike, so the whole family prices coherently and Biomes O' Plenty timber can sit on a project bill next to oak. Prices band by how far you have to travel for the tree, not by any mod boundary.",
+  "_comment_leaves": "Leaves and needles. Cheap on purpose - they are decorative bulk, and a settlement that produces them is telling you what grows there rather than offering a living.",
+  "_comment_flora": "Flowers, grasses and scrub. Same reason as the wood family: none of these has a recipe, so every one of them was worth 1 spur, and the themed pools lean on them heavily - a lavender field village whose entire identity is lavender must not be producing a worthless item. The glowing ones (glowflower, glowshroom) price above the rest because only two village types in the whole pack can supply them.",
+  "_comment_earth_family": "Ground and coloured earth, extending the 2026-08-21 stone family for the same reason it existed: these are what a landscape is MADE of and they must price like it. Terracotta is the one that matters - left to the derived walk it came out around 42, four times cobblestone, because its only path routes through four clay balls, and a mesa village whose entire theme is coloured earth would have been producing ten units a day of a luxury good. Every terracotta shade is the same number deliberately: dyeing one into another must never be worth money. The glazed forms stay above the raw ones but below what the raw ones cost to buy, so the terracotta -> dye -> glaze chain loses money in both directions.",
+  "_comment_modded_produce": "Farmer's Delight crops and Aquaculture's catch, priced alongside their vanilla equivalents (wheat 20, cod 25, salmon 30) rather than above them - a plains village growing cabbage and an ocean village landing herring should be earning the same kind of living as one growing wheat. Tuna is the exception and is meant to be: it is the deep-water catch.",
+  "_comment_create_chain": "CURATED 2026-08-22 with the manufactured-goods pass, and it closes a live defect that predates it. 6.3c's derived pricing walks `Recipe#getIngredients`, and Create's pressing, mixing, deploying, sequenced assembly and mechanical crafting all report none - so every one of these was worth the unlisted fallback of ONE SPUR. `create:iron_sheet`, `copper_sheet`, `brass_sheet` and `golden_sheet` have been on Settlement/Town/Township manufactured bills at 16-32 units the whole time, priced at 1; `create:precision_mechanism` sat on Township bills at 4-10, also at 1. Brass is the subtle one: `create:brass_ingot` LOOKS craftable to the walk, but its only walkable recipes are the block/nugget cycle, which has no grounding outside itself, so it fell through too. Every price here is set below what its inputs cost to buy, so no crafting step is ever worth money.",
+  "_comment_netherite": "NETHERITE, curated 2026-08-22 because Town and Township bills now ask for diamond and netherite equipment. Smithing is a `smithing_transform` recipe and reports no ingredients to the derived walk, and `minecraft:ancient_debris` has no recipe at all, so the whole family priced at 1 - a Township bill for netherite chestplates would have been worth less than the sand line next to it. Each piece is priced by its OWN material content times the 0.7 craft discount, which is exactly the convention a derived price would have followed if the walk could see a smithing recipe - so a netherite shovel (one diamond plus an ingot) and a netherite chestplate (eight plus an ingot) sit apart by the right amount instead of both landing on a round guess. A first pass DID use round guesses, ~35% higher across the board, and it showed: with the 2.5x project premium on top, a single pair of netherite leggings on a Township bill was worth 55,000 spurs against about 13,000 to buy its inputs. The premium is meant to reward supplying what a settlement is building, but that is a spur faucet for anyone who can buy diamonds, and it is worth watching whenever an expensive CRAFTED item goes on a bill - the no-arbitrage invariant covers a round trip in one item, not a crafting chain across two.",
+  "_comment_cooked_and_crafted": "Cooking-pot dishes and the handful of mod blocks whose recipes the walk cannot follow either. Priced against their vanilla equivalents (bread 20-ish worth of grain, a cooked steak 30) rather than as luxuries - a Farmer's Delight kitchen is meant to be an automatable sink, not a goldmine.",
+  "_comment_fallback_audit": "FOUND BY MEASUREMENT, 2026-08-22, not by reading: every id on every bill and in every production pool was priced one unit at a time against a live server, and these came back at the unlisted fallback. Most are NOT new - `nether_star`, `wither_skeleton_skull`, `shulker_shell`, `totem_of_undying` and `glow_item_frame` have been Township luxury and vanity options worth ONE SPUR since those lists were written, so the tier's whole luxury line was worth about four spurs. `create:electron_tube` is the instructive one: it HAS an ordinary crafting recipe, so a static scan says it is derivable, but the recipe routes through rose quartz which nothing prices, and the derived walk needs every ingredient grounded before it will value the output. That failure mode is invisible offline - only asking the running server what it would pay finds it.",
+  "_comment_plank_deflation": "PLANKS, curated 2026-08-22, and this one is a LIVE defect on the real server rather than anything this pass introduced. Derived pricing takes the MINIMUM over every recipe that makes an item, which is the conservative choice for a tree but not for a CYCLE: with the full pack loaded, Quark's vertical-slab conversions give planks -> slab -> vertical slab -> back a path whose output counts exceed its input counts, and the minimum rule walks the whole family down to the floor. Measured against a live server carrying the real mod set: oak_log 23.6 but oak_planks 1.6, oak_slab 0.8, stick 0.8 - a bill for 32 planks was worth about fifty spurs. Every plank in the pack is curated at 7, which is below what a log costs to buy AND below what the same log sells for, so neither direction of the log/plank trade mints anything. Curated entries win outright, which also re-grounds slabs, stairs, sticks, ladders and every furniture recipe downstream of them. **This is worth re-measuring after any mod update** - a new conversion recipe anywhere in the pack can reopen it somewhere else, and only asking a running server will show it.",
+  "_comment_boss_drops": "CURATED 2026-08-23, and unlike the two audits above this one was found by READING rather than by measurement - the live audit could not reach it. All ten of these sit on `township/luxury`, and none of Cataclysm, FD Bosses, Mowzie's Mobs or Apotheosis is in `contentMods`, so `runServer` has never loaded them and priceaudit.py has never been able to quote one. Confirmed statically instead: every id resolves in the live pack's jars, and nine of the ten have NO recipe at all, so the derived walk has nothing to walk and they can only ever have quoted `unlisted.fallback_base` - ONE SPUR - on the most expensive bill lines in the game. `cataclysm:witherite_ingot` is the tenth and lands in the same place by the brass_ingot route: its only recipe is the block/ingot cycle, which has no grounding outside itself. Numbers are set so each line falls inside the band its neighbours already occupy (roughly 1,200-9,600 for a full line) rather than by mod lore: enderite against netherite_ingot, the three fdbosses cores against totem_of_undying, witherite against blaze_rod/ender_pearl, and the two farmable drops - naga_fang and luminous_crystal_shard - deliberately at the bottom, near ghast_tear, because the 2.5x project premium turns a farmable expensive good into a spur faucet (see the netherite note above). Nothing PRODUCES these - they are in no village_production pool - so a settlement can only ever receive them from a player who killed the boss; this is demand-side pricing only. STILL UNMEASURED: add the four jars to `contentMods` and run priceaudit.py to confirm these quote as curated rather than being overridden by something the recipe graph reaches.",
+  "_comment_second_audit": "The rest of what the full-pack audit found at the fallback. None of these has a recipe the derived walk can follow - Create Addition's are mechanical crafting, Create Deco's sheet metal is pressing, Farmer's Delight's cooking pot needs its own workstation - so all of them were worth one spur while sitting on manufactured bills.",
+  "_comment_items": "Raw materials are priced generously relative to their refined forms. That gap is the point: 3.1(d) wants settlements to be a guaranteed, zero-infrastructure buyer of RAW goods so gathering stays a viable living. Emeralds are listed as a COMMODITY, not a currency (Pillar C) - villager trading feeds the coin economy instead of competing with it, and the elasticity model regulates that faucet on its own.",
+  "items": {
+    "minecraft:sand": {
+      "base": 5
+    },
+    "minecraft:red_sand": {
+      "base": 5
+    },
+    "minecraft:gravel": {
+      "base": 5
+    },
+    "minecraft:flint": {
+      "base": 15
+    },
+    "minecraft:clay_ball": {
+      "base": 15
+    },
+    "minecraft:dirt": {
+      "base": 3
+    },
+    "minecraft:netherrack": {
+      "base": 5
+    },
+    "minecraft:soul_sand": {
+      "base": 20
+    },
+    "minecraft:end_stone": {
+      "base": 20
+    },
+    "minecraft:obsidian": {
+      "base": 60
+    },
+    "minecraft:glowstone_dust": {
+      "base": 40
+    },
+    "minecraft:prismarine_shard": {
+      "base": 40
+    },
+    "minecraft:prismarine_crystals": {
+      "base": 50
+    },
+    "minecraft:string": {
+      "base": 25
+    },
+    "minecraft:leather": {
+      "base": 60
+    },
+    "minecraft:feather": {
+      "base": 15
+    },
+    "minecraft:bone": {
+      "base": 20
+    },
+    "minecraft:gunpowder": {
+      "base": 40
+    },
+    "minecraft:slime_ball": {
+      "base": 40
+    },
+    "minecraft:ink_sac": {
+      "base": 25
+    },
+    "minecraft:honeycomb": {
+      "base": 40
+    },
+    "minecraft:blaze_rod": {
+      "base": 150
+    },
+    "minecraft:ender_pearl": {
+      "base": 150
+    },
+    "minecraft:ghast_tear": {
+      "base": 200
+    },
+    "minecraft:magma_cream": {
+      "base": 80
+    },
+    "minecraft:phantom_membrane": {
+      "base": 90
+    },
+    "minecraft:rabbit_hide": {
+      "base": 20
+    },
+    "minecraft:nether_wart": {
+      "base": 40
+    },
+    "minecraft:egg": {
+      "base": 15
+    },
+    "minecraft:beef": {
+      "base": 30
+    },
+    "minecraft:porkchop": {
+      "base": 30
+    },
+    "minecraft:chicken": {
+      "base": 25
+    },
+    "minecraft:mutton": {
+      "base": 25
+    },
+    "minecraft:rabbit": {
+      "base": 30
+    },
+    "minecraft:cod": {
+      "base": 25
+    },
+    "minecraft:salmon": {
+      "base": 30
+    },
+    "minecraft:milk_bucket": {
+      "base": 120
+    },
+    "minecraft:wheat_seeds": {
+      "base": 8
+    },
+    "minecraft:beetroot": {
+      "base": 20
+    },
+    "minecraft:sugar_cane": {
+      "base": 15
+    },
+    "minecraft:bamboo": {
+      "base": 8
+    },
+    "minecraft:kelp": {
+      "base": 8
+    },
+    "minecraft:cactus": {
+      "base": 10
+    },
+    "minecraft:cocoa_beans": {
+      "base": 20
+    },
+    "minecraft:sweet_berries": {
+      "base": 15
+    },
+    "minecraft:glow_berries": {
+      "base": 25
+    },
+    "minecraft:brown_mushroom": {
+      "base": 15
+    },
+    "minecraft:red_mushroom": {
+      "base": 15
+    },
+    "minecraft:pumpkin": {
+      "base": 25
+    },
+    "minecraft:melon_slice": {
+      "base": 8
+    },
+    "minecraft:apple": {
+      "base": 25
+    },
+    "minecraft:honey_bottle": {
+      "base": 60
+    },
+    "create:raw_zinc": {
+      "base": 70
+    },
+    "minecraft:raw_iron": {
+      "base": 120
+    },
+    "minecraft:raw_copper": {
+      "base": 70
+    },
+    "minecraft:raw_gold": {
+      "base": 220
+    },
+    "minecraft:coal": {
+      "base": 40
+    },
+    "minecraft:redstone": {
+      "base": 60
+    },
+    "minecraft:lapis_lazuli": {
+      "base": 90
+    },
+    "minecraft:diamond": {
+      "base": 900
+    },
+    "minecraft:emerald": {
+      "base": 140
+    },
+    "minecraft:quartz": {
+      "base": 80
+    },
+    "minecraft:amethyst_shard": {
+      "base": 100
+    },
+    "minecraft:iron_ingot": {
+      "base": 170
+    },
+    "minecraft:copper_ingot": {
+      "base": 100
+    },
+    "minecraft:gold_ingot": {
+      "base": 300
+    },
+    "minecraft:wheat": {
+      "base": 20
+    },
+    "minecraft:potato": {
+      "base": 20
+    },
+    "minecraft:carrot": {
+      "base": 20
+    },
+    "minecraft:oak_log": {
+      "base": 30
+    },
+    "minecraft:spruce_log": {
+      "base": 30
+    },
+    "minecraft:birch_log": {
+      "base": 30
+    },
+    "minecraft:dark_oak_log": {
+      "base": 40
+    },
+    "minecraft:warped_stem": {
+      "base": 60
+    },
+    "minecraft:crimson_stem": {
+      "base": 60
+    },
+    "minecraft:cobblestone": {
+      "base": 10
+    },
+    "minecraft:stone": {
+      "base": 10
+    },
+    "minecraft:andesite": {
+      "base": 10
+    },
+    "minecraft:diorite": {
+      "base": 10
+    },
+    "minecraft:granite": {
+      "base": 10
+    },
+    "minecraft:tuff": {
+      "base": 8
+    },
+    "minecraft:calcite": {
+      "base": 12
+    },
+    "minecraft:cobbled_deepslate": {
+      "base": 15
+    },
+    "minecraft:deepslate": {
+      "base": 20
+    },
+    "minecraft:blackstone": {
+      "base": 40
+    },
+    "minecraft:polished_blackstone": {
+      "base": 50
+    },
+    "minecraft:white_wool": {
+      "base": 40
+    },
+    "minecraft:purple_wool": {
+      "base": 50
+    },
+    "minecraft:black_wool": {
+      "base": 50
+    },
+    "minecraft:lantern": {
+      "base": 80
+    },
+    "minecraft:sea_lantern": {
+      "base": 120
+    },
+    "minecraft:bell": {
+      "base": 600
+    },
+    "minecraft:jungle_log": {
+      "base": 30
+    },
+    "minecraft:acacia_log": {
+      "base": 30
+    },
+    "minecraft:cherry_log": {
+      "base": 35
+    },
+    "minecraft:mangrove_log": {
+      "base": 35
+    },
+    "biomesoplenty:fir_log": {
+      "base": 30
+    },
+    "biomesoplenty:pine_log": {
+      "base": 30
+    },
+    "biomesoplenty:willow_log": {
+      "base": 30
+    },
+    "biomesoplenty:maple_log": {
+      "base": 35
+    },
+    "biomesoplenty:redwood_log": {
+      "base": 35
+    },
+    "biomesoplenty:mahogany_log": {
+      "base": 35
+    },
+    "biomesoplenty:palm_log": {
+      "base": 35
+    },
+    "biomesoplenty:jacaranda_log": {
+      "base": 40
+    },
+    "biomesoplenty:umbran_log": {
+      "base": 40
+    },
+    "biomesoplenty:magic_log": {
+      "base": 45
+    },
+    "biomesoplenty:empyreal_log": {
+      "base": 45
+    },
+    "biomesoplenty:dead_log": {
+      "base": 25
+    },
+    "biomesoplenty:hellbark_log": {
+      "base": 60
+    },
+    "quark:azalea_log": {
+      "base": 30
+    },
+    "quark:blossom_log": {
+      "base": 35
+    },
+    "quark:ancient_log": {
+      "base": 45
+    },
+    "aquaculture:driftwood": {
+      "base": 12
+    },
+    "biomesoplenty:fir_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:redwood_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:magic_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:jacaranda_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:snowblossom_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:flowering_oak_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:rainbow_birch_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:orange_maple_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:red_maple_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:yellow_maple_leaves": {
+      "base": 4
+    },
+    "biomesoplenty:dead_leaves": {
+      "base": 4
+    },
+    "minecraft:poppy": {
+      "base": 8
+    },
+    "minecraft:dandelion": {
+      "base": 8
+    },
+    "minecraft:cornflower": {
+      "base": 8
+    },
+    "minecraft:pink_tulip": {
+      "base": 8
+    },
+    "minecraft:allium": {
+      "base": 10
+    },
+    "minecraft:blue_orchid": {
+      "base": 10
+    },
+    "minecraft:lily_of_the_valley": {
+      "base": 10
+    },
+    "minecraft:pink_petals": {
+      "base": 8
+    },
+    "minecraft:fern": {
+      "base": 4
+    },
+    "minecraft:large_fern": {
+      "base": 6
+    },
+    "minecraft:dead_bush": {
+      "base": 4
+    },
+    "minecraft:vine": {
+      "base": 6
+    },
+    "minecraft:lily_pad": {
+      "base": 8
+    },
+    "minecraft:seagrass": {
+      "base": 5
+    },
+    "minecraft:azalea": {
+      "base": 10
+    },
+    "minecraft:moss_block": {
+      "base": 10
+    },
+    "minecraft:cobweb": {
+      "base": 40
+    },
+    "biomesoplenty:rose": {
+      "base": 8
+    },
+    "biomesoplenty:violet": {
+      "base": 8
+    },
+    "biomesoplenty:wildflower": {
+      "base": 8
+    },
+    "biomesoplenty:goldenrod": {
+      "base": 8
+    },
+    "biomesoplenty:orange_cosmos": {
+      "base": 8
+    },
+    "biomesoplenty:pink_hibiscus": {
+      "base": 8
+    },
+    "biomesoplenty:blue_hydrangea": {
+      "base": 10
+    },
+    "biomesoplenty:pink_daffodil": {
+      "base": 10
+    },
+    "biomesoplenty:lavender": {
+      "base": 10
+    },
+    "biomesoplenty:white_lavender": {
+      "base": 10
+    },
+    "biomesoplenty:icy_iris": {
+      "base": 12
+    },
+    "biomesoplenty:glowflower": {
+      "base": 20
+    },
+    "biomesoplenty:clover": {
+      "base": 5
+    },
+    "biomesoplenty:high_grass": {
+      "base": 5
+    },
+    "biomesoplenty:sprout": {
+      "base": 4
+    },
+    "biomesoplenty:bush": {
+      "base": 4
+    },
+    "biomesoplenty:desert_grass": {
+      "base": 5
+    },
+    "biomesoplenty:dead_grass": {
+      "base": 4
+    },
+    "biomesoplenty:tundra_shrub": {
+      "base": 5
+    },
+    "biomesoplenty:bramble": {
+      "base": 6
+    },
+    "biomesoplenty:dead_branch": {
+      "base": 4
+    },
+    "biomesoplenty:spanish_moss": {
+      "base": 6
+    },
+    "biomesoplenty:willow_vine": {
+      "base": 6
+    },
+    "biomesoplenty:cattail": {
+      "base": 6
+    },
+    "biomesoplenty:reed": {
+      "base": 6
+    },
+    "biomesoplenty:waterlily": {
+      "base": 8
+    },
+    "biomesoplenty:tiny_cactus": {
+      "base": 8
+    },
+    "biomesoplenty:barley": {
+      "base": 12
+    },
+    "biomesoplenty:toadstool": {
+      "base": 12
+    },
+    "biomesoplenty:glowshroom": {
+      "base": 20
+    },
+    "farmersdelight:sandy_shrub": {
+      "base": 4
+    },
+    "farmersdelight:brown_mushroom_colony": {
+      "base": 15
+    },
+    "minecraft:terracotta": {
+      "base": 12
+    },
+    "minecraft:white_terracotta": {
+      "base": 12
+    },
+    "minecraft:orange_terracotta": {
+      "base": 12
+    },
+    "minecraft:yellow_terracotta": {
+      "base": 12
+    },
+    "minecraft:brown_terracotta": {
+      "base": 12
+    },
+    "minecraft:light_gray_terracotta": {
+      "base": 12
+    },
+    "minecraft:red_terracotta": {
+      "base": 12
+    },
+    "minecraft:white_glazed_terracotta": {
+      "base": 20
+    },
+    "minecraft:purple_glazed_terracotta": {
+      "base": 20
+    },
+    "minecraft:sandstone": {
+      "base": 10
+    },
+    "minecraft:red_sandstone": {
+      "base": 10
+    },
+    "minecraft:podzol": {
+      "base": 5
+    },
+    "minecraft:mycelium": {
+      "base": 8
+    },
+    "minecraft:mud": {
+      "base": 4
+    },
+    "minecraft:basalt": {
+      "base": 12
+    },
+    "minecraft:magma_block": {
+      "base": 30
+    },
+    "minecraft:mushroom_stem": {
+      "base": 12
+    },
+    "minecraft:red_mushroom_block": {
+      "base": 12
+    },
+    "minecraft:brown_mushroom_block": {
+      "base": 12
+    },
+    "minecraft:carved_pumpkin": {
+      "base": 30
+    },
+    "minecraft:snowball": {
+      "base": 2
+    },
+    "minecraft:ice": {
+      "base": 8
+    },
+    "minecraft:packed_ice": {
+      "base": 25
+    },
+    "minecraft:blue_ice": {
+      "base": 60
+    },
+    "minecraft:nautilus_shell": {
+      "base": 200
+    },
+    "biomesoplenty:white_sand": {
+      "base": 5
+    },
+    "biomesoplenty:orange_sand": {
+      "base": 5
+    },
+    "biomesoplenty:black_sand": {
+      "base": 5
+    },
+    "biomesoplenty:white_sandstone": {
+      "base": 10
+    },
+    "biomesoplenty:orange_sandstone": {
+      "base": 10
+    },
+    "biomesoplenty:black_sandstone": {
+      "base": 10
+    },
+    "biomesoplenty:brimstone": {
+      "base": 15
+    },
+    "biomesoplenty:thermal_calcite": {
+      "base": 15
+    },
+    "biomesoplenty:dried_salt": {
+      "base": 20
+    },
+    "biomesoplenty:rose_quartz_chunk": {
+      "base": 90
+    },
+    "quark:limestone": {
+      "base": 10
+    },
+    "quark:jasper": {
+      "base": 10
+    },
+    "quark:shale": {
+      "base": 10
+    },
+    "quark:permafrost": {
+      "base": 10
+    },
+    "quark:myalite": {
+      "base": 20
+    },
+    "supplementaries:ash": {
+      "base": 4
+    },
+    "farmersdelight:cabbage": {
+      "base": 18
+    },
+    "farmersdelight:onion": {
+      "base": 18
+    },
+    "farmersdelight:tomato": {
+      "base": 18
+    },
+    "farmersdelight:rice": {
+      "base": 15
+    },
+    "farmersdelight:straw": {
+      "base": 5
+    },
+    "aquaculture:atlantic_cod": {
+      "base": 25
+    },
+    "aquaculture:atlantic_herring": {
+      "base": 22
+    },
+    "aquaculture:pacific_halibut": {
+      "base": 30
+    },
+    "aquaculture:tuna": {
+      "base": 40
+    },
+    "create:iron_sheet": {
+      "base": 120
+    },
+    "create:copper_sheet": {
+      "base": 70
+    },
+    "create:brass_sheet": {
+      "base": 65
+    },
+    "create:golden_sheet": {
+      "base": 210
+    },
+    "create:sturdy_sheet": {
+      "base": 250
+    },
+    "create:brass_ingot": {
+      "base": 90
+    },
+    "create:precision_mechanism": {
+      "base": 1200
+    },
+    "create:andesite_casing": {
+      "base": 60
+    },
+    "create:copper_casing": {
+      "base": 120
+    },
+    "create:brass_casing": {
+      "base": 150
+    },
+    "create:railway_casing": {
+      "base": 200
+    },
+    "create:blaze_burner": {
+      "base": 400
+    },
+    "create:track": {
+      "base": 30
+    },
+    "create:crushing_wheel": {
+      "base": 900
+    },
+    "create:mechanical_arm": {
+      "base": 1400
+    },
+    "createaddition:electrum_sheet": {
+      "base": 200
+    },
+    "createaddition:copper_wire": {
+      "base": 40
+    },
+    "createaddition:gold_wire": {
+      "base": 90
+    },
+    "createaddition:electric_motor": {
+      "base": 900
+    },
+    "createaddition:alternator": {
+      "base": 700
+    },
+    "createaddition:tesla_coil": {
+      "base": 1600
+    },
+    "minecraft:ancient_debris": {
+      "base": 1200
+    },
+    "minecraft:netherite_ingot": {
+      "base": 3000
+    },
+    "minecraft:netherite_shovel": {
+      "base": 2900
+    },
+    "minecraft:netherite_sword": {
+      "base": 3400
+    },
+    "minecraft:netherite_hoe": {
+      "base": 3400
+    },
+    "minecraft:netherite_pickaxe": {
+      "base": 4100
+    },
+    "minecraft:netherite_axe": {
+      "base": 4100
+    },
+    "minecraft:netherite_boots": {
+      "base": 4600
+    },
+    "minecraft:netherite_helmet": {
+      "base": 5200
+    },
+    "minecraft:netherite_leggings": {
+      "base": 6500
+    },
+    "minecraft:netherite_chestplate": {
+      "base": 7100
+    },
+    "farmersdelight:netherite_knife": {
+      "base": 2700
+    },
+    "farmersdelight:dumplings": {
+      "base": 60
+    },
+    "farmersdelight:vegetable_noodles": {
+      "base": 80
+    },
+    "farmersdelight:ratatouille": {
+      "base": 90
+    },
+    "farmersdelight:bone_broth": {
+      "base": 50
+    },
+    "farmersdelight:pumpkin_soup": {
+      "base": 60
+    },
+    "farmersdelight:rich_soil": {
+      "base": 8
+    },
+    "supplementaries:safe": {
+      "base": 200
+    },
+    "quark:crafter": {
+      "base": 300
+    },
+    "farmersdelight:beef_stew": {
+      "base": 90
+    },
+    "farmersdelight:honey_glazed_ham": {
+      "base": 120
+    },
+    "create:electron_tube": {
+      "base": 350
+    },
+    "create:deployer": {
+      "base": 500
+    },
+    "create:brass_funnel": {
+      "base": 120
+    },
+    "create:brass_tunnel": {
+      "base": 140
+    },
+    "create:mechanical_crafter": {
+      "base": 600
+    },
+    "minecraft:nether_star": {
+      "base": 4000
+    },
+    "minecraft:beacon": {
+      "base": 3000
+    },
+    "minecraft:wither_skeleton_skull": {
+      "base": 1200
+    },
+    "minecraft:shulker_shell": {
+      "base": 700
+    },
+    "minecraft:totem_of_undying": {
+      "base": 1500
+    },
+    "minecraft:glow_ink_sac": {
+      "base": 60
+    },
+    "minecraft:glow_item_frame": {
+      "base": 120
+    },
+    "cataclysm:enderite_ingot": {
+      "base": 3000
+    },
+    "cataclysm:witherite_ingot": {
+      "base": 1200
+    },
+    "cataclysm:void_shard": {
+      "base": 1000
+    },
+    "cataclysm:monstrous_horn": {
+      "base": 1000
+    },
+    "cataclysm:essence_of_the_storm": {
+      "base": 1000
+    },
+    "fdbosses:justice_core": {
+      "base": 1500
+    },
+    "fdbosses:lightning_core": {
+      "base": 1500
+    },
+    "fdbosses:fire_and_ice_core": {
+      "base": 1500
+    },
+    "apotheosis:luminous_crystal_shard": {
+      "base": 500
+    },
+    "mowziesmobs:naga_fang": {
+      "base": 300
+    },
+    "minecraft:stick": {
+      "base": 3
+    },
+    "minecraft:oak_planks": {
+      "base": 7
+    },
+    "minecraft:spruce_planks": {
+      "base": 7
+    },
+    "minecraft:birch_planks": {
+      "base": 7
+    },
+    "minecraft:jungle_planks": {
+      "base": 7
+    },
+    "minecraft:acacia_planks": {
+      "base": 7
+    },
+    "minecraft:dark_oak_planks": {
+      "base": 7
+    },
+    "minecraft:cherry_planks": {
+      "base": 7
+    },
+    "minecraft:mangrove_planks": {
+      "base": 7
+    },
+    "minecraft:bamboo_planks": {
+      "base": 7
+    },
+    "minecraft:crimson_planks": {
+      "base": 9
+    },
+    "minecraft:warped_planks": {
+      "base": 9
+    },
+    "biomesoplenty:fir_planks": {
+      "base": 7
+    },
+    "biomesoplenty:pine_planks": {
+      "base": 7
+    },
+    "biomesoplenty:maple_planks": {
+      "base": 7
+    },
+    "biomesoplenty:redwood_planks": {
+      "base": 7
+    },
+    "biomesoplenty:willow_planks": {
+      "base": 7
+    },
+    "biomesoplenty:mahogany_planks": {
+      "base": 7
+    },
+    "biomesoplenty:palm_planks": {
+      "base": 7
+    },
+    "biomesoplenty:jacaranda_planks": {
+      "base": 8
+    },
+    "biomesoplenty:umbran_planks": {
+      "base": 8
+    },
+    "biomesoplenty:magic_planks": {
+      "base": 9
+    },
+    "biomesoplenty:empyreal_planks": {
+      "base": 9
+    },
+    "biomesoplenty:dead_planks": {
+      "base": 6
+    },
+    "biomesoplenty:hellbark_planks": {
+      "base": 12
+    },
+    "quark:blossom_planks": {
+      "base": 8
+    },
+    "quark:azalea_planks": {
+      "base": 7
+    },
+    "quark:ancient_planks": {
+      "base": 9
+    },
+    "createaddition:electrum_ingot": {
+      "base": 250
+    },
+    "createaddition:capacitor": {
+      "base": 600
+    },
+    "createaddition:connector": {
+      "base": 250
+    },
+    "createaddition:redstone_relay": {
+      "base": 300
+    },
+    "createaddition:diamond_grit_sandpaper": {
+      "base": 500
+    },
+    "createdeco:andesite_sheet_metal": {
+      "base": 40
+    },
+    "createdeco:zinc_sheet_metal": {
+      "base": 60
+    },
+    "farmersdelight:cooking_pot": {
+      "base": 250
+    },
+    "farmersdelight:organic_compost": {
+      "base": 20
+    },
+    "quark:iron_rod": {
+      "base": 60
+    },
+    "supplementaries:rope": {
+      "base": 12
+    }
+  },
+  "_comment_removed_2026_11_19": "villager_needs and recycling were removed with VillagerSupply and RecyclingService (thee 1.7.0). Vanilla villagers are cut from the nations pack, so nothing ate off a settlement shelf; and the Minecolonies Warehouse owns local storage now, so warehouse-capacity pressure is not ours to relieve. Keys left in a third-party datapack are harmless - every field in the top-level codec is optionalFieldOf and an unknown key is ignored.",
+  "_comment_removed_2026_11_20": "REMOVED IN thee 1.23.0, on the user's call that most of the settlement-level simulation was not needed in this pack: the `decay` section (settlement efficiency and tier decay - there are no tiers left to demote, and its main input was project completion pace); `tiers.upgrade_cost` (the paid tier upgrade, charged for exactly one increment); `caravans.range` (purchased trade reach); `caravans.merchant_tiers`; `treasury.project_reward`. The thee `project` package went with them - a simulated bill of materials drawn down over days, in a pack whose colonies employ real Builders who fetch real materials through real requests. Everything the project fed now reads the COLONY'S OWN REQUEST LIST: the price premium for a wanted good, the caravan deficit that decides what a shipment carries, and the standing a player earns for supplying it. Keys left in a third-party datapack are harmless - every field is optionalFieldOf and an unknown key is ignored. ALSO REMOVED, same day, in thee 1.24.0: treasury.passive_income_per_day, treasury.passive_cap, charter.starting_funds, nations.levy_fraction, nations.tithe_fraction. Both spur faucets and both taxes.",
+  "_comment_sculk": "THE SCULK (thee 1.26.0; see docs/SCULK.md). The pack's antagonist, and THE ONLY FAUCET: 1.24.0 removed passive income and the charter grant on the principle that spurs are an imperial currency, which left spurs with nowhere to come from. They come from here - the reward for beating the Sculk back, paid to the empire that ran the campaign. EVERY LOOP ITERATES NODES, NEVER CHUNKS. An Ancient City is a node; coverage is DERIVED by distance test from a short list, so nothing is stored per chunk and a stage-4 node 30,000 blocks out costs the same as a dormant one while nobody is there, and is correct the moment somebody arrives. That is what lets this run on a 3-4 GB server with no world border. GROWTH: a slow passive trickle so an ignored node is never safe, plus mass from deaths inside its field - a citizen is worth 20 mobs and a player 100, so a node on a colony's doorstep feeds on that colony and fighting inside a field is a real cost. Mass crossing stage_mass raises the stage; the stage sets the reach in chunks. At stage 2 and above NO COLONY MAY CLAIM the ground, which is the Sculk meeting thee's territory layer - but ground already claimed is never taken away, because that would punish absence. THE CONCENTRIC WORLD: growth and the stage CEILING scale by band, so a core node is a starter threat that can never become a regional power and only the frontier reaches stage 4. The same mechanic that makes the frontier lucrative makes it dangerous, with no second system required. PUSHING BACK: the Heart at a node's centre is unbreakable by any tool; each strike takes mass_per_strike off the node instead, shrinking the ring immediately and paying bounty_per_mass as it happens - so a raid that fails still earned something. Destroying it pays kill_bounty for the stage the node HAD, split by who did the work across however many sessions the siege took, and the node goes DORMANT rather than being deleted: a stage-4 neighbour can retake it at reseed_chance per cycle, so cleared ground is held rather than won once. Bounties land in the treasury of the EMPIRE SEAT above the contributor's nation - a vassal's war effort feeds its overlord's war chest, and the seat is the one expected to spend it buying resources from its members. A contributor with no nation is paid in coins instead, so a solo player is not locked out of the only faucet in the world, but a nation earns more from the same fight. NOT BUILT YET, from SCULK.md: colony production and happiness penalties, the sculk-only trade material, and the cosmetic vein layer. Built in 1.26.0: INVASIONS, which are what an empire's border gets instead of an ordinary Minecolonies raid - see the sculk_invasions section.",
+  "sculk": {
+    "cycle_ticks": 6000,
+    "stage_mass": {
+      "1": 500,
+      "2": 2000,
+      "3": 8000,
+      "4": 30000
+    },
+    "stage_radius_chunks": {
+      "1": 4,
+      "2": 12,
+      "3": 24,
+      "4": 48
+    },
+    "passive_mass_per_cycle": 25,
+    "mass_per_mob_death": 5,
+    "mass_per_citizen_death": 100,
+    "mass_per_player_death": 500,
+    "mass_per_strike": 250,
+    "bounty_per_mass": 2.0,
+    "kill_bounty": {
+      "1": 20000,
+      "2": 80000,
+      "3": 250000,
+      "4": 900000
+    },
+    "core_radius_blocks": 3000,
+    "frontier_radius_blocks": 15000,
+    "band_growth": {
+      "core": 0.5,
+      "middle": 1.0,
+      "frontier": 2.0
+    },
+    "band_stage_ceiling": {
+      "core": 2,
+      "middle": 3,
+      "frontier": 4
+    },
+    "reseed_chance": 0.02
+  },
+  "_comment_sculk_invasions": "SCULK INVASIONS (thee 1.26.0): what an EMPIRE's border gets instead of an ordinary Minecolonies raid. The user's framing: 'Minecolonies default raids are perfect for an individual colony, but if an empire's border is up against sculk, then that border becomes subject to a sculk invasion which can be much harder than Minecolonies raids since it's our big bad global front PvE enemy.' NEITHER SYSTEM REPLACES THE OTHER - Minecolonies keeps raiding every colony on its own schedule, completely untouched. This is an extra, heavier thing that reaches EMPIRE MEMBERS ONLY, and only those whose border touches a live node. That is the design, not an oversight: an independent city-state keeps exactly the game it had, and joining an empire makes you a power - the Sculk fights powers. It is the first real COST of vassalage, where everything else the empire layer does is a benefit, and it is what gives /nation lease defence a reason to exist: the squad a vassal buys from its overlord is the counter to the thing its membership attracted. 'BORDERED UP AGAINST IT' is measured as TOUCHING RINGS - the chunk distance between the node's centre and the colony's, against the node's reach plus the colony's own claim radius. Both numbers already exist, so the pass is arithmetic over nodes x settlements and needs no claim map, no chunk reads and nothing loaded. The wave lands on the side the node is ON, within spawn_radius_blocks of the town hall, so a player who looks up knows which way they came and therefore which node to go and put down - that feedback loop is the point. roster_by_stage answers SCULK.md's open question about the mob set with deeperdarker, already a core mod with models and sounds made; an entity id that does not resolve is SKIPPED rather than fatal, so removing that mod degrades an invasion instead of breaking the server. One Warden from stage 4 as the statement rather than the bulk of the fight. require_player_nearby is true because an invasion into an empty colony would kill citizens, and citizen deaths FEED the node that sent them - a spiral that runs entirely while the owner is offline, which this pack refuses to do. Cooldowns are per colony and in memory only: persisting them would mean another store to prevent, at worst, one extra invasion after a restart.",
+  "sculk_invasions": {
+    "cycle_ticks": 24000,
+    "min_stage": 2,
+    "cooldown_ticks": 72000,
+    "pack_by_stage": {
+      "2": 6,
+      "3": 12,
+      "4": 20
+    },
+    "roster_by_stage": {
+      "2": [
+        "deeperdarker:sculk_leech",
+        "deeperdarker:sculk_centipede"
+      ],
+      "3": [
+        "deeperdarker:sculk_leech",
+        "deeperdarker:sculk_centipede",
+        "deeperdarker:sculk_snapper",
+        "deeperdarker:stalker"
+      ],
+      "4": [
+        "deeperdarker:sculk_snapper",
+        "deeperdarker:stalker",
+        "deeperdarker:shattered"
+      ]
+    },
+    "warden_from_stage": 4,
+    "spawn_radius_blocks": 48,
+    "require_player_nearby": true
+  }
+}

@@ -1,0 +1,201 @@
+package com.gonk.atlas.world;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.LongArrayTag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+// Everything Atlas remembers about a world beyond what the seed generates (#18), kept in the
+// overworld's data/atlas_names.dat so it belongs to the world, not the config:
+//
+//   names       a continent or region's name where someone changed it. A name nobody changed is
+//               still generated from the seed, so only overrides are stored.
+//   finders     the first player to set foot on each continent and region - who may rename it.
+//               Recorded from 1.4.0 on; land explored before that goes to the next player in.
+//   portals     overworld Nether portals seen being lit or used, for the continent card. There is
+//               no way to list a world's portals without reading every region file, so this is a
+//               record kept as they happen, starting with 1.4.0.
+//
+// Nothing about the terrain or the rolls depends on any of it, so none of it touches generated
+// chunks. Server thread only.
+public final class AtlasNames extends SavedData {
+    private static final String FILE = "atlas_names";
+
+    public record Finder(UUID id, String name) {
+    }
+
+    // "i,j" -> continent; "i,j,r" -> region.
+    private final Map<String, String> continents = new HashMap<>();
+    private final Map<String, String> regions = new HashMap<>();
+    private final Map<String, Finder> continentFinders = new HashMap<>();
+    private final Map<String, Finder> regionFinders = new HashMap<>();
+    // BlockPos.asLong of a portal block in each overworld portal.
+    private final Set<Long> portals = new HashSet<>();
+
+    private static final SavedData.Factory<AtlasNames> FACTORY =
+            new SavedData.Factory<>(AtlasNames::new, AtlasNames::load, null);
+
+    public static AtlasNames get(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
+    }
+
+    private static AtlasNames load(CompoundTag tag, HolderLookup.Provider registries) {
+        final AtlasNames n = new AtlasNames();
+        readNames(tag.getCompound("continents"), n.continents);
+        readNames(tag.getCompound("regions"), n.regions);
+        readFinders(tag.getCompound("continentFinders"), n.continentFinders);
+        readFinders(tag.getCompound("regionFinders"), n.regionFinders);
+        for (long p : tag.getLongArray("portals")) {
+            n.portals.add(p);
+        }
+        return n;
+    }
+
+    private static void readNames(CompoundTag tag, Map<String, String> into) {
+        for (String k : tag.getAllKeys()) {
+            into.put(k, tag.getString(k));
+        }
+    }
+
+    private static void readFinders(CompoundTag tag, Map<String, Finder> into) {
+        for (String k : tag.getAllKeys()) {
+            final CompoundTag f = tag.getCompound(k);
+            if (f.hasUUID("id")) {
+                into.put(k, new Finder(f.getUUID("id"), f.getString("name")));
+            }
+        }
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        final CompoundTag c = new CompoundTag();
+        continents.forEach(c::putString);
+        tag.put("continents", c);
+        final CompoundTag r = new CompoundTag();
+        regions.forEach(r::putString);
+        tag.put("regions", r);
+        tag.put("continentFinders", writeFinders(continentFinders));
+        tag.put("regionFinders", writeFinders(regionFinders));
+        tag.put("portals", new LongArrayTag(portals.stream().mapToLong(Long::longValue).toArray()));
+        return tag;
+    }
+
+    private static CompoundTag writeFinders(Map<String, Finder> from) {
+        final CompoundTag t = new CompoundTag();
+        from.forEach((k, f) -> {
+            final CompoundTag e = new CompoundTag();
+            e.putUUID("id", f.id());
+            e.putString("name", f.name());
+            t.put(k, e);
+        });
+        return t;
+    }
+
+    public static String continentKey(int i, int j) {
+        return i + "," + j;
+    }
+
+    public static String regionKey(int i, int j, int region) {
+        return i + "," + j + "," + region;
+    }
+
+    // ---- names ---------------------------------------------------------------------------
+
+    public String continent(int i, int j) {
+        return continents.get(continentKey(i, j));
+    }
+
+    public String region(int i, int j, int region) {
+        return regions.get(regionKey(i, j, region));
+    }
+
+    // null clears the override, so the generated name shows again.
+    public void setContinent(int i, int j, String name) {
+        put(continents, continentKey(i, j), name);
+    }
+
+    public void setRegion(int i, int j, int region, String name) {
+        put(regions, regionKey(i, j, region), name);
+    }
+
+    private void put(Map<String, String> map, String key, String name) {
+        if (name == null) {
+            map.remove(key);
+        } else {
+            map.put(key, name);
+        }
+        setDirty();
+    }
+
+    public Map<String, String> continents() {
+        return Collections.unmodifiableMap(continents);
+    }
+
+    public Map<String, String> regions() {
+        return Collections.unmodifiableMap(regions);
+    }
+
+    // ---- finders -------------------------------------------------------------------------
+
+    public Finder continentFinder(int i, int j) {
+        return continentFinders.get(continentKey(i, j));
+    }
+
+    public Finder regionFinder(int i, int j, int region) {
+        return regionFinders.get(regionKey(i, j, region));
+    }
+
+    // True if this made the player the finder; false if someone already was.
+    public boolean findContinent(int i, int j, Finder f) {
+        return find(continentFinders, continentKey(i, j), f);
+    }
+
+    public boolean findRegion(int i, int j, int region, Finder f) {
+        return find(regionFinders, regionKey(i, j, region), f);
+    }
+
+    private boolean find(Map<String, Finder> map, String key, Finder f) {
+        if (map.putIfAbsent(key, f) != null) {
+            return false;
+        }
+        setDirty();
+        return true;
+    }
+
+    // How many of a continent's regions have been set foot in.
+    public int regionsFound(int i, int j, int regionCount) {
+        int n = 0;
+        for (int r = 0; r < regionCount; r++) {
+            if (regionFinders.containsKey(regionKey(i, j, r))) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // ---- portals -------------------------------------------------------------------------
+
+    public void addPortal(long pos) {
+        if (portals.add(pos)) {
+            setDirty();
+        }
+    }
+
+    public void removePortal(long pos) {
+        if (portals.remove(pos)) {
+            setDirty();
+        }
+    }
+
+    public Set<Long> portals() {
+        return Collections.unmodifiableSet(portals);
+    }
+}
