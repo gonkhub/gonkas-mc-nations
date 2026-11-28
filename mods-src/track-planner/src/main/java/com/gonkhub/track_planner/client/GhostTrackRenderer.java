@@ -33,7 +33,9 @@ public final class GhostTrackRenderer {
 
     /** One planned line: points along the rails (at the track bed), its two ends, and what to label it with. */
     /** builtSeg: segment i (points i to i+1) is already built, so it is real track now and not drawn. */
-    public record Line(int id, String owner, double length, int trackItems, List<Vec3> points, java.util.BitSet builtSeg, Vec3 start, Vec3 end) {}
+    /** signals: posts still to put up, each {x, y, z, height, travel heading}. */
+    public record Line(int id, String owner, double length, int trackItems, List<Vec3> points, java.util.BitSet builtSeg, Vec3 start, Vec3 end,
+                       List<int[]> signals) {}
 
     /** The current blueprints as lines, rebuilt when a new set arrives. Also used by the world map overlay. */
     public static List<Line> lines() {
@@ -73,8 +75,15 @@ public final class GhostTrackRenderer {
                 prevBuilt = built;
             }
             CompoundTag bp = (CompoundTag) bt;
-            if (pts.size() >= 2)
-                out.add(new Line(bp.getInt("id"), bp.getString("owner"), bp.getDouble("length"), bp.getInt("trackItems"), pts, builtSeg, pts.get(0), pts.get(pts.size() - 1)));
+            List<int[]> sigs = new ArrayList<>();
+            for (Tag st : bp.getList("signals", Tag.TAG_INT_ARRAY)) sigs.add(((net.minecraft.nbt.IntArrayTag) st).getAsIntArray());
+            if (pts.size() < 2 && !sigs.isEmpty()) {
+                // signals along existing track: no ghost track, only the posts; its ends are the first and last post
+                int[] f = sigs.get(0), l = sigs.get(sigs.size() - 1);
+                out.add(new Line(bp.getInt("id"), bp.getString("owner"), bp.getDouble("length"), 0, List.of(), new java.util.BitSet(),
+                        new Vec3(f[0] + 0.5, f[1], f[2] + 0.5), new Vec3(l[0] + 0.5, l[1], l[2] + 0.5), sigs));
+            } else if (pts.size() >= 2)
+                out.add(new Line(bp.getInt("id"), bp.getString("owner"), bp.getDouble("length"), bp.getInt("trackItems"), pts, builtSeg, pts.get(0), pts.get(pts.size() - 1), sigs));
         }
         lines = out;
     }
@@ -129,6 +138,10 @@ public final class GhostTrackRenderer {
             }
             for (Vec3 endPoint : new Vec3[]{line.start(), line.end()})
                 if (endPoint.distanceToSqr(cam) < view2) beam(vc, m, endPoint, (int) (150 * alphaScale));
+            for (int[] sg : line.signals()) {
+                Vec3 base = new Vec3(sg[0] + 0.5, sg[1], sg[2] + 0.5);
+                if (base.distanceToSqr(cam) < view2) signalPost(vc, m, base, sg[3], sg[4], (int) (170 * alphaScale));
+            }
         }
     }
 
@@ -148,6 +161,24 @@ public final class GhostTrackRenderer {
             quad(vc, m, a1, a2, a2.add(top), a1.add(top), alpha);
             quad(vc, m, a1.add(top), a2.add(top), a2, a1, alpha);
         }
+    }
+
+    /** A planned signal: a post as tall as the stack, a box for the signal at its foot and an arm at its top, across the track. */
+    static void signalPost(VertexConsumer vc, Matrix4f m, Vec3 base, int height, int travel, int alpha) {
+        double h = 0.09;
+        Vec3 top = new Vec3(0, height - 0.2, 0);
+        for (Vec3 side : new Vec3[]{new Vec3(h, 0, 0), new Vec3(0, 0, h)}) {
+            Vec3 a1 = base.subtract(side), a2 = base.add(side);
+            quad(vc, m, a1, a2, a2.add(top), a1.add(top), alpha);
+            quad(vc, m, a1.add(top), a2.add(top), a2, a1, alpha);
+        }
+        // the signal block at the foot
+        for (double y : new double[]{0.05, 0.95}) strip(vc, m, base.add(-0.4, y, 0), base.add(0.4, y, 0), new Vec3(0, 0, 0.4), alpha);
+        // the semaphore arm, square to the trains' heading
+        int[] u = com.gonkhub.track_planner.Moves.DIR[travel & 7];
+        Vec3 across = new Vec3(-u[1], 0, u[0]).normalize();
+        Vec3 armAt = base.add(0, height - 0.5, 0);
+        strip(vc, m, armAt.subtract(across.scale(0.1)), armAt.add(across.scale(0.9)), new Vec3(0, 0.12, 0), alpha);
     }
 
     static void quad(VertexConsumer vc, Matrix4f m, Vec3 p1, Vec3 p2, Vec3 p3, Vec3 p4, int alpha) {

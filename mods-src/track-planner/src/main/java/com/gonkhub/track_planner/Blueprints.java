@@ -54,6 +54,22 @@ public final class Blueprints extends SavedData {
         syncSoon = true;
     }
 
+    /** Marks a signal up. */
+    public void markSignal(Blueprint b, int signal) {
+        b.signalsBuilt().set(signal);
+        setDirty();
+        syncSoon = true;
+    }
+
+    /** Replaces a blueprint's planned signals (double track pairs them up after both lines are saved). */
+    public void setSignals(MinecraftServer server, Blueprint b, java.util.List<Signals.Spot> signals) {
+        b.signals().clear();
+        b.signals().addAll(signals);
+        b.signalsBuilt().clear();
+        setDirty();
+        sync(server, null);
+    }
+
     boolean syncSoon;
 
     /** Sends a pending change, at most every 40 ticks. Called from the server tick. */

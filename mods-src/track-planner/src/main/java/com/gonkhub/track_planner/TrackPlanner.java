@@ -92,6 +92,7 @@ public final class TrackPlanner {
         reg.playToClient(BlueprintsPayload.TYPE, BlueprintsPayload.STREAM_CODEC, (p, ctx) -> BlueprintsPayload.receive(p));
         reg.playToServer(MapPlanRequest.TYPE, MapPlanRequest.STREAM_CODEC, MapPlanRequest::handle);
         reg.playToServer(PlannerKeyRequest.TYPE, PlannerKeyRequest.STREAM_CODEC, PlannerKeyRequest::handle);
+        reg.playToServer(MapSignalRequest.TYPE, MapSignalRequest.STREAM_CODEC, MapSignalRequest::handle);
     }
 
     static void creativeTab(BuildCreativeModeTabContentsEvent e) {
@@ -148,7 +149,8 @@ public final class TrackPlanner {
 
     /** Builds a blueprint all at once, now (tests). */
     public static Builder.Result buildBlueprint(ServerLevel level, Blueprint b) {
-        Builder.Result r = Builder.build(level, b.plan(), new Planner.Weights());
+        Builder.Result r = b.moves().isEmpty() ? new Builder.Result() : Builder.build(level, b.plan(), new Planner.Weights());
+        Signals.buildAll(level, b);
         Blueprints.get(level.getServer()).remove(level.getServer(), b.id());
         return r;
     }
@@ -168,6 +170,21 @@ public final class TrackPlanner {
                                     return 1;
                                 })))
                 .then(Commands.literal("blueprints").executes(TrackPlanner::list))
+                // drop the signals still to be put up along a line (its owner or an op)
+                .then(Commands.literal("signals")
+                        .then(Commands.argument("id", IntegerArgumentType.integer(1))
+                                .then(Commands.literal("off").executes(TrackPlanner::signalsOff)))
+                        // signals along track that is already there, from one point to another (the way trains run)
+                        .then(Commands.literal("along")
+                                .then(Commands.argument("from", BlockPosArgument.blockPos())
+                                        .then(Commands.argument("to", BlockPosArgument.blockPos())
+                                                .executes(c -> {
+                                                    var src = c.getSource();
+                                                    ServerPlayer p = src.getPlayer();
+                                                    Blueprint b = signalsAlong(src.getLevel(), BlockPosArgument.getLoadedBlockPos(c, "from"), BlockPosArgument.getLoadedBlockPos(c, "to"),
+                                                            src.getTextName(), p == null ? null : p.getUUID(), m -> src.sendSuccess(() -> m, false));
+                                                    return b == null ? 0 : 1;
+                                                })))))
                 // a second line beside a blueprint: its owner or an op
                 .then(Commands.literal("parallel")
                         .then(Commands.argument("id", IntegerArgumentType.integer(1))
@@ -210,6 +227,49 @@ public final class TrackPlanner {
                     b.id(), b.owner(), b.start().toShortString(), b.goal().toShortString(), b.length(), b.trackItems(),
                     b.built().cardinality(), b.moves().size())), false);
         return all.size();
+    }
+
+    /** Plans signals along existing track from one point to the other and saves them as a blueprint. Server thread. */
+    public static Blueprint signalsAlong(ServerLevel level, BlockPos from, BlockPos to, String owner, java.util.UUID ownerId, Consumer<Component> report) {
+        ExistingSignals.Result r = ExistingSignals.plan(level, from, to);
+        if (r.failure() != null) {
+            report.accept(Component.literal("Track Planner: " + r.failure()).withStyle(ChatFormatting.RED));
+            return null;
+        }
+        if (r.spots().isEmpty() && r.already() > 0) {
+            report.accept(Component.literal(String.format("Track Planner: those %.0f blocks of track already have their signals (%d) for trains running that way.",
+                    r.length(), r.already())).withStyle(ChatFormatting.GOLD));
+            return null;
+        }
+        if (r.spots().isEmpty()) {
+            report.accept(Component.literal(String.format("Track Planner: no room for signals along those %.0f blocks of track (they need %.0f blocks of level straight track, with space beside it).",
+                    r.length(), Signals.SPACING)).withStyle(ChatFormatting.GOLD));
+            return null;
+        }
+        Blueprints all = Blueprints.get(level.getServer());
+        Blueprint b = ExistingSignals.blueprint(all.nextId(), owner, ownerId, from, to, r);
+        all.add(level.getServer(), b);
+        report.accept(Component.literal(String.format("Blueprint #%d: %d signals along %.0f blocks of existing track. They go up as you build, or /trackplan build %d.",
+                b.id(), b.signals().size(), r.length(), b.id())).withStyle(ChatFormatting.AQUA));
+        return b;
+    }
+
+    static int signalsOff(CommandContext<CommandSourceStack> c) {
+        var src = c.getSource();
+        int id = IntegerArgumentType.getInteger(c, "id");
+        Blueprints all = Blueprints.get(src.getServer());
+        Blueprint b = all.byId(id);
+        if (b == null) { src.sendFailure(Component.literal("No blueprint #" + id + ".")); return 0; }
+        ServerPlayer p = src.getPlayer();
+        if (p != null && !b.mayManage(p)) { src.sendFailure(Component.literal("Blueprint #" + id + " is " + b.owner() + "'s.")); return 0; }
+        java.util.List<Signals.Spot> up = new java.util.ArrayList<>();
+        for (int i = 0; i < b.signals().size(); i++) if (b.signalsBuilt().get(i)) up.add(b.signals().get(i));
+        int dropped = b.signals().size() - up.size();
+        all.setSignals(src.getServer(), b, up);
+        b.signalsBuilt().set(0, up.size());
+        if (b.complete()) all.remove(src.getServer(), id);
+        src.sendSuccess(() -> Component.literal("Blueprint #" + id + ": " + dropped + " signals dropped" + (b.complete() ? "; its track is all down, so it is finished." : ".")), false);
+        return 1;
     }
 
     static int parallel(CommandContext<CommandSourceStack> c, int side, int spacing) {

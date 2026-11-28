@@ -129,10 +129,10 @@ public final class Camera {
             String screen = mc.screen == null ? "none" : mc.screen.getClass().getName();
             Screenshot.grab(mc.gameDirectory, "map_1.png", mc.getMainRenderTarget(), msg -> {});
             System.out.println("[camera] map_1 (screen: " + screen + ")");
-            mapPhase = Boolean.getBoolean("track_planner.cameraMapPlan") ? 8 : 99;
+            mapPhase = Boolean.getBoolean("track_planner.cameraMapPlan") ? 6 : 99;
             mapWait = 0;
             if (mapPhase == 99) mc.execute(mc::stop);
-        } else if (mapPhase >= 8 && mapPhase < 99) {
+        } else if (mapPhase >= 6 && mapPhase < 99) {
             planOnMap(mc);
         }
     }
@@ -144,15 +144,38 @@ public final class Camera {
     static void planOnMap(Minecraft mc) {
         var v = com.gonkhub.track_planner.client.XaeroMapOverlay.view(mc.screen);
         if (v == null) { System.out.println("[camera] map not open"); mapPhase = 99; mc.execute(mc::stop); return; }
+        String along = System.getProperty("track_planner.cameraMapSignals", "");
+        boolean existingMode = !along.isBlank();
+        if (planStart == null && existingMode && !along.trim().equals("any")) {
+            // signals on existing track: click these two world points (on built track), or "any" for the usual two
+            String[] g = along.trim().split("\\s+");
+            planStart = new double[]{Double.parseDouble(g[0]), Double.parseDouble(g[1])};
+            planGoal = new double[]{Double.parseDouble(g[2]), Double.parseDouble(g[3])};
+        }
         if (planStart == null) {
             planStart = new double[]{v.camX() - 110, v.camZ() + 50};
             planGoal = new double[]{v.camX() + 95, v.camZ() - 95};
+            System.out.printf("[camera] planning on the map from %.0f, %.0f to %.0f, %.0f%n", planStart[0], planStart[1], planGoal[0], planGoal[1]);
         }
         boolean first = stepWait == 0;  // actions run once, on a phase's first tick; the wait follows
         switch (mapPhase) {
+            // folded: only the rail button; clicking it turns planning on and opens the options below it
+            case 6 -> {
+                if (first) {
+                    Screenshot.grab(mc.gameDirectory, "map_plan_folded.png", mc.getMainRenderTarget(), msg -> {});
+                    System.out.println("[camera] map_plan_folded (planning off: one button)");
+                }
+                mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.BUTTON_Y + 7); step(15);
+            }
+            case 7 -> { if (first) click(mc); step(10); }
+            // the signals button: off -> on
+            case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10,
+                    (existingMode ? com.gonkhub.track_planner.client.MapPlanning.EXISTING_Y : com.gonkhub.track_planner.client.MapPlanning.SIGNALS_Y) + 7); step(15); }
+            case 9 -> { if (first) { click(mc); linesBefore = com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size(); } step(10); }
             // the double-track button once: single -> second line on the right
-            case 8 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
-            case 9 -> {
+            case 10 -> { if (existingMode) { mapPhase = 12; stepWait = 0; mapWait = 0; return; }
+                mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.DOUBLE_Y + 7); step(15); }
+            case 11 -> {
                 if (first) { click(mc); linesBefore = com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size(); }
                 step(10);
                 if (stepWait == 1) {
@@ -160,8 +183,6 @@ public final class Camera {
                     System.out.println("[camera] map_plan_0 (double track button clicked)");
                 }
             }
-            case 10 -> { mouseTo(mc, com.gonkhub.track_planner.client.MapPlanning.BUTTON_X + 10, com.gonkhub.track_planner.client.MapPlanning.BUTTON_Y + 7); step(15); }
-            case 11 -> { if (first) click(mc); step(15); }
             case 12 -> { mouseTo(mc, v.screenX(planStart[0]), v.screenY(planStart[1])); step(10); }
             case 13 -> { if (first) click(mc); step(10); }
             case 14 -> {
@@ -180,16 +201,28 @@ public final class Camera {
             case 17 -> { if (first) { versionBefore = com.gonkhub.track_planner.BlueprintsPayload.version; click(mc); } step(0); }
             case 18 -> {
                 // wait for the new blueprints (the line and its twin) to arrive, then give the map a moment
-                if (com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size() >= linesBefore + 2 && mapWait > 100 || mapWait > 3000) {
+                if (com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size() >= linesBefore + (existingMode ? 1 : 2) && mapWait > 100 || mapWait > 3000) {
                     // move the cursor onto the new line so its tooltip shows
                     mouseTo(mc, v.screenX((planStart[0] + planGoal[0]) / 2), v.screenY((planStart[1] + planGoal[1]) / 2));
                     step(20);
                 }
             }
             case 19 -> {
+                if (first) {
                 Screenshot.grab(mc.gameDirectory, "map_plan_2.png", mc.getMainRenderTarget(), msg -> {});
                 System.out.println("[camera] map_plan_2 (blueprint arrived: " + (com.gonkhub.track_planner.BlueprintsPayload.version != versionBefore)
-                        + "; lines on the map " + linesBefore + " -> " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size() + ")");
+                        + "; lines on the map " + linesBefore + " -> " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().size()
+                        + "; signals planned on the newest two lines: " + com.gonkhub.track_planner.client.GhostTrackRenderer.lines().stream()
+                                .sorted(java.util.Comparator.comparingInt(com.gonkhub.track_planner.client.GhostTrackRenderer.Line::id).reversed()).limit(2)
+                                .mapToInt(l -> l.signals().size()).sum() + ")");
+                }
+                step(5);
+            }
+            // planning off again (right-click with no start): the options fold back into the rail button, with marks
+            case 20 -> { if (first) { mouseTo(mc, mc.getWindow().getGuiScaledWidth() / 2.0, mc.getWindow().getGuiScaledHeight() / 2.0); click(mc, 1); } step(20); }
+            case 21 -> {
+                Screenshot.grab(mc.gameDirectory, "map_plan_folded_marks.png", mc.getMainRenderTarget(), msg -> {});
+                System.out.println("[camera] map_plan_folded_marks (planning off, double track and signals still on)");
                 mapPhase = 99;
                 mc.execute(mc::stop);
             }
@@ -214,12 +247,14 @@ public final class Camera {
         } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
     }
 
-    static void click(Minecraft mc) {
+    static void click(Minecraft mc) { click(mc, 0); }
+
+    static void click(Minecraft mc, int button) {
         try {
             var m = net.minecraft.client.MouseHandler.class.getDeclaredMethod("onPress", long.class, int.class, int.class, int.class);
             m.setAccessible(true);
-            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, 1, 0);
-            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), 0, 0, 0);
+            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), button, 1, 0);
+            m.invoke(mc.mouseHandler, mc.getWindow().getWindow(), button, 0, 0);
             System.out.printf("[camera] clicked at %.0f, %.0f%n", mc.mouseHandler.xpos(), mc.mouseHandler.ypos());
         } catch (ReflectiveOperationException e) { throw new RuntimeException(e); }
     }

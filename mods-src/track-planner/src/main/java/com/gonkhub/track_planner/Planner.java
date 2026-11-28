@@ -35,6 +35,8 @@ public final class Planner {
         public double liftSteep = 2.0, valley = 6.0;
         /** A parallel line: per block of track, per block it strays from the spacing; per block of height off the first line. */
         public double follow = 3.0, followHeight = 8.0;
+        /** A parallel line's short straights (1-3 steps) only where it must line up: each one costs this much more. */
+        public double shortPiece = 6.0;
         /** blocks cleared above the rails for trains; a cutting deeper than this is priced as a tunnel */
         public int clearance = 5;
     }
@@ -51,6 +53,10 @@ public final class Planner {
         public int corridorCells, prefetchChunks, nodesExpanded, realColumns, noiseColumns, estimatedColumns, maxPlacement;
         /** route passes run, the pass whose plan was kept, and sampled points floating past comfortLift */
         public int passes, chosenPass, highFloatFirst, highFloat;
+        /** Moves the route search turned down: outside the corridor, or impossible (a parallel line too close or off its band). */
+        public long offBand, impossible;
+        /** A parallel line: how many track blocks along the first line its ends had to move to fit. */
+        public int shiftedEnds;
         public String failure;
     }
 
@@ -114,9 +120,40 @@ public final class Planner {
                 }
             }
         }
-        Anchor s0 = orig.anchors().get(0), g0 = orig.anchors().get(orig.anchors().size() - 1);
-        BlockPos start = beside(s0, side, spacing), goal = beside(g0, side, spacing);
-        return plan(new LineEnd(start, 1 << s0.dir(), false, false), new LineEnd(goal, 1 << ((g0.dir() + 4) & 7), false, false));
+        // start and end exactly beside the first line's ends; where the first line opens or closes with a curve, the
+        // inside line can't (it would have to turn tighter than Create allows), so it starts or ends beside the next
+        // track block along instead
+        int n = orig.anchors().size() - 1;
+        Plan best = null;
+        for (int[] k : new int[][]{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {2, 0}, {0, 2}, {2, 1}, {1, 2}, {2, 2}, {3, 3}}) {
+            if (k[0] + k[1] >= n) continue;
+            Anchor s0 = orig.anchors().get(k[0]), g0 = orig.anchors().get(n - k[1]);
+            BlockPos start = beside(s0, side, spacing), goal = beside(g0, side, spacing);
+            Plan p = plan(new LineEnd(start, 1 << s0.dir(), false, false), new LineEnd(goal, 1 << ((g0.dir() + 4) & 7), false, false));
+            if (p.stats().failure == null) {
+                p.stats().shiftedEnds = k[0] + k[1];
+                return p;
+            }
+            if (best == null) best = p;
+        }
+        return best;
+    }
+
+    /** For the harness: after planParallel, why each move from the start of a parallel line is ruled out. */
+    public String explainStart(BlockPos start, int dir) {
+        StringBuilder sb = new StringBuilder();
+        for (Move m : Moves.MOVES.get(dir)) {
+            int x = start.getX(), z = start.getZ();
+            double minD = 99, maxD = 0; int missing = 0;
+            for (int[] smp : m.samples()) {
+                long k = net.minecraft.world.level.ChunkPos.asLong(x + smp[0], z + smp[1]);
+                if (!followDist.containsKey(k)) { missing++; continue; }
+                double d = followDist.get(k);
+                minD = Math.min(minD, d); maxD = Math.max(maxD, d);
+            }
+            sb.append(String.format("%n     %s to (%d,%d): distance to the first line %.1f..%.1f, %d samples off the band", m.kind(), m.dx(), m.dz(), minD, maxD, missing));
+        }
+        return sb.toString();
     }
 
     /** The point spacing blocks to one side of an anchor, square to its heading. */
@@ -295,15 +332,16 @@ public final class Planner {
                 }
             } else if (Math.abs(x - gx) <= 4 && Math.abs(z - gz) <= 4) { goalNode = e; break; }
             if (expanded > 2_000_000) break;
-            List<Move> moves = Moves.MOVES.get(d);
+            List<Move> moves = movesFrom(d);
             for (int mi = 0; mi < moves.size(); mi++) {
                 Move m = moves.get(mi);
                 if (mustTurn && m.kind() == Moves.Kind.STRAIGHT) continue;   // branching off existing track
                 if (m.dx() * m.dx() + m.dz() * m.dz() > (maxLen - 1) * (maxLen - 1)) continue; // Create's placement length limit
                 int nx = x + m.dx(), nz = z + m.dz();
                 int ci = Math.floorDiv(nx, CELL) - cx0, cj = Math.floorDiv(nz, CELL) - cz0;
-                if (ci < 0 || cj < 0 || ci >= cw || cj >= ch || !band[ci * ch + cj]) continue;
+                if (ci < 0 || cj < 0 || ci >= cw || cj >= ch || !band[ci * ch + cj]) { st.offBand++; continue; }
                 double ng = e[1] + routeCost(x, z, m, true);
+                if (ng == Double.POSITIVE_INFINITY) { st.impossible++; continue; }
                 long nk = key(nx, nz, m.endDir(), sx, sz);
                 if (ng < best.get(nk)) {
                     best.put(nk, ng);
@@ -315,7 +353,7 @@ public final class Planner {
         st.nodesExpanded += expanded;
         st.routeMs += (System.nanoTime() - t1) / 1_000_000;
         if (goalNode == null) {
-            st.failure = "no route found (" + expanded + " nodes)";
+            st.failure = "no route found (" + expanded + " nodes; " + st.offBand + " moves outside the corridor, " + st.impossible + " impossible)";
             return null;
         }
         List<int[]> xz = new ArrayList<>();
@@ -325,7 +363,7 @@ public final class Planner {
         while (came.containsKey(k)) {
             long[] c = came.get(k);
             xz.add(new int[]{(int) c[1], (int) c[2], (int) c[3]});
-            moves.add(Moves.MOVES.get((int) c[3]).get((int) c[4]));
+            moves.add(movesFrom((int) c[3]).get((int) c[4]));
             k = c[0];
         }
         Collections.reverse(xz);
@@ -380,6 +418,14 @@ public final class Planner {
         List<Anchor> anchors = new ArrayList<>();
         for (int i = 0; i < n; i++) anchors.add(new Anchor(xz.get(i)[0], ys[i] + lo, xz.get(i)[1], xz.get(i)[2]));
         return new Plan(anchors, moves, goal, bc, st);
+    }
+
+    /** The moves the route search tries from heading d: the standard set, plus short straights for a parallel line. */
+    List<Move> movesFrom(int d) {
+        if (followDist == null) return Moves.MOVES.get(d);
+        List<Move> all = new ArrayList<>(Moves.MOVES.get(d));
+        all.addAll(Moves.SHORT.get(d));
+        return all;
     }
 
     /** How near the goal the search starts trying to finish exactly on it. */
@@ -447,7 +493,8 @@ public final class Planner {
 
     /** Stage 1 cost: length, curves, every block of ground the line would climb or drop, water crossed. */
     private double routeCost(int x, int z, Move m, boolean withValleys) {
-        double c = m.length() * w.track + (m.kind() != Moves.Kind.STRAIGHT ? w.turn : 0);
+        double c = m.length() * w.track + (m.kind() != Moves.Kind.STRAIGHT ? w.turn : 0)
+                + (m.kind() == Moves.Kind.STRAIGHT && Math.max(Math.abs(m.dx()), Math.abs(m.dz())) < 4 ? w.shortPiece : 0);
         int prev = terrain.surface(x, z);
         double step = m.length() / m.samples().length;
         for (int[] s : m.samples()) {

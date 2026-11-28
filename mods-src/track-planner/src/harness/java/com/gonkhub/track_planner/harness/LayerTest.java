@@ -81,7 +81,8 @@ final class LayerTest {
             if (st.isDamageableItem()) wear += st.getDamageValue();
             else if (!st.is(AllBlocks.TRACK.asItem())) loot += st.getCount();
         }
-        log.printf("stocked run: built %d of %d pieces, brakes asked %d times, blueprint finished and removed: %s%n", built, n, brakes, all.byId(b.id()) == null);
+        log.printf("stocked run: built %d of %d pieces, brakes asked %d times, track all down: %s; %d signals waiting for parts%n",
+                built, n, brakes, b.tracksDone(), b.signals().size() - b.signalsBuilt().cardinality());
         log.printf("from storage: %d track (estimate %d), %d tool durability (expect 0: it only lays track); %d items from blocks the anchors replaced%n",
                 trackBefore - count(stock, AllBlocks.TRACK.asItem()), b.trackItems(), wear, loot);
 

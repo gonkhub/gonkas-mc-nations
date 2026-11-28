@@ -36,6 +36,8 @@ public final class Harness {
     static final Path OUT = Path.of("harness-out");
     static PrintWriter log;
     public static final List<Runnable> later = new ArrayList<>();
+    /** Run 10 s in, before later (e.g. once Create has put newly built track into its graph). */
+    public static final List<Runnable> midway = new ArrayList<>();
     static int ticks;
 
     /** Offsets from world spawn. map = also write a before-heightmap of the area for plotting. */
@@ -60,8 +62,14 @@ public final class Harness {
             new Case("j1_join", -500, 500, -200, 700, false),
             new Case("p1_parallel", 600, 300, 1000, 650, false),
             new Case("p2_parallel_hills", -300, -300, -1300, -1100, false),
+            // the map route the camera planned (-182,104 to 24,-42 with spawn at 48,0): it opens with a curve
+            new Case("p3_parallel_curve_start", -230, 104, -24, -42, false),
             // the server stops while a 3 km plan is still loading terrain in the background: it must shut down normally
-            new Case("x1_stop_mid_plan", 300, 300, 2800, 1900, false));
+            new Case("x1_stop_mid_plan", 300, 300, 2800, 1900, false),
+            // automatic signals: one line, double track, survival
+            new Case("g1_signals", 0, 0, 450, -400, false),
+            // signals along track that is already built
+            new Case("e1_existing_signals", 600, 300, 1000, 650, false));
 
     @SubscribeEvent
     static void started(ServerStartedEvent e) throws Exception {
@@ -86,6 +94,16 @@ public final class Harness {
         for (Case c : CASES) {
             if (!only.isEmpty() && !Arrays.asList(only.split(",")).contains(c.name())) continue;
             if (c.async()) { startAsync(level, spawn, c); continue; }
+            if (c.name().startsWith("e")) {
+                try { ExistingSignalTest.run(level, spawn, c.name(), c.sx(), c.sz(), c.gx(), c.gz(), log); }
+                catch (Throwable t) { log.println("CRASH in " + c.name()); t.printStackTrace(log); }
+                continue;
+            }
+            if (c.name().startsWith("g")) {
+                try { SignalTest.run(level, spawn, c.name(), c.sx(), c.sz(), c.gx(), c.gz(), log); }
+                catch (Throwable t) { log.println("CRASH in " + c.name()); t.printStackTrace(log); }
+                continue;
+            }
             if (c.name().startsWith("x")) {
                 BlockPos s0 = spawn.offset(c.sx(), 0, c.sz()), g0 = spawn.offset(c.gx(), 0, c.gz());
                 com.gonkhub.track_planner.PlanJobs.submit(level, () -> new com.gonkhub.track_planner.PlanJobs.Ends(
@@ -464,6 +482,7 @@ public final class Harness {
             }
             return;
         }
+        if (ticks + 1 == 200) midway.forEach(Runnable::run);
         if (++ticks == 400) {
             later.forEach(Runnable::run);
             log.println("\ndone");

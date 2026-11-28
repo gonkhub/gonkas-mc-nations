@@ -78,15 +78,16 @@ public final class PlanJobs {
      */
     public static CompletableFuture<Blueprint> submit(ServerLevel level, Supplier<Ends> ends, String owner, UUID requester,
                                                       Consumer<Component> report) {
-        return submit(level, ends, owner, requester, report, 0, 0);
+        return submit(level, ends, owner, requester, report, 0, 0, false);
     }
 
     /**
      * As above; parallel = 1 or -1 also plans a second line alongside it, on its right or left, spacing
-     * blocks apart, saved as its own blueprint. The future holds the first line's blueprint.
+     * blocks apart, saved as its own blueprint; signals plans automatic signals along the line(s). The future
+     * holds the first line's blueprint.
      */
     public static CompletableFuture<Blueprint> submit(ServerLevel level, Supplier<Ends> ends, String owner, UUID requester,
-                                                      Consumer<Component> report, int parallel, int spacing) {
+                                                      Consumer<Component> report, int parallel, int spacing, boolean signals) {
         MinecraftServer server = level.getServer();
         Job job = new Job(owner, requester);
         running.put(job, true);
@@ -111,7 +112,17 @@ public final class PlanJobs {
                 server.execute(() -> {
                     running.remove(job);
                     Blueprint b = TrackPlanner.saveBlueprint(level, plan, e.start().pos(), e.goal().pos(), owner, requester, seconds, report);
-                    if (second != null) saveTwin(level, second, owner, requester, parallel, report);
+                    Blueprint t = second == null ? null : saveTwin(level, second, owner, requester, parallel, report);
+                    Blueprints all = Blueprints.get(server);
+                    if (signals && b != null && t != null) {
+                        // double track: each line's signals on its far side, level with the other's
+                        var both = Signals.pair(b.plan(), t.plan(), parallel);
+                        all.setSignals(server, b, both.get(0));
+                        all.setSignals(server, t, both.get(1));
+                    } else if (signals && b != null) all.setSignals(server, b, Signals.single(b.plan()));
+                    if (signals && b != null)
+                        report.accept(Component.literal(String.format("Track Planner: %d signals planned along the line%s.",
+                                b.signals().size() + (t == null ? 0 : t.signals().size()), t == null ? "" : "s")).withStyle(ChatFormatting.AQUA));
                     done.complete(b);
                 });
             } catch (Throwable ex) {
@@ -137,7 +148,23 @@ public final class PlanJobs {
                 Planner p = new Planner(level, Terrain.Mode.PREFETCH, new Planner.Weights());
                 job.planner = p;
                 Planner.Plan twin = p.planParallel(orig, side, spacing);
-                server.execute(() -> { running.remove(job); saveTwin(level, twin, owner, requester, side, report); });
+                server.execute(() -> {
+                    running.remove(job);
+                    Blueprint t = saveTwin(level, twin, owner, requester, side, report);
+                    if (t == null) return;
+                    Blueprints all = Blueprints.get(server);
+                    if (of.signals().isEmpty()) return;   // a line planned without signals: its twin has none either
+                    if (all.byId(of.id()) != null && of.signalsBuilt().isEmpty()) {
+                        var both = Signals.pair(of.plan(), t.plan(), side);
+                        all.setSignals(server, of, both.get(0));
+                        all.setSignals(server, t, both.get(1));
+                    } else {
+                        // the first line's signals may already be up where they are: line up with those
+                        // running the opposite way to whatever the first line's signals govern
+                        boolean ofReturns = !of.signals().isEmpty() && Signals.reversed(of.plan(), of.signals().get(0));
+                        all.setSignals(server, t, Signals.follow(of.signals(), of.plan(), t.plan(), side, !ofReturns));
+                    }
+                });
             } catch (Throwable ex) {
                 LogUtils.getLogger().error("Track Planner: planning failed", ex);
                 server.execute(() -> {
@@ -148,14 +175,14 @@ public final class PlanJobs {
         });
     }
 
-    static void saveTwin(ServerLevel level, Planner.Plan twin, String owner, UUID requester, int side, Consumer<Component> report) {
+    static Blueprint saveTwin(ServerLevel level, Planner.Plan twin, String owner, UUID requester, int side, Consumer<Component> report) {
         if (twin.stats().failure != null) {
             report.accept(Component.literal("Track Planner: no parallel line fits on the " + (side > 0 ? "right" : "left") + " (" + twin.stats().failure + ")")
                     .withStyle(ChatFormatting.GOLD));
-            return;
+            return null;
         }
         var a = twin.anchors();
-        TrackPlanner.saveBlueprint(level, twin, a.get(0).pos(), a.get(a.size() - 1).pos(), owner, requester, 0, report);
+        return TrackPlanner.saveBlueprint(level, twin, a.get(0).pos(), a.get(a.size() - 1).pos(), owner, requester, 0, report);
     }
 
     @SubscribeEvent

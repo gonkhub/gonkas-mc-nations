@@ -26,13 +26,21 @@ import java.util.List;
  *
  * @param ownerId who planned it (null when planned from the console); only they or an op may build or remove it
  * @param built   which moves are built; mutable, changed only on the server thread through Blueprints
+ * @param signals the signals planned along it (see Signals); mutable list, set when the line is saved
+ * @param signalsBuilt which of them are up
  */
 public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, BlockPos goal, List<Anchor> anchors, List<Move> moves,
-                        double length, int trackItems, BitSet built) {
+                        double length, int trackItems, BitSet built, List<Signals.Spot> signals, BitSet signalsBuilt) {
 
     public boolean isBuilt(int move) { return built.get(move); }
 
-    public boolean complete() { return built.cardinality() >= moves.size(); }
+    /** A signal can go up once the track it stands by is down (always, for signals along existing track). */
+    public boolean trackReadyFor(Signals.Spot s) { return s.piece() < 0 || built.get(s.piece()); }
+
+    public boolean tracksDone() { return built.cardinality() >= moves.size(); }
+
+    /** Every piece and every signal is up. */
+    public boolean complete() { return tracksDone() && signalsBuilt.cardinality() >= signals.size(); }
 
     /** The owner, or anyone allowed to run op commands. */
     public boolean mayManage(net.minecraft.server.level.ServerPlayer p) {
@@ -54,7 +62,8 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
                 items += Math.max(Math.abs(b[0] - a[0]), Math.abs(b[2] - a[2]));
             }
         }
-        return new Blueprint(id, owner, ownerId, start, plan.goal(), plan.anchors(), plan.moves(), length, items, new BitSet());
+        return new Blueprint(id, owner, ownerId, start, plan.goal(), plan.anchors(), plan.moves(), length, items, new BitSet(),
+                new ArrayList<>(), new BitSet());   // signals only when asked for (see PlanJobs)
     }
 
     /** One piece per move: a level straight as a run of track blocks, anything else as the curve Create would lay. */
@@ -102,10 +111,18 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
         for (Anchor a : anchors) an.add(new IntArrayTag(new int[]{a.x(), a.y(), a.z(), a.dir()}));
         t.put("anchors", an);
         ListTag mv = new ListTag();
-        for (Move m : moves) mv.add(new IntArrayTag(new int[]{m.dir(), Moves.MOVES.get(m.dir()).indexOf(m)}));
+        // a move from the standard set by its index; a straight of any other length (joining track, double track) by its length
+        for (Move m : moves) {
+            int idx = Moves.MOVES.get(m.dir()).indexOf(m);
+            mv.add(new IntArrayTag(idx >= 0 ? new int[]{m.dir(), idx} : new int[]{m.dir(), -1, Math.max(Math.abs(m.dx()), Math.abs(m.dz()))}));
+        }
         t.put("moves", mv);
         t.putDouble("length", length);
         t.putInt("trackItems", trackItems);
+        ListTag sg = new ListTag();
+        for (Signals.Spot s : signals) sg.add(new IntArrayTag(s.save()));
+        t.put("signals", sg);
+        t.putLongArray("signalsBuilt", signalsBuilt.toLongArray());
         return t;
     }
 
@@ -118,12 +135,15 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
         List<Move> moves = new ArrayList<>();
         for (Tag e : t.getList("moves", Tag.TAG_INT_ARRAY)) {
             int[] v = ((IntArrayTag) e).getAsIntArray();
-            moves.add(Moves.MOVES.get(v[0]).get(v[1]));
+            moves.add(v[1] >= 0 ? Moves.MOVES.get(v[0]).get(v[1]) : Moves.straight(v[0], v[2]));
         }
         int[] s = t.getIntArray("start"), g = t.getIntArray("goal");
+        List<Signals.Spot> signals = new ArrayList<>();
+        for (Tag e : t.getList("signals", Tag.TAG_INT_ARRAY)) signals.add(Signals.Spot.load(((IntArrayTag) e).getAsIntArray()));
         return new Blueprint(t.getInt("id"), t.getString("owner"), t.hasUUID("ownerId") ? t.getUUID("ownerId") : null,
                 new BlockPos(s[0], s[1], s[2]), new BlockPos(g[0], g[1], g[2]),
-                anchors, moves, t.getDouble("length"), t.getInt("trackItems"), BitSet.valueOf(t.getLongArray("built")));
+                anchors, moves, t.getDouble("length"), t.getInt("trackItems"), BitSet.valueOf(t.getLongArray("built")),
+                signals, BitSet.valueOf(t.getLongArray("signalsBuilt")));
     }
 
     /** What a client gets: enough to draw and label it, not the plan. */
@@ -138,6 +158,14 @@ public record Blueprint(int id, String owner, UUID ownerId, BlockPos start, Bloc
         for (int i = 0; i < pieces.size(); i++) pieces.get(i).putBoolean("built", built.get(i));
         ps.addAll(pieces);
         t.put("pieces", ps);
+        // signals still to put up: where the stack stands and how tall it is
+        ListTag sg = new ListTag();
+        for (int i = 0; i < signals.size(); i++) {
+            if (signalsBuilt.get(i)) continue;
+            Signals.Spot s = signals.get(i);
+            sg.add(new IntArrayTag(new int[]{s.base().getX(), s.base().getY(), s.base().getZ(), Signals.semaphoreBlock() == null ? 1 : s.height(), s.travel()}));
+        }
+        t.put("signals", sg);
         return t;
     }
 }

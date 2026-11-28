@@ -105,8 +105,8 @@ final class SurvivalTest {
             if (st.isDamageableItem()) wear += st.getDamageValue();
             else if (!st.is(AllBlocks.TRACK.asItem())) { gained += st.getCount(); if (loot.length() < 200) loot.append(st.getCount()).append(' ').append(st.getHoverName().getString()).append(", "); }
         }
-        boolean gone = all.byId(b.id()) == null;
-        log.printf("equipped: built %d more pieces (%d of %d in all), blueprint finished and removed: %s%n", built, builtNoTools + built, n, gone);
+        boolean gone = b.tracksDone();
+        log.printf("equipped: built %d more pieces (%d of %d in all), track all down: %s (%d signals waiting for parts)%n", built, builtNoTools + built, n, gone, b.signals().size() - b.signalsBuilt().cardinality());
         log.printf("cost: %d track from the inventory (blueprint estimate %d), %d tool durability; got %d items from digging (%s)%n",
                 trackBefore - trackAfter, b.trackItems(), wear, gained, loot);
         if (!said.isEmpty()) log.println("said along the way: " + said);

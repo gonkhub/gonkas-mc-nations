@@ -75,6 +75,9 @@ def fetchCreate = tasks.register('fetchCreate') {
         // Sable and Loconautics: compiled against for the track-laying car on physics trains, never required
         fetchPackJar('sable', file('libs/sable.jar'))
         fetchPackJar('createloconautics', file('libs/loconautics.jar'))
+        // Steam 'n' Rails: its semaphore tops the auto-placed signals; compiled against, never required
+        fetchPackJar('create-steam-n-rails-1.21.1', file('libs/railways.jar'))
+        copy { from file('libs/railways.jar'); into 'run/mods' }
         copy {
             from zipTree(file('libs/sable.jar')).matching { include 'META-INF/jarjar/sable-companion*.jar' }
             into 'libs/jij'
@@ -119,7 +122,7 @@ tasks.named('compileHarnessJava') { dependsOn fetchCreate }
 dependencies {
     compileOnly files('libs/create.jar')
     compileOnly fileTree('libs/jij') { include '*.jar' }
-    compileOnly files('libs/sable.jar', 'libs/loconautics.jar')
+    compileOnly files('libs/sable.jar', 'libs/loconautics.jar', 'libs/railways.jar')
 }
 
 neoForge {
@@ -153,6 +156,8 @@ neoForge {
             systemProperty 'track_planner.cameraMap', project.findProperty('cameraMap') ?: 'false'
             // -PcameraMapPlan=true: then plan a line by clicking on the map, as a player would
             systemProperty 'track_planner.cameraMapPlan', project.findProperty('cameraMapPlan') ?: 'false'
+            // -PcameraMapSignals="x1 z1 x2 z2": the map's existing-track signal mode, clicking these two world points
+            systemProperty 'track_planner.cameraMapSignals', project.findProperty('cameraMapSignals') ?: ''
             programArguments.addAll '--quickPlaySingleplayer', 'tracks', '--width', '1600', '--height', '900'
         }
         harnessLoco {
