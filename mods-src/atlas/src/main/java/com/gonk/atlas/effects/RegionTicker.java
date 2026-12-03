@@ -51,6 +51,8 @@ public final class RegionTicker {
         // Seconds in a row under trench pressure without a helmet (#59).
         int pressure;
         int seconds;
+        // The local weather last sent to the player's client (#61); -1 until the first send.
+        int sky = -1;
         boolean freezing;
         boolean hurtThisSecond;
         final Set<String> warned = new HashSet<>();
@@ -94,6 +96,11 @@ public final class RegionTicker {
         s.seconds++;
         s.hurtThisSecond = false;
         update(p, level, s);
+        final int sky = LocalWeather.at(level, p.getBlockX(), p.getBlockZ());
+        if (sky != s.sky) {
+            s.sky = sky;
+            PacketDistributor.sendToPlayer(p, new AtlasNetwork.Sky(sky));
+        }
         Boons.tick(p, level, s);
         Wanderers.tick(p, level, s.effects);
         Pressure.tick(p, level, s);

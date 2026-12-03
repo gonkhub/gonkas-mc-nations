@@ -149,7 +149,7 @@ final class Hazards {
             level.playSound(null, p.blockPosition(), SoundEvents.PUFFER_FISH_STING, SoundSource.HOSTILE, 0.8f, 1.2f);
             firstTime(p, s, "stingers_on", "Jellyfish sting in the dark water. A boat keeps you out of reach.");
         }
-        if (e.hasHazard("thunderheads") && level.isRaining() && r.nextInt(12) == 0) {
+        if (e.hasHazard("thunderheads") && LocalWeather.raining(level, p.blockPosition()) && r.nextInt(12) == 0) {
             thunder(p, level, r);
         }
 

@@ -32,7 +32,7 @@ public final class EffectInfo {
         hazard("gusts", Severity.MILD, "Gusts", "On high ground the wind sometimes nudges you. Never off an edge.");
         hazard("tremors", Severity.MILD, "Tremors", "The ground rumbles and sheds dust. Harmless.");
         hazard("whispers", Severity.MILD, "Whispers", "Strange sounds at night. Only sounds.");
-        hazard("sandstorm", Severity.MILD, "Sandstorms", "When it storms, blowing sand cuts how far you can see.");
+        hazard("sandstorm", Severity.MILD, "Sandstorms", "Sandstorms blow up often and cut how far you can see.");
         hazard("ash_fall", Severity.MEDIUM, "Ash Fall", "Ash hangs in the air. Without a helmet you cough (brief weakness).");
         hazard("heat_exhaustion", Severity.MEDIUM, "Heat Exhaustion",
                 "Daytime sun drains hunger fast. Shade, water or fire resistance stop it.");
@@ -41,7 +41,7 @@ public final class EffectInfo {
         hazard("mosquitoes", Severity.MEDIUM, "Mosquitoes", "From dusk to dawn they bite. A helmet keeps them off.");
         hazard("infested", Severity.MEDIUM, "Infested Stone", "Silverfish nest in the stone you mine.");
         hazard("thunderheads", Severity.MEDIUM, "Thunderheads",
-                "Storms strike lightning near you, never on you. Lightning rods draw it.");
+                "Thunderstorms of its own, often. They strike lightning near you, never on you. Lightning rods draw it.");
         hazard("venom", Severity.MEDIUM, "Venom", "Every spider bite poisons. Milk cures it.");
         hazard("gloom", Severity.MEDIUM, "Gloom", "At night, darkness comes over you in waves.");
         hazard("frostbite", Severity.MEDIUM, "Frostbite",
@@ -52,14 +52,14 @@ public final class EffectInfo {
                 "The water poisons. Use a boat, or water breathing.");
         hazard("radiation", Severity.PUNISHING, "Radiation", "The land is irradiated. A full hazmat suit protects you.");
         hazard("corrosive_rain", Severity.PUNISHING, "Corrosive Rain",
-                "Rain burns you and eats your armour. Get under a roof.");
+                "It rains here often, and the rain burns you and eats your armour. Get under a roof.");
         hazard("scorching", Severity.PUNISHING, "Scorching Sun",
                 "After a few seconds in daytime sun you catch fire. Wear a helmet or stay in shade or water.");
         hazard("unending_dusk", Severity.PUNISHING, "Unending Dusk",
                 "Darkness comes in waves and phantoms hunt at any hour.");
         hazard("ender_drift", Severity.PUNISHING, "Ender Drift", "Taking a hit can blink you a few blocks away.");
         // Seas (#58).
-        hazard("rough_seas", Severity.MILD, "Rough Seas", "Choppy water slows boats and ships and rocks them, worse in storms.");
+        hazard("rough_seas", Severity.MILD, "Rough Seas", "Squalls blow up often. Choppy water slows boats and ships and rocks them, worse in storms.");
         hazard("sea_fog", Severity.MILD, "Sea Fog", "Fog lies on the water. You cannot see far.");
         hazard("stingers", Severity.MEDIUM, "Stingers",
                 "At night, jellyfish sting swimmers (poison). A boat keeps you out of reach.");
@@ -80,10 +80,10 @@ public final class EffectInfo {
         boon("fishing_grounds", "Fishing Grounds", "Fish bite twice as fast.");
         boon("low_gravity", "Low Gravity", "You jump higher, fall slower and take less fall damage.");
         boon("tailwinds", "Tailwinds", "Horses run faster.");
-        boon("calm_waters", "Calm Waters", "Boats and ships go faster.");
+        boon("calm_waters", "Calm Waters", "Boats and ships go faster, and it never rains.");
         boon("brittle_stone", "Brittle Stone", "You mine faster.");
         boon("proving_grounds", "Proving Grounds", "Monsters you kill drop half again as much experience.");
-        boon("hallowed_ground", "Hallowed Ground", "You slowly heal, all the time.");
+        boon("hallowed_ground", "Hallowed Ground", "You slowly heal, all the time, and it never rains.");
         boon("alchemical_springs", "Alchemical Springs",
                 "Potions brewed here last half again as long, wherever they are drunk.");
         // Seas (#58).

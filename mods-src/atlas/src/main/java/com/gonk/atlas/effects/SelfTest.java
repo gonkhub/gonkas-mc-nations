@@ -212,6 +212,7 @@ public final class SelfTest {
                     luck == 2 && p.getAttributeValue(Attributes.LUCK) == 0));
             out.addAll(seas(level));
             out.addAll(OceanSelfTest.run(level));
+            out.addAll(WeatherSelfTest.run(level));
 
             // Scorching: catches fire after 10 exposed seconds, never with a helmet. Noon, so the test
             // does not depend on the hour the server happens to be at.

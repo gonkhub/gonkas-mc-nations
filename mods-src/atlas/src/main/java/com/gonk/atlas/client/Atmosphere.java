@@ -75,6 +75,7 @@ public final class Atmosphere {
 
     public static void onTick(ClientTickEvent.Post e) {
         final Minecraft mc = Minecraft.getInstance();
+        com.gonk.atlas.effects.ClientSky.tick(mc.level != null);
         if (mc.level == null) {
             skyStrength = fogStrength = waterStrength = 0;
             dim = 1f;

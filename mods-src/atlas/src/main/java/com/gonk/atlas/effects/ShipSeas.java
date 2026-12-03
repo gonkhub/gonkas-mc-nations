@@ -44,10 +44,11 @@ public final class ShipSeas {
         if (!fx.hasHazard("rough_seas")) {
             return fx.hasBoon("calm_waters") ? -0.5 : 0;
         }
-        if (level.isThundering()) {
+        final net.minecraft.core.BlockPos at = new net.minecraft.core.BlockPos(x, level.getSeaLevel(), z);
+        if (LocalWeather.thundering(level, at)) {
             return 2;
         }
-        return level.isRaining() ? 1.5 : 1;
+        return LocalWeather.raining(level, at) ? 1.5 : 1;
     }
 
     public static void onLevelTick(LevelTickEvent.Post e) {

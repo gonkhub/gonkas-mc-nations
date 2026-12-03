@@ -194,13 +194,27 @@ public final class AtlasNetwork {
         }
     }
 
+    // server -> client whenever the local weather over the player changes (#61): LocalWeather's
+    // NONE, FAIR, RAIN or THUNDER.
+    public record Sky(int sky) implements CustomPacketPayload {
+        public static final Type<Sky> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "sky"));
+        public static final StreamCodec<FriendlyByteBuf, Sky> CODEC = StreamCodec.of(
+                (buf, p) -> buf.writeByte(p.sky), buf -> new Sky(buf.readByte()));
+
+        @Override
+        public Type<Sky> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         // optional(): a client without Atlas can still join; it just has no region map.
         // "3" since 1.4.0 added the finders and region kind to Infos and the card packets (#18);
         // a client on an older layout gets no map data rather than misreading it.
         // "4" since 1.6.0 (#40-#42): Here, and region effects and level ranges on the cards.
         // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
-        final PayloadRegistrar r = event.registrar("5").optional();
+        // "6" since 1.9.0 (#61): Sky, the local weather.
+        final PayloadRegistrar r = event.registrar("6").optional();
         r.playToClient(Params.TYPE, Params.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance)));
         r.playToClient(Infos.TYPE, Infos.CODEC,
@@ -209,6 +223,8 @@ public final class AtlasNetwork {
         r.playToClient(Notice.TYPE, Notice.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.notice(p)));
         r.playToClient(Here.TYPE, Here.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.effects.ClientRegion.set(p.hazards, p.boons)));
+        r.playToClient(Sky.TYPE, Sky.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.effects.ClientSky.set(p.sky)));
         r.playToServer(Request.TYPE, Request.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> answer((ServerPlayer) ctx.player(), p.triples)));
         r.playToServer(StatsRequest.TYPE, StatsRequest.CODEC,
