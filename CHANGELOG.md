@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.15.0 - 2026-12-03
+
 - **Named seas.** Open water past the coasts is divided into seas, each with a name, a card on
   the world map and its own character: rough seas, sea fog, stinging jellyfish, frigid water,
   witchwater, calm waters, clear water, dolphins, treasure tides, glowing water at night and
