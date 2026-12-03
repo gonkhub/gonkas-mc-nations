@@ -113,6 +113,14 @@ public final class AtlasCommand {
                             c.getSource().sendSuccess(() -> Component.literal(text), false);
                             return nets.size();
                         }))
+                .then(Commands.literal("ships").requires(s -> s.hasPermission(2))
+                        .executes(c -> {
+                            final List<String> ships = com.gonk.atlas.effects.ShipSeas.report(c.getSource().getLevel());
+                            final String text = ships.isEmpty() ? "No vehicles loaded"
+                                    : "Vehicles:\n  " + String.join("\n  ", ships);
+                            c.getSource().sendSuccess(() -> Component.literal(text), false);
+                            return ships.size();
+                        }))
                 .then(Commands.literal("column").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("x", IntegerArgumentType.integer())
                                 .then(Commands.argument("z", IntegerArgumentType.integer())

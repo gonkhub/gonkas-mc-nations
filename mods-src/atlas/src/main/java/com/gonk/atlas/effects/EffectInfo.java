@@ -59,7 +59,7 @@ public final class EffectInfo {
                 "Darkness comes in waves and phantoms hunt at any hour.");
         hazard("ender_drift", Severity.PUNISHING, "Ender Drift", "Taking a hit can blink you a few blocks away.");
         // Seas (#58).
-        hazard("rough_seas", Severity.MILD, "Rough Seas", "Choppy water slows boats down.");
+        hazard("rough_seas", Severity.MILD, "Rough Seas", "Choppy water slows boats and ships and rocks them, worse in storms.");
         hazard("sea_fog", Severity.MILD, "Sea Fog", "Fog lies on the water. You cannot see far.");
         hazard("stingers", Severity.MEDIUM, "Stingers",
                 "At night, jellyfish sting swimmers (poison). A boat keeps you out of reach.");
@@ -80,7 +80,7 @@ public final class EffectInfo {
         boon("fishing_grounds", "Fishing Grounds", "Fish bite twice as fast.");
         boon("low_gravity", "Low Gravity", "You jump higher, fall slower and take less fall damage.");
         boon("tailwinds", "Tailwinds", "Horses run faster.");
-        boon("calm_waters", "Calm Waters", "Boats go faster.");
+        boon("calm_waters", "Calm Waters", "Boats and ships go faster.");
         boon("brittle_stone", "Brittle Stone", "You mine faster.");
         boon("proving_grounds", "Proving Grounds", "Monsters you kill drop half again as much experience.");
         boon("hallowed_ground", "Hallowed Ground", "You slowly heal, all the time.");

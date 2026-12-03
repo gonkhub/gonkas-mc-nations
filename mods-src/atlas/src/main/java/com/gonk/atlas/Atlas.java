@@ -48,6 +48,11 @@ public final class Atlas {
         com.gonk.atlas.content.OceanContent.register(modBus);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onLevelTick);
+        // Rough seas toss and slow ships (#60).
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.ShipSeas::onLevelTick);
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            com.gonk.atlas.effects.ShipSeas.registerSable();
+        }
         modBus.addListener(AtlasNetwork::register);
         NeoForge.EVENT_BUS.addListener(WorldgenHooks::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(WorldgenHooks::onServerStopped);
