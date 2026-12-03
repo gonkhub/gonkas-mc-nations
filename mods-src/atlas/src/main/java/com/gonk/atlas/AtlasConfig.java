@@ -17,6 +17,7 @@ public final class AtlasConfig {
     public static final ModConfigSpec.DoubleValue LAND_CHANCE;
     public static final ModConfigSpec.BooleanValue DISABLE_ORE_VEINS;
     public static final ModConfigSpec.BooleanValue LOCK_BIOME_LAYOUT;
+    public static final ModConfigSpec.BooleanValue SEA_DEPTH;
 
     public static final ModConfigSpec.BooleanValue PLANTS_ENABLED;
     public static final ModConfigSpec.ConfigValue<List<? extends String>> PLANTS;
@@ -83,6 +84,11 @@ public final class AtlasConfig {
                 "chunks generated afterwards change; on an existing world the old/new border shows",
                 "as a biome seam, and region names (which come from the main biome) can change.")
                 .define("lockBiomeLayout", true);
+        SEA_DEPTH = b.comment(
+                "Cut the floor of seas nobody has reached deeper the farther they are from land,",
+                "with rare trenches (#59). Seas with chunks the first time this runs keep their",
+                "floor for good (data/atlas_depth.dat). Only chunks generated afterwards change.")
+                .define("seaDepth", true);
         b.pop();
 
         b.push("ores");

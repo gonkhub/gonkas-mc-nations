@@ -71,6 +71,11 @@ tasks.register("unpackPackLibs", Sync) {
         include "META-INF/jarjar/xaerolib-neoforge-1.21.1-1.7.3.jar"
         eachFile { it.path = it.name }
     }
+    // Sable's pose and sub-level interfaces live in its nested companion jar (#59, trawl net).
+    from(zipTree("${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar")) {
+        include "META-INF/jarjar/sable-companion-common-1.21.1-1.6.0.jar"
+        eachFile { it.path = it.name }
+    }
 }
 
 // The two worldgen mods this one layers on, so `runServer` generates the same terrain the
@@ -118,10 +123,23 @@ dependencies {
     // Region boons (#40): Thaumaturge's aura API, Tide's fishing hook. Optional at runtime.
     compileOnly files("${nations_mods_dir}/thaumaturge-1.21.1-NeoForge-1.1.0.jar",
             "${nations_mods_dir}/tide-neoforge-1.21.1-2.1.1.jar")
+    // Ocean depth (#59): Deep Seas' hull strength (HullStrengthMixin) and Sable vehicles (the trawl
+    // net). Optional at runtime.
+    compileOnly files("${nations_mods_dir}/create_submarine-2.2.4.jar",
+            "${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar")
+    compileOnly files(layout.buildDirectory.file("packlibs/sable-companion-common-1.21.1-1.6.0.jar"))
+            .builtBy("unpackPackLibs")
     // `-Pcreate`: Create alone, to boot-test the region boon mixins on its boilers, windmills,
     // water wheels and basins (#40).
     if (project.hasProperty("tide")) {
         localRuntime files("${nations_mods_dir}/tide-neoforge-1.21.1-2.1.1.jar", "${nations_mods_dir}/cloth-config-15.0.140-neoforge.jar")
+    }
+    // `-Psub`: Create, Sable, Aeronautics and Deep Seas, for the hull families and the trawl net (#59).
+    if (project.hasProperty("sub")) {
+        localRuntime files("${nations_mods_dir}/create-1.21.1-6.0.10.jar",
+                "${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar",
+                "${nations_mods_dir}/create-aeronautics-bundled-1.21.1-1.3.2.jar",
+                "${nations_mods_dir}/create_submarine-2.2.4.jar")
     }
     if (project.hasProperty("create")) {
         localRuntime files("${nations_mods_dir}/create-1.21.1-6.0.10.jar")

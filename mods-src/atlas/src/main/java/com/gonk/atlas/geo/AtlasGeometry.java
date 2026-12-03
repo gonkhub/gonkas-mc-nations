@@ -113,6 +113,9 @@ public final class AtlasGeometry {
     private final Noise regionWarpV;
     private final Noise seaWarpX;
     private final Noise seaWarpZ;
+    // Sea floor shape (#59): the deeps' undulation and the trench lines.
+    private final Noise depthNoise;
+    private final Noise trenchNoise;
     private final ConcurrentHashMap<Long, Body> proposals = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Plate> plates = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Body[]> tiles = new ConcurrentHashMap<>();
@@ -138,6 +141,16 @@ public final class AtlasGeometry {
         this.regionWarpV = new Noise(Hash.of(seed, 206));
         this.seaWarpX = new Noise(Hash.of(seed, 209));
         this.seaWarpZ = new Noise(Hash.of(seed, 210));
+        this.depthNoise = new Noise(Hash.of(seed, 211));
+        this.trenchNoise = new Noise(Hash.of(seed, 212));
+    }
+
+    public double depthNoise(double x, double z) {
+        return depthNoise.sample(x, z);
+    }
+
+    public double trenchNoise(double x, double z) {
+        return trenchNoise.sample(x, z);
     }
 
     // ---- plates -----------------------------------------------------------------------
@@ -514,11 +527,21 @@ public final class AtlasGeometry {
 
     // The sea at a position, or null on land and the shelf. `s` is sample(x, z).
     public Sea sea(double x, double z, Sample s) {
+        final SeaAt at = seaAt(x, z, s);
+        return at == null ? null : at.sea();
+    }
+
+    // A sea and how far inside it a point lies: `edge` is the distance in blocks (in the warped
+    // layout) to the nearest border with another sea. Home waters report an infinite edge.
+    public record SeaAt(Sea sea, double edge) {
+    }
+
+    public SeaAt seaAt(double x, double z, Sample s) {
         if (!atSea(s)) {
             return null;
         }
         if (s.keep() > 0) {
-            return HOME;
+            return new SeaAt(HOME, Double.POSITIVE_INFINITY);
         }
         final int c = seaCell();
         final double wx = x + 0.22 * c * seaWarpX.sample(x / (c * 0.45), z / (c * 0.45));
@@ -528,6 +551,8 @@ public final class AtlasGeometry {
         int bi = ci;
         int bj = cj;
         double best = Double.MAX_VALUE;
+        double bx = 0;
+        double bz = 0;
         for (int di = -1; di <= 1; di++) {
             for (int dj = -1; dj <= 1; dj++) {
                 final double sx = seaX(ci + di, cj + dj);
@@ -537,10 +562,29 @@ public final class AtlasGeometry {
                     best = dd;
                     bi = ci + di;
                     bj = cj + dj;
+                    bx = sx;
+                    bz = sz;
                 }
             }
         }
-        return bi == 0 && bj == 0 ? HOME : new Sea(bi, bj);
+        // Distance to the bisector with each other site; the smallest is the distance to the border.
+        double edge = Double.POSITIVE_INFINITY;
+        for (int di = -2; di <= 2; di++) {
+            for (int dj = -2; dj <= 2; dj++) {
+                if (ci + di == bi && cj + dj == bj) {
+                    continue;
+                }
+                final double sx = seaX(ci + di, cj + dj);
+                final double sz = seaZ(ci + di, cj + dj);
+                final double dd = (wx - sx) * (wx - sx) + (wz - sz) * (wz - sz);
+                final double span = Math.sqrt((sx - bx) * (sx - bx) + (sz - bz) * (sz - bz));
+                if (span > 0) {
+                    edge = Math.min(edge, (dd - best) / (2 * span));
+                }
+            }
+        }
+        final Sea sea = bi == 0 && bj == 0 ? HOME : new Sea(bi, bj);
+        return new SeaAt(sea, sea.home() ? Double.POSITIVE_INFINITY : edge);
     }
 
     public Sea sea(double x, double z) {

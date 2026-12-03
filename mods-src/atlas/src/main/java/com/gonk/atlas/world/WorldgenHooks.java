@@ -132,7 +132,10 @@ public final class WorldgenHooks {
         // Seas (#58): their own freeze book, their climate read from the overworld once it exists.
         final SeaBook seaBook = SeaBook.open(server, geometry, SeaRolls.currentText());
         final SeaRolls seas = SeaRolls.build(seed, (i, j) -> SeaClimate.band(server, geometry, i, j), seaBook);
-        WorldgenState.set(geometry, rolls, seas);
+        // Sea depth (#59): seas explored before depth existed keep their floor.
+        final com.gonk.atlas.roll.DepthBook depth = AtlasConfig.SEA_DEPTH.get()
+                ? com.gonk.atlas.roll.DepthBook.open(server, geometry) : null;
+        WorldgenState.set(geometry, rolls, seas, depth);
 
         wrapContinents(access);
         wrapClimate(access);
@@ -196,12 +199,17 @@ public final class WorldgenHooks {
                 r.fluidLevelSpreadNoise(), r.lavaNoise(),
                 DensityFunctions.flatCache(new RegionClimate(r.temperature(), true)),
                 DensityFunctions.flatCache(new RegionClimate(r.vegetation(), false)),
-                r.continents(), r.erosion(), r.depth(), r.ridges(), r.initialDensityWithoutJaggedness(),
-                r.finalDensity(), r.veinToggle(), r.veinRidged(), r.veinGap());
+                r.continents(), r.erosion(), r.depth(), r.ridges(), seaCut(r.initialDensityWithoutJaggedness()),
+                seaCut(r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
         final boolean veins = s.oreVeinsEnabled() && !AtlasConfig.DISABLE_ORE_VEINS.get();
         ref.bindValue(new NoiseGeneratorSettings(s.noiseSettings(), s.defaultBlock(), s.defaultFluid(),
                 router, s.surfaceRule(), s.spawnTarget(), s.seaLevel(), s.disableMobGeneration(),
                 s.aquifersEnabled(), veins, s.useLegacyRandomSource()));
+    }
+
+    // The sea floor cut (#59): a no-op wherever SeaFloor says OFF, so it is always installed.
+    private static DensityFunction seaCut(DensityFunction f) {
+        return new SeaCut(f, DensityFunctions.flatCache(DensityFunctions.cache2d(SeaFloor.INSTANCE)));
     }
 
     private static void indexOres(RegistryAccess access, RegionRolls rolls) {

@@ -94,6 +94,24 @@ public final class AtlasCommand {
                 .then(Commands.literal("seas").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("cells", IntegerArgumentType.integer(0, 12))
                                 .executes(c -> seas(c, IntegerArgumentType.getInteger(c, "cells")))))
+                .then(Commands.literal("nets").requires(s -> s.hasPermission(2))
+                        .executes(c -> {
+                            final List<String> nets = com.gonk.atlas.content.TrawlNet.seen();
+                            final String text = nets.isEmpty() ? "No trawl nets aboard any loaded vehicle"
+                                    : "Trawl nets:\n  " + String.join("\n  ", nets);
+                            c.getSource().sendSuccess(() -> Component.literal(text), false);
+                            return nets.size();
+                        }))
+                .then(Commands.literal("column").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .executes(c -> column(c, IntegerArgumentType.getInteger(c, "x"),
+                                                IntegerArgumentType.getInteger(c, "z"))))))
+                .then(Commands.literal("seafloor").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(1000, 200000))
+                                .then(Commands.argument("step", IntegerArgumentType.integer(64, 20000))
+                                        .executes(c -> seafloor(c, IntegerArgumentType.getInteger(c, "radius"),
+                                                IntegerArgumentType.getInteger(c, "step"))))))
                 .then(Commands.literal("selftest").requires(s -> s.hasPermission(2))
                         .executes(c -> {
                             final String text = String.join("\n",
@@ -119,6 +137,97 @@ public final class AtlasCommand {
                                                 .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "radius"),
                                                         new BlockPos(IntegerArgumentType.getInteger(c, "x"), 64,
                                                                 IntegerArgumentType.getInteger(c, "z")))))))));
+    }
+
+    // Where the generator puts the sea floor (#59), without generating anything: a grid of columns
+    // around 0,0, grouped by what the depth cut plans there. Floor Y is the generator's own answer
+    // (getBaseHeight), so it shows what new chunks will really look like.
+    private static int seafloor(CommandContext<CommandSourceStack> c, int radius, int step) {
+        final ServerLevel level = c.getSource().getServer().overworld();
+        final var gen = level.getChunkSource().getGenerator();
+        final var rs = level.getChunkSource().randomState();
+        final String[] names = {"land/shelf", "sea, no cut", "deeps cut", "trench cut"};
+        final List<List<Integer>> floors = new ArrayList<>();
+        final List<List<Integer>> targets = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            floors.add(new ArrayList<>());
+            targets.add(new ArrayList<>());
+        }
+        final AtlasGeometry g = WorldgenState.geometry();
+        String firstTrench = null;
+        for (int x = -radius; x <= radius; x += step) {
+            for (int z = -radius; z <= radius; z += step) {
+                final double target = com.gonk.atlas.world.SeaFloor.at(x, z);
+                final int band = g.sea(x, z) == null ? 0 : target >= com.gonk.atlas.world.SeaFloor.OFF ? 1
+                        : target > -20 ? 2 : 3;
+                floors.get(band).add(gen.getBaseHeight(x, z,
+                        net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, level, rs));
+                if (band >= 2) {
+                    targets.get(band).add((int) Math.round(target));
+                }
+                if (band == 3 && firstTrench == null) {
+                    firstTrench = x + " " + z;
+                }
+            }
+        }
+        final StringBuilder b = new StringBuilder("Floor Y by planned cut (sea level " + level.getSeaLevel() + "):");
+        for (int i = 0; i < names.length; i++) {
+            appendStats(b, names[i] + " floor", floors.get(i));
+            appendStats(b, names[i] + " target", targets.get(i));
+        }
+        if (firstTrench != null) {
+            b.append("\n  first trench sample at ").append(firstTrench);
+        }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    // One generated column (#59): the planned floor and what is really there between the floor and
+    // sea level. Generates the chunk if it does not exist yet.
+    private static int column(CommandContext<CommandSourceStack> c, int x, int z) {
+        final ServerLevel level = c.getSource().getServer().overworld();
+        final ChunkAccess chunk = level.getChunk(x >> 4, z >> 4);
+        final double target = com.gonk.atlas.world.SeaFloor.at(x, z);
+        final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(x, 0, z);
+        int floor = level.getMinBuildHeight();
+        for (int y = level.getSeaLevel(); y >= level.getMinBuildHeight(); y--) {
+            final BlockState st = chunk.getBlockState(p.setY(y));
+            if (!st.isAir() && st.getFluidState().isEmpty()) {
+                floor = y;
+                break;
+            }
+        }
+        int water = 0;
+        int air = 0;
+        int lava = 0;
+        int other = 0;
+        for (int y = floor + 1; y < level.getSeaLevel(); y++) {
+            final BlockState st = chunk.getBlockState(p.setY(y));
+            if (st.isAir()) {
+                air++;
+            } else if (st.getFluidState().is(net.minecraft.tags.FluidTags.WATER)) {
+                water++;
+            } else if (st.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) {
+                lava++;
+            } else {
+                other++;
+            }
+        }
+        final String text = String.format("Column %d %d: planned floor %s, solid floor at Y %d (%s); above it to sea "
+                + "level: %d water, %d air, %d lava, %d other", x, z,
+                target >= com.gonk.atlas.world.SeaFloor.OFF ? "none" : String.format("%.1f", target), floor,
+                BuiltInRegistries.BLOCK.getKey(chunk.getBlockState(p.setY(floor)).getBlock()), water, air, lava, other);
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static void appendStats(StringBuilder b, String name, List<Integer> f) {
+        if (f.isEmpty()) {
+            return;
+        }
+        java.util.Collections.sort(f);
+        b.append(String.format("%n  %-22s n=%5d  min %4d  p10 %4d  median %4d  p90 %4d  max %4d", name, f.size(),
+                f.get(0), f.get(f.size() / 10), f.get(f.size() / 2), f.get(f.size() * 9 / 10), f.get(f.size() - 1)));
     }
 
     private static int describe(CommandContext<CommandSourceStack> c, int x, int z) {

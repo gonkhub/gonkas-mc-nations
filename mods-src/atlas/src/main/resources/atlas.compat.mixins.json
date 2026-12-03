@@ -8,6 +8,7 @@
     "BasinSpringsMixin",
     "BoilerHeatMixin",
     "ChampionBoostMixin",
+    "HullStrengthMixin",
     "TideHookMixin",
     "WaterWheelBoonMixin",
     "WindmillBoonMixin"

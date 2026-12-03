@@ -1,6 +1,7 @@
 package com.gonk.atlas.world;
 
 import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.roll.DepthBook;
 import com.gonk.atlas.roll.RegionRolls;
 import com.gonk.atlas.roll.SeaRolls;
 
@@ -11,6 +12,7 @@ public final class WorldgenState {
     private static volatile AtlasGeometry geometry;
     private static volatile RegionRolls rolls;
     private static volatile SeaRolls seas;
+    private static volatile DepthBook depth;
 
     private WorldgenState() {
     }
@@ -27,15 +29,21 @@ public final class WorldgenState {
         return seas;
     }
 
-    static void set(AtlasGeometry g, RegionRolls r, SeaRolls s) {
+    public static DepthBook depth() {
+        return depth;
+    }
+
+    static void set(AtlasGeometry g, RegionRolls r, SeaRolls s, DepthBook d) {
         geometry = g;
         rolls = r;
         seas = s;
+        depth = d;
     }
 
     static void clear() {
         geometry = null;
         rolls = null;
         seas = null;
+        depth = null;
     }
 }

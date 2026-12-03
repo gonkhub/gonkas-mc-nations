@@ -211,6 +211,7 @@ public final class SelfTest {
             out.add(check("treasure tides luck applied (" + luck + ") and removed",
                     luck == 2 && p.getAttributeValue(Attributes.LUCK) == 0));
             out.addAll(seas(level));
+            out.addAll(OceanSelfTest.run(level));
 
             // Scorching: catches fire after 10 exposed seconds, never with a helmet.
             s.effects = with(List.of("scorching"), List.of());

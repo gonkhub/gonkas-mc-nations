@@ -1,4 +1,4 @@
 {
   "replace": false,
-  "values": ["atlas:corrosion", "atlas:thorns", "atlas:rockfall", "atlas:mosquitoes"]
+  "values": ["atlas:corrosion", "atlas:thorns", "atlas:rockfall", "atlas:mosquitoes", "atlas:pressure"]
 }

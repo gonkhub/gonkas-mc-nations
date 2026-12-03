@@ -28,6 +28,8 @@ public final class CompatPlugin implements IMixinConfigPlugin {
             mod = "mobchampions";
         } else if (mixinClassName.endsWith("TideHookMixin")) {
             mod = "tide";
+        } else if (mixinClassName.endsWith("HullStrengthMixin")) {
+            mod = "create_submarine";
         } else {
             mod = "create";
         }

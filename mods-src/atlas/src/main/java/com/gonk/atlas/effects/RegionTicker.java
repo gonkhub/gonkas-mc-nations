@@ -48,6 +48,8 @@ public final class RegionTicker {
         Effects effects = Effects.NONE;
         String regionName = "";
         int scorch;
+        // Seconds in a row under trench pressure without a helmet (#59).
+        int pressure;
         int seconds;
         boolean freezing;
         boolean hurtThisSecond;
@@ -94,6 +96,8 @@ public final class RegionTicker {
         update(p, level, s);
         Boons.tick(p, level, s);
         Wanderers.tick(p, level, s.effects);
+        Pressure.tick(p, level, s);
+        DeepSpawns.tick(p, level);
         if (protectedNow(p, level, s)) {
             s.freezing = false;
             s.scorch = 0;

@@ -37,11 +37,17 @@ public final class Atlas {
         // a datapack uses these types.
         DENSITY_TYPES.register("plates", () -> PlateContinents.MAP_CODEC);
         DENSITY_TYPES.register("region_climate", () -> RegionClimate.MAP_CODEC);
+        DENSITY_TYPES.register("sea_floor", () -> com.gonk.atlas.world.SeaFloor.MAP_CODEC);
+        DENSITY_TYPES.register("sea_cut", () -> com.gonk.atlas.world.SeaCut.MAP_CODEC);
     }
 
     public Atlas(IEventBus modBus, ModContainer container, Dist dist) {
         container.registerConfig(ModConfig.Type.COMMON, AtlasConfig.SPEC);
         DENSITY_TYPES.register(modBus);
+        // The deep ocean's blocks and items (#59).
+        com.gonk.atlas.content.OceanContent.register(modBus);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onServerAboutToStart);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onLevelTick);
         modBus.addListener(AtlasNetwork::register);
         NeoForge.EVENT_BUS.addListener(WorldgenHooks::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(WorldgenHooks::onServerStopped);

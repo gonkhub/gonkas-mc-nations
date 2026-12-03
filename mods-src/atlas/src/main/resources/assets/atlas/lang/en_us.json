@@ -1,0 +1,9 @@
+{
+  "block.atlas.deep_chitin_ore": "Deep Chitin Ore",
+  "item.atlas.deep_chitin": "Deep Chitin",
+  "block.atlas.reinforced_hull_plate": "Reinforced Hull Plate",
+  "block.atlas.trawl_net": "Trawl Net",
+  "death.attack.atlas.pressure": "%1$s was crushed by the deep",
+  "block.atlas.reinforced_glass": "Reinforced Glass",
+  "block.atlas.abyssal_lamp": "Abyssal Lamp"
+}

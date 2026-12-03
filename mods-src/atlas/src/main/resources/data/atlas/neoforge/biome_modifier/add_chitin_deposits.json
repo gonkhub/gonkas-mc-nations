@@ -1,0 +1,6 @@
+{
+  "type": "neoforge:add_features",
+  "biomes": "#minecraft:is_ocean",
+  "features": "atlas:chitin_deposit",
+  "step": "local_modifications"
+}

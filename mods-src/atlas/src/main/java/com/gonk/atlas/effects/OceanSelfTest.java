@@ -1,0 +1,291 @@
+package com.gonk.atlas.effects;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import com.gonk.atlas.content.OceanContent;
+import com.gonk.atlas.content.TrawlNet;
+import com.gonk.atlas.content.TrawlNetBlockEntity;
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.geo.SeaDepth;
+import com.gonk.atlas.roll.DepthBook;
+import com.gonk.atlas.world.WorldgenState;
+import com.mojang.authlib.GameProfile;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+
+// The deep ocean's part of /atlas selftest (#59): the depth plan, hull families, trench pressure,
+// the trawl net and Deep Chitin deposits. Generates a strip of chunks across a trench.
+final class OceanSelfTest {
+    private OceanSelfTest() {
+    }
+
+    static List<String> run(ServerLevel level) {
+        final List<String> out = new ArrayList<>();
+        hulls(out);
+        final AtlasGeometry g = WorldgenState.geometry();
+        final DepthBook book = WorldgenState.depth();
+        if (g == null || book == null) {
+            out.add("SKIP  sea depth (atlas not running, or seaDepth off)");
+            return out;
+        }
+        final int[] trench = openTrench(level, plan(out, g, book), g, book);
+        if (trench == null) {
+            out.add("FAIL  no generated open trench water found near the planned trench");
+            return out;
+        }
+        try {
+            pressure(out, level, trench[0], trench[1]);
+            trawl(out, level, trench[0], trench[1]);
+        } catch (RuntimeException e) {
+            out.add("FAIL  ocean exception: " + e);
+        }
+        return out;
+    }
+
+    private static void hulls(List<String> out) {
+        final Object[][] cases = {
+                {"minecraft:oak_planks", SoundType.WOOD, HullTiers.Tier.WOOD},
+                {"minecraft:spruce_log", SoundType.WOOD, HullTiers.Tier.WOOD},
+                {"minecraft:stone_bricks", SoundType.STONE, HullTiers.Tier.STONE},
+                {"minecraft:polished_deepslate", SoundType.POLISHED_DEEPSLATE, HullTiers.Tier.STONE},
+                {"minecraft:iron_block", SoundType.METAL, HullTiers.Tier.IRON},
+                {"create:industrial_iron_block", SoundType.NETHERITE_BLOCK, HullTiers.Tier.IRON},
+                {"minecraft:cut_copper", SoundType.COPPER, HullTiers.Tier.IRON},
+                {"create_submarine:iron_pressurizer", SoundType.GLASS, HullTiers.Tier.IRON},
+                {"minecraft:obsidian", SoundType.STONE, HullTiers.Tier.ABYSSAL},
+                {"minecraft:netherite_block", SoundType.NETHERITE_BLOCK, HullTiers.Tier.ABYSSAL},
+                {"atlas:reinforced_hull_plate", SoundType.METAL, HullTiers.Tier.ABYSSAL},
+                {"atlas:reinforced_glass", SoundType.GLASS, HullTiers.Tier.ABYSSAL},
+                {"atlas:abyssal_lamp", SoundType.GLASS, HullTiers.Tier.ABYSSAL},
+                {"atlas:trawl_net", SoundType.WOOL, null},
+                {"minecraft:glass", SoundType.GLASS, null},
+                {"create_submarine:ballast_tank", SoundType.METAL, null}};
+        final List<String> wrong = new ArrayList<>();
+        for (Object[] c : cases) {
+            final HullTiers.Tier got = HullTiers.classify(ResourceLocation.parse((String) c[0]), (SoundType) c[1]);
+            if (got != c[2]) {
+                wrong.add(c[0] + "=" + got);
+            }
+        }
+        out.add(check("hull families (" + cases.length + " blocks)" + (wrong.isEmpty() ? "" : ": " + wrong),
+                wrong.isEmpty()));
+        deepSeas(out);
+        out.add(check("trench needs the abyssal family", HullTiers.Tier.IRON.depth <= Pressure.CRUSH_DEPTH + 5
+                && HullTiers.Tier.ABYSSAL.depth > 115 && HullTiers.Tier.STONE.depth >= 40));
+    }
+
+    // The Deep Seas hook itself (HullStrengthMixin), when Deep Seas is installed: its own lookup must
+    // answer with the family's depth, and leave a block in no family to its own config.
+    private static void deepSeas(List<String> out) {
+        final Class<?> cfg;
+        try {
+            cfg = Class.forName("com.maxenonyme.createsubmarine.submarine.config.HullStrengthConfig");
+        } catch (ClassNotFoundException e) {
+            out.add("SKIP  Deep Seas hull hook (Deep Seas not installed)");
+            return;
+        }
+        try {
+            final var get = cfg.getMethod("getFor", net.minecraft.world.level.block.state.BlockState.class);
+            final java.util.function.Function<net.minecraft.world.level.block.Block, Integer> depth = b -> {
+                try {
+                    final Object opt = get.invoke(null, b.defaultBlockState());
+                    final Object prop = ((java.util.Optional<?>) opt).orElse(null);
+                    return prop == null ? -1 : (Integer) prop.getClass().getMethod("maxWaterDepth").invoke(prop);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+            final int planks = depth.apply(Blocks.OAK_PLANKS);
+            final int iron = depth.apply(Blocks.IRON_BLOCK);
+            final int bars = depth.apply(Blocks.IRON_BARS);
+            final int plate = depth.apply(OceanContent.REINFORCED_HULL_PLATE.get());
+            out.add(check("Deep Seas reads the families (planks " + planks + ", iron block " + iron + ", iron bars "
+                    + bars + ", hull plate " + plate + ")", planks == HullTiers.Tier.WOOD.depth
+                    && iron == HullTiers.Tier.IRON.depth && bars == HullTiers.Tier.IRON.depth
+                    && plate == HullTiers.Tier.ABYSSAL.depth));
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            out.add("FAIL  Deep Seas hull hook: " + e);
+        }
+    }
+
+    // Returns a trench column {x, z} near spawn, or null.
+    private static int[] plan(List<String> out, AtlasGeometry g, DepthBook book) {
+        int cut = 0;
+        int trenches = 0;
+        int misplaced = 0;
+        int walls = 0;
+        double steepest = 0;
+        int[] found = null;
+        for (int x = -40000; x <= 40000; x += 800) {
+            for (int z = -40000; z <= 40000; z += 800) {
+                final var s = g.sample(x, z);
+                final var sea = g.sea(x, z, s);
+                final double y = SeaDepth.floor(g, x, z, book::deepens);
+                if (y == SeaDepth.NONE) {
+                    continue;
+                }
+                cut++;
+                if (sea == null || sea.home() || !book.deepens(sea) || y < SeaDepth.LOWEST || (s.plate() != null
+                        && s.d() < 1.35)) {
+                    misplaced++;
+                }
+                if (y < -30) {
+                    trenches++;
+                    if (found == null || Math.abs(x) + Math.abs(z) < Math.abs(found[0]) + Math.abs(found[1])) {
+                        found = new int[] {x, z};
+                    }
+                }
+                // Neighbouring columns: never a wall.
+                final double ny = SeaDepth.floor(g, x + 4, z, book::deepens);
+                final double step = Math.abs((ny == SeaDepth.NONE ? 120 : ny) - Math.min(120, y));
+                steepest = Math.max(steepest, step);
+                walls += step > 16 ? 1 : 0;
+            }
+        }
+        out.add(check("sea depth only in unexplored seas away from land (" + cut + " cut points)",
+                cut > 0 && misplaced == 0));
+        out.add(check("trenches exist (" + trenches + " points)", trenches > 0));
+        out.add(check(String.format("no cliffs in the cut floor (steepest %.1f blocks per 4)", steepest), walls == 0));
+        if (found == null) {
+            return null;
+        }
+        // Walk to the trench's deepest nearby column.
+        int bx = found[0];
+        int bz = found[1];
+        double best = SeaDepth.floor(g, bx, bz, book::deepens);
+        for (int dx = -300; dx <= 300; dx += 20) {
+            for (int dz = -300; dz <= 300; dz += 20) {
+                final double y = SeaDepth.floor(g, found[0] + dx, found[1] + dz, book::deepens);
+                if (y < best) {
+                    best = y;
+                    bx = found[0] + dx;
+                    bz = found[1] + dz;
+                }
+            }
+        }
+        out.add("INFO  trench used for the tests: " + bx + " " + bz + String.format(" (planned floor %.0f)", best));
+        return new int[] {bx, bz};
+    }
+
+    // From the planned trench, the first column within a few hundred blocks that really generated
+    // as deep, open water (a frozen sea's iceberg or an old chunk would read as a high floor).
+    private static int[] openTrench(ServerLevel level, int[] planned, AtlasGeometry g, DepthBook book) {
+        if (planned == null) {
+            return null;
+        }
+        for (int r = 0; r <= 600; r += 40) {
+            for (int a = 0; a < (r == 0 ? 1 : 8); a++) {
+                final int x = planned[0] + (int) Math.round(r * Math.cos(a * Math.PI / 4));
+                final int z = planned[1] + (int) Math.round(r * Math.sin(a * Math.PI / 4));
+                if (SeaDepth.floor(g, x, z, book::deepens) > -30) {
+                    continue;
+                }
+                level.getChunk(x >> 4, z >> 4);
+                final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+                final boolean open = level.getFluidState(new BlockPos(x, level.getSeaLevel() - 1, z))
+                        .is(net.minecraft.tags.FluidTags.WATER);
+                if (open && level.getSeaLevel() - floor > Pressure.CRUSH_DEPTH + 3) {
+                    return new int[] {x, z};
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void pressure(List<String> out, ServerLevel level, int x, int z) {
+        level.getChunk(x >> 4, z >> 4);
+        final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+        out.add(check("trench generated with water to Y " + floor + " (" + (level.getSeaLevel() - floor)
+                + " deep)", level.getSeaLevel() - floor > Pressure.CRUSH_DEPTH + 3));
+        final FakePlayer p = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "atlas_selftest_deep"));
+        final RegionTicker.State s = new RegionTicker.State();
+        p.setHealth(p.getMaxHealth());
+        p.moveTo(x + 0.5, floor + 1, z + 0.5, 0, 0);
+        p.baseTick();
+        final int above = Pressure.waterAbove(level, p);
+        Pressure.tick(p, level, s);
+        // A fake player is immune to damage, so the check is that pressure struck, not the health.
+        out.add(check("trench pressure strikes a swimmer without a helmet (" + above + " water above)",
+                s.pressure == 1 && s.hurtThisSecond));
+        p.setHealth(p.getMaxHealth());
+        s.pressure = 0;
+        p.moveTo(x + 0.5, level.getSeaLevel() - 40, z + 0.5, 0, 0);
+        p.baseTick();
+        Pressure.tick(p, level, s);
+        out.add(check("no pressure 40 blocks down", s.pressure == 0));
+        p.discard();
+    }
+
+    private static void trawl(List<String> out, ServerLevel level, int x, int z) {
+        final BlockPos netAt = new BlockPos(x, level.getSeaLevel() - 3, z);
+        level.setBlockAndUpdate(netAt, OceanContent.TRAWL_NET.get().defaultBlockState());
+        if (!(level.getBlockEntity(netAt) instanceof TrawlNetBlockEntity be)) {
+            out.add("FAIL  trawl net placed without its block entity");
+            return;
+        }
+        final UUID vehicle = UUID.randomUUID();
+        int caught = 0;
+        int chitin = 0;
+        int chunks = 0;
+        // 60 seconds at 30 blocks a second along a straight line: 1,800 blocks of fresh water.
+        for (int i = 0; i <= 60; i++) {
+            final int px = x - 900 + i * 30;
+            final ChunkAccess chunk = level.getChunk(px >> 4, z >> 4);
+            caught += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be);
+            chunks++;
+            chitin += countChitin(level, chunk);
+            if (be.full()) {
+                for (int k = 0; k < be.getContainerSize(); k++) {
+                    be.setItem(k, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            }
+        }
+        out.add(check("trawl net catches over 1,800 fresh blocks (" + caught + ", about 18 expected)",
+                caught >= 6 && caught <= 40));
+        int again = 0;
+        for (int i = 60; i >= 0; i--) {
+            final int px = x - 900 + i * 30;
+            again += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be);
+        }
+        out.add(check("trawl net catches nothing in water it just trawled (" + again + ")", again == 0));
+        for (int k = 0; k < be.getContainerSize(); k++) {
+            be.setItem(k, net.minecraft.world.item.ItemStack.EMPTY);
+        }
+        level.setBlockAndUpdate(netAt, Blocks.WATER.defaultBlockState());
+        out.add((chitin > 0 ? "PASS  " : "INFO  ") + "Deep Chitin ore in " + chunks + " deep chunks: " + chitin
+                + " blocks");
+    }
+
+    private static int countChitin(ServerLevel level, ChunkAccess chunk) {
+        int n = 0;
+        final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
+        final int x0 = chunk.getPos().getMinBlockX();
+        final int z0 = chunk.getPos().getMinBlockZ();
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                final int top = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, dx, dz);
+                for (int y = top - 3; y <= top; y++) {
+                    if (chunk.getBlockState(p.set(x0 + dx, y, z0 + dz)).is(OceanContent.DEEP_CHITIN_ORE.get())) {
+                        n++;
+                    }
+                }
+            }
+        }
+        return n;
+    }
+
+    private static String check(String what, boolean ok) {
+        return (ok ? "PASS  " : "FAIL  ") + what;
+    }
+}

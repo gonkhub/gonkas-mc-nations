@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "atlas:block/trawl_net"
+    }
+  }
+}

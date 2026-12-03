@@ -1,0 +1,209 @@
+package com.gonk.atlas.content;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.gonk.atlas.geo.AtlasGeometry;
+import com.gonk.atlas.roll.Effects;
+import com.gonk.atlas.roll.SeaRolls;
+import com.gonk.atlas.spawn.RegionSpawning;
+import com.gonk.atlas.world.WorldgenState;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+
+// Trawl net catches (#59). Once a second, every net aboard a loaded Sable vehicle (TrawlSable):
+//
+//   in water        the net's block, or the one under it, is water (read from the chunk itself:
+//                   Sable hides water inside a hull from ordinary lookups)
+//   distance        how far the net moved sideways since last second; jumps over 60 are teleports
+//   fresh water     the world is cut into `cell`-block squares. Entering a square this vehicle
+//                   trawled within freshMinutes catches nothing while in it, and one visit
+//                   counts at most two squares' width of travel, so circling earns nothing
+//   catches         catchPerBlock per fresh block (x1.5 in a sea with fishing grounds), carried
+//                   over between seconds; each one rolls its category from the depth of the water
+//                   under the net (TrawlLoot), x2 treasure with treasure tides, x3 in a Maelstrom
+//   dredging        a net within dredgeHeight of the floor takes some catches from the seabed
+//
+// A full net catches nothing until emptied.
+public final class TrawlNet {
+    private static volatile TrawlLoot loot;
+    // The overworld's nets as of the last second, for /atlas nets.
+    private static volatile java.util.List<String> seen = java.util.List.of();
+
+    public static java.util.List<String> seen() {
+        return seen;
+    }
+
+    private static final class Track {
+        Vec3 last;
+        double carry;
+        long cell = Long.MIN_VALUE;
+        boolean fresh;
+        double inCell;
+    }
+
+    private static final Map<String, Track> TRACKS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Map<Long, Long>> TRAWLED = new ConcurrentHashMap<>();
+
+    private TrawlNet() {
+    }
+
+    public static void onServerAboutToStart(ServerAboutToStartEvent e) {
+        loot = TrawlLoot.load();
+        TRACKS.clear();
+        TRAWLED.clear();
+    }
+
+    public static TrawlLoot loot() {
+        return loot;
+    }
+
+    public static void onLevelTick(LevelTickEvent.Post e) {
+        if (!(e.getLevel() instanceof ServerLevel level) || level.getGameTime() % 20 != 7 || loot == null
+                || !ModList.get().isLoaded("sable")) {
+            return;
+        }
+        final java.util.List<TrawlSable.Net> nets = TrawlSable.nets(level);
+        for (TrawlSable.Net net : nets) {
+            step(level, net.vehicle(), net.plot(), net.world(), net.entity());
+        }
+        if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            seen = nets.stream().map(n -> String.format("vehicle %s at %.0f %.0f %.0f: %d stacks caught",
+                    n.vehicle().toString().substring(0, 8), n.world().x, n.world().y, n.world().z,
+                    (int) java.util.stream.IntStream.range(0, n.entity().getContainerSize())
+                            .filter(i -> !n.entity().getItem(i).isEmpty()).count())).toList();
+        }
+        if (level.getGameTime() % 6000 == 7) {
+            prune(level.getGameTime());
+        }
+    }
+
+    // One second of one net; public so the selftest can drive a net without a vehicle.
+    public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be) {
+        final TrawlLoot l = loot;
+        final Track t = TRACKS.computeIfAbsent(vehicle + "@" + plot.asLong(), k -> new Track());
+        final Vec3 before = t.last;
+        t.last = world;
+        if (l == null) {
+            return 0;
+        }
+        if (before == null) {
+            // First sight of this net: the square it starts in counts as being trawled now.
+            final long cell = cellKey(BlockPos.containing(world), l.cell);
+            TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>()).put(cell, level.getGameTime());
+            t.cell = cell;
+            t.fresh = true;
+            return 0;
+        }
+        final double dx = world.x - before.x;
+        final double dz = world.z - before.z;
+        final double dist = Math.sqrt(dx * dx + dz * dz);
+        final BlockPos at = BlockPos.containing(world);
+        if (dist < 0.5 || dist > 60 || be.full() || !(water(level, at) || water(level, at.below()))) {
+            return 0;
+        }
+        final long cell = cellKey(at, l.cell);
+        final long now = level.getGameTime();
+        if (cell != t.cell) {
+            final Map<Long, Long> seen = TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>());
+            final Long when = seen.get(cell);
+            t.cell = cell;
+            t.inCell = 0;
+            t.fresh = when == null || now - when > l.freshTicks;
+            if (t.fresh) {
+                seen.put(cell, now);
+            }
+        }
+        if (!t.fresh) {
+            return 0;
+        }
+        final double counted = Math.max(0, Math.min(dist, 2.0 * l.cell - t.inCell));
+        t.inCell += dist;
+        final Effects fx = RegionSpawning.at(level, at.getX(), at.getZ());
+        double rate = l.catchPerBlock * (fx.hasBoon("fishing_grounds") ? 1.5 : 1.0);
+        double treasure = fx.hasBoon("treasure_tides") ? 2.0 : 1.0;
+        if (maelstrom(at)) {
+            treasure = 3.0;
+        }
+        t.carry += counted * rate;
+        final int catches = (int) t.carry;
+        t.carry -= catches;
+        if (catches == 0) {
+            return 0;
+        }
+        final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, at.getX(), at.getZ());
+        final int water = level.getSeaLevel() - floor;
+        final TrawlLoot.Tier tier = l.tierFor(water);
+        final boolean dredge = at.getY() - floor <= l.dredgeHeight;
+        final RandomSource rand = level.getRandom();
+        int landed = 0;
+        for (int i = 0; i < catches; i++) {
+            final String pool = dredge && rand.nextDouble() < l.dredgeShare ? "seabed"
+                    : TrawlLoot.CATEGORIES[l.category(tier, treasure, rand)];
+            final ItemStack stack = l.roll(pool, tier, level, at, rand);
+            if (stack.isEmpty()) {
+                continue;
+            }
+            if (!be.offer(stack)) {
+                break;
+            }
+            landed++;
+        }
+        return landed;
+    }
+
+    private static boolean maelstrom(BlockPos at) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final SeaRolls seas = WorldgenState.seas();
+        if (g == null || seas == null) {
+            return false;
+        }
+        final AtlasGeometry.Sea sea = g.sea(at.getX(), at.getZ());
+        return sea != null && "maelstrom".equals(seas.roll(sea).type().id());
+    }
+
+    static boolean water(ServerLevel level, BlockPos pos) {
+        if (!level.isLoaded(pos) || level.isOutsideBuildHeight(pos)) {
+            return false;
+        }
+        final LevelChunk chunk = level.getChunkAt(pos);
+        return chunk.getSection(chunk.getSectionIndex(pos.getY()))
+                .getFluidState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15).is(FluidTags.WATER);
+    }
+
+    static long cellKey(BlockPos p, int cell) {
+        return ((long) Math.floorDiv(p.getX(), cell) << 32) ^ (Math.floorDiv(p.getZ(), cell) & 0xFFFFFFFFL);
+    }
+
+    private static void prune(long now) {
+        final TrawlLoot l = loot;
+        if (l == null) {
+            return;
+        }
+        for (Map<Long, Long> seen : TRAWLED.values()) {
+            final Iterator<Map.Entry<Long, Long>> it = seen.entrySet().iterator();
+            while (it.hasNext()) {
+                if (now - it.next().getValue() > l.freshTicks) {
+                    it.remove();
+                }
+            }
+        }
+        TRAWLED.values().removeIf(Map::isEmpty);
+        if (TRACKS.size() > 4096) {
+            TRACKS.clear();
+        }
+    }
+}

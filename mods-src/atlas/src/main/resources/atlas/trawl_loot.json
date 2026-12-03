@@ -1,0 +1,84 @@
+{
+  "_comment": "Trawl net catches (#59). Copy to config/atlas-trawl.json to change them; see TrawlLoot.java. Every block a vehicle travels through water it has not trawled in freshMinutes rolls catchPerBlock for a catch. The catch's category comes from the depth tier of the water under the net (water depth = sea level minus the floor); its item from that category's pool, among entries whose 'from' tier the net has reached. A net within dredgeHeight blocks of the floor takes dredgeShare of its catches from the seabed pool. Entries: item, min, max, weight; optional from (deeps/trench), enchant [lo, hi] levels, damage [lo, hi] as a share of durability used, map (a buried treasure map). Items from mods that are not installed are skipped.",
+  "catchPerBlock": 0.01,
+  "freshMinutes": 30,
+  "cell": 32,
+  "dredgeHeight": 4,
+  "dredgeShare": 0.3,
+  "tiers": {
+    "shallows": {"maxWater": 45, "common": 72, "useful": 24, "treasure": 4, "rare": 0},
+    "deeps": {"maxWater": 95, "common": 55, "useful": 33, "treasure": 10, "rare": 2},
+    "trench": {"maxWater": 999, "common": 40, "useful": 35, "treasure": 20, "rare": 5}
+  },
+  "pools": {
+    "common": [
+      {"item": "minecraft:iron_nugget", "min": 3, "max": 8, "weight": 14},
+      {"item": "minecraft:gold_nugget", "min": 2, "max": 5, "weight": 9},
+      {"item": "minecraft:coal", "min": 2, "max": 4, "weight": 9},
+      {"item": "minecraft:clay_ball", "min": 2, "max": 6, "weight": 7},
+      {"item": "minecraft:ink_sac", "min": 1, "max": 3, "weight": 7},
+      {"item": "minecraft:bone", "min": 1, "max": 3, "weight": 6},
+      {"item": "minecraft:string", "min": 1, "max": 3, "weight": 6},
+      {"item": "minecraft:kelp", "min": 2, "max": 6, "weight": 7},
+      {"item": "minecraft:seagrass", "min": 2, "max": 6, "weight": 5},
+      {"item": "minecraft:sea_pickle", "min": 1, "max": 3, "weight": 5},
+      {"item": "minecraft:copper_ingot", "min": 1, "max": 3, "weight": 5},
+      {"item": "minecraft:sand", "min": 2, "max": 6, "weight": 3},
+      {"item": "minecraft:gravel", "min": 2, "max": 6, "weight": 3},
+      {"item": "minecraft:leather", "min": 1, "max": 2, "weight": 4}
+    ],
+    "useful": [
+      {"item": "minecraft:experience_bottle", "min": 1, "max": 3, "weight": 16},
+      {"item": "minecraft:raw_iron", "min": 1, "max": 3, "weight": 9},
+      {"item": "minecraft:raw_copper", "min": 2, "max": 5, "weight": 6},
+      {"item": "minecraft:raw_gold", "min": 1, "max": 2, "weight": 6},
+      {"item": "minecraft:emerald", "min": 1, "max": 2, "weight": 10},
+      {"item": "minecraft:lapis_lazuli", "min": 2, "max": 5, "weight": 6},
+      {"item": "minecraft:prismarine_shard", "min": 2, "max": 4, "weight": 7},
+      {"item": "minecraft:prismarine_crystals", "min": 1, "max": 3, "weight": 5},
+      {"item": "minecraft:nautilus_shell", "min": 1, "max": 1, "weight": 5},
+      {"item": "minecraft:glow_ink_sac", "min": 1, "max": 2, "weight": 4},
+      {"item": "minecraft:name_tag", "min": 1, "max": 1, "weight": 2},
+      {"item": "minecraft:turtle_scute", "min": 1, "max": 1, "weight": 2},
+      {"item": "minecraft:diamond", "min": 1, "max": 1, "weight": 4, "from": "deeps"},
+      {"item": "atlas:deep_chitin", "min": 1, "max": 2, "weight": 4, "from": "deeps"}
+    ],
+    "treasure": [
+      {"item": "minecraft:book", "min": 1, "max": 1, "weight": 14, "enchant": [5, 20]},
+      {"item": "minecraft:book", "min": 1, "max": 1, "weight": 8, "enchant": [20, 30], "from": "deeps"},
+      {"item": "minecraft:golden_apple", "min": 1, "max": 1, "weight": 12},
+      {"item": "minecraft:map", "min": 1, "max": 1, "weight": 8, "map": true},
+      {"item": "minecraft:sponge", "min": 1, "max": 2, "weight": 6},
+      {"item": "minecraft:trident", "min": 1, "max": 1, "weight": 4, "damage": [0.4, 0.9]},
+      {"item": "minecraft:experience_bottle", "min": 4, "max": 8, "weight": 8},
+      {"item": "minecraft:diamond", "min": 1, "max": 3, "weight": 6},
+      {"item": "thaumaturge:amber", "min": 1, "max": 3, "weight": 5},
+      {"item": "thaumaturge:quicksilver", "min": 1, "max": 2, "weight": 4},
+      {"item": "thaumaturge:loot_bag_common", "min": 1, "max": 1, "weight": 4},
+      {"item": "thaumaturge:loot_bag_uncommon", "min": 1, "max": 1, "weight": 3, "from": "deeps"},
+      {"item": "minecolonies:ancienttome", "min": 1, "max": 1, "weight": 6, "from": "deeps"}
+    ],
+    "rare": [
+      {"item": "minecraft:heart_of_the_sea", "min": 1, "max": 1, "weight": 10},
+      {"item": "minecraft:trident", "min": 1, "max": 1, "weight": 8, "enchant": [20, 30]},
+      {"item": "minecraft:enchanted_golden_apple", "min": 1, "max": 1, "weight": 5},
+      {"item": "minecraft:diamond", "min": 3, "max": 6, "weight": 10},
+      {"item": "minecraft:netherite_scrap", "min": 1, "max": 1, "weight": 4, "from": "trench"},
+      {"item": "minecraft:music_disc_mellohi", "min": 1, "max": 1, "weight": 2},
+      {"item": "thaumaturge:loot_bag_rare", "min": 1, "max": 1, "weight": 5},
+      {"item": "thaumaturge:curio_ancient", "min": 1, "max": 1, "weight": 3, "from": "trench"},
+      {"item": "minecolonies:ancienttome", "min": 2, "max": 3, "weight": 5}
+    ],
+    "seabed": [
+      {"item": "minecraft:raw_iron", "min": 2, "max": 4, "weight": 10},
+      {"item": "minecraft:raw_gold", "min": 1, "max": 3, "weight": 6},
+      {"item": "minecraft:clay_ball", "min": 4, "max": 10, "weight": 8},
+      {"item": "minecraft:gravel", "min": 4, "max": 10, "weight": 6},
+      {"item": "minecraft:nautilus_shell", "min": 1, "max": 2, "weight": 6},
+      {"item": "minecraft:prismarine_crystals", "min": 2, "max": 4, "weight": 6},
+      {"item": "atlas:deep_chitin", "min": 1, "max": 3, "weight": 10, "from": "deeps"},
+      {"item": "minecraft:diamond", "min": 1, "max": 2, "weight": 4, "from": "deeps"},
+      {"item": "minecraft:heart_of_the_sea", "min": 1, "max": 1, "weight": 1, "from": "trench"}
+    ]
+  }
+}

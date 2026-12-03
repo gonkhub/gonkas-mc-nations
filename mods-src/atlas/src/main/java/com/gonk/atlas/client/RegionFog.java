@@ -35,11 +35,30 @@ public final class RegionFog {
         return 0;
     }
 
+    // How dark the water is around the camera (#59): 0 down to DARK_FROM blocks under sea level,
+    // 1 at DARK_FULL and below. The deeps close in; a trench is nearly black.
+    private static final float DARK_FROM = 30;
+    private static final float DARK_FULL = 100;
+
+    static float deepness(ViewportEvent event) {
+        final Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.level.dimension() != net.minecraft.world.level.Level.OVERWORLD) {
+            return 0;
+        }
+        final double below = mc.level.getSeaLevel() - event.getCamera().getPosition().y;
+        return Mth.clamp((float) ((below - DARK_FROM) / (DARK_FULL - DARK_FROM)), 0f, 1f);
+    }
+
     public static void onFog(ViewportEvent.RenderFog event) {
-        // Clear water (#58): twice as far under water.
-        if (event.getType() == FogType.WATER && ClientRegion.boon("clear_water")) {
-            event.setFarPlaneDistance(event.getFarPlaneDistance() * 2);
-            event.setCanceled(true);
+        if (event.getType() == FogType.WATER) {
+            // Clear water (#58): twice as far under water. Deep water (#59): closing in to 20.
+            float far = event.getFarPlaneDistance() * (ClientRegion.boon("clear_water") ? 2 : 1);
+            final float deep = deepness(event);
+            far = Mth.lerp(deep, far, 20f);
+            if (far != event.getFarPlaneDistance()) {
+                event.setFarPlaneDistance(far);
+                event.setCanceled(true);
+            }
             return;
         }
         if (event.getType() != FogType.NONE || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) {
@@ -56,6 +75,15 @@ public final class RegionFog {
     }
 
     public static void onColour(ViewportEvent.ComputeFogColor event) {
+        if (event.getCamera().getFluidInCamera() == FogType.WATER) {
+            final float deep = deepness(event) * 0.85f;
+            if (deep > 0) {
+                event.setRed(Mth.lerp(deep, event.getRed(), 0.01f));
+                event.setGreen(Mth.lerp(deep, event.getGreen(), 0.03f));
+                event.setBlue(Mth.lerp(deep, event.getBlue(), 0.08f));
+            }
+            return;
+        }
         if (strength <= 0.001f || event.getCamera().getFluidInCamera() != FogType.NONE) {
             return;
         }
