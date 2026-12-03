@@ -17,7 +17,13 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- Seas now begin a couple of hundred blocks off every coast, instead of up to 1,500 blocks
+  out around the biggest continents. Water just off a big continent may now take its sea's
+  monsters, weather and effects instead of the nearby land region's.
+- **Trenches are ravines.** The deepest water drops away between steep walls instead of a long
+  slope, and the ravine floors are littered with sunken shipwrecks, ocean ruins and buried
+  caches full of treasure. Trenches already explored keep their shape.
+- Deep Chitin now forms mounds that stand well above the sea floor, easy to spot by lamplight.
 
 
 ## 0.15.0 - 2026-12-03
