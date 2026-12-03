@@ -32,6 +32,17 @@ public final class TrawlNetBlockEntity extends BaseContainerBlockEntity {
 
     // Puts a catch into the net; false (and nothing changed) when it does not fit.
     public boolean offer(ItemStack stack) {
+        int room = 0;
+        for (ItemStack in : items) {
+            if (in.isEmpty()) {
+                room += stack.getMaxStackSize();
+            } else if (ItemStack.isSameItemSameComponents(in, stack)) {
+                room += in.getMaxStackSize() - in.getCount();
+            }
+        }
+        if (room < stack.getCount()) {
+            return false;
+        }
         ItemStack left = stack.copy();
         for (int i = 0; i < items.size() && !left.isEmpty(); i++) {
             final ItemStack in = items.get(i);

@@ -40,8 +40,9 @@ public final class DeepSpawns {
             "cataclysm:deepling_priest,1,1",
             "alexscaves:deep_one_knight,2,1",
             "alexscaves:deep_one_mage,1,1",
-            "minecraft:guardian,3,3",
-            "minecraft:elder_guardian,1,1");
+            // No elder guardian: vanilla makes every one persistent, so each would stay for good
+            // and fatigue every crew passing within 50 blocks.
+            "minecraft:guardian,3,3");
 
     private DeepSpawns() {
     }

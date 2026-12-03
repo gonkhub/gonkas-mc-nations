@@ -199,7 +199,9 @@ public final class WorldgenHooks {
                 r.fluidLevelSpreadNoise(), r.lavaNoise(),
                 DensityFunctions.flatCache(new RegionClimate(r.temperature(), true)),
                 DensityFunctions.flatCache(new RegionClimate(r.vegetation(), false)),
-                r.continents(), r.erosion(), r.depth(), r.ridges(), seaCut(r.initialDensityWithoutJaggedness()),
+                r.continents(), r.erosion(),
+                new SeaDepthShift(r.depth(), DensityFunctions.flatCache(DensityFunctions.cache2d(SeaFloor.INSTANCE))),
+                r.ridges(), seaCut(r.initialDensityWithoutJaggedness()),
                 seaCut(r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
         final boolean veins = s.oreVeinsEnabled() && !AtlasConfig.DISABLE_ORE_VEINS.get();
         ref.bindValue(new NoiseGeneratorSettings(s.noiseSettings(), s.defaultBlock(), s.defaultFluid(),

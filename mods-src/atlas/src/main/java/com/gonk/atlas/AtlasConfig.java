@@ -87,7 +87,9 @@ public final class AtlasConfig {
         SEA_DEPTH = b.comment(
                 "Cut the floor of seas nobody has reached deeper the farther they are from land,",
                 "with rare trenches (#59). Seas with chunks the first time this runs keep their",
-                "floor for good (data/atlas_depth.dat). Only chunks generated afterwards change.")
+                "floor for good (data/atlas_depth.dat). Only chunks generated afterwards change.",
+                "Once a world has used this, never turn it off and never lose atlas_depth.dat: seas",
+                "explored meanwhile would be recorded as shallow beside their deep chunks (walls).")
                 .define("seaDepth", true);
         b.pop();
 

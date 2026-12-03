@@ -26,8 +26,8 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 // Trawl net catches (#59). Once a second, every net aboard a loaded Sable vehicle (TrawlSable):
 //
-//   in water        the net's block, or the one under it, is water (read from the chunk itself:
-//                   Sable hides water inside a hull from ordinary lookups)
+//   in water        the net's block, or the one under it, is world water (read from the chunk
+//                   itself; Sable leaves the sea in place under a hull and only hides it)
 //   distance        how far the net moved sideways since last second; jumps over 60 are teleports
 //   fresh water     the world is cut into `cell`-block squares. Entering a square this vehicle
 //                   trawled within freshMinutes catches nothing while in it, and one visit

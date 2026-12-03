@@ -14,7 +14,8 @@ import java.util.function.Predicate;
 //   a trench sea, far out             a winding canyon down to about Y -44: 105-110 of water
 //
 // The cut also eases in over EDGE_RAMP blocks inside the sea's own border, so a deep sea meets an
-// explored, flat one (or another deep one) along a ridge, never a wall. Home waters never deepen.
+// explored, flat one (or another deep one) along a ridge, never a wall. Home waters never deepen,
+// nor does anything inside the starter continent's zone, and the cut eases in past it the same way.
 //
 // The result is a floor TARGET: terrain above it is removed, nothing is ever added. NONE means
 // leave the column alone.
@@ -52,7 +53,7 @@ public final class SeaDepth {
         if (at == null || at.sea().home() || !deepens.test(at.sea())) {
             return NONE;
         }
-        final double w = weight(s, at.edge());
+        final double w = weight(s, at.edge()) * g.homeFade(x, z, EDGE_RAMP);
         if (w <= 0) {
             return NONE;
         }

@@ -52,7 +52,9 @@ final class TrawlSable {
                 SCANS.put(vehicle.getUniqueId(), scan);
             }
             for (BlockPos plot : scan.nets()) {
-                if (level.getBlockEntity(plot) instanceof TrawlNetBlockEntity be) {
+                // Only a plot chunk that is already loaded: never load one to read a net.
+                final LevelChunk chunk = level.getChunkSource().getChunkNow(plot.getX() >> 4, plot.getZ() >> 4);
+                if (chunk != null && chunk.getBlockEntity(plot) instanceof TrawlNetBlockEntity be && !be.isRemoved()) {
                     out.add(new Net(vehicle.getUniqueId(), plot,
                             vehicle.logicalPose().transformPosition(Vec3.atCenterOf(plot)), be));
                 }

@@ -56,6 +56,12 @@ public final class Pressure {
             s.pressure = 0;
             return;
         }
+        // Never in the grace after joining, respawning or teleporting: a crew logging in aboard a
+        // sunken submarine stands in the trench's water until Sable has loaded the hull around them.
+        if (level.getGameTime() < s.graceUntil) {
+            s.pressure = 0;
+            return;
+        }
         s.pressure++;
         if (s.pressure == 1) {
             p.displayClientMessage(Component.literal("The pressure is crushing you. A diving helmet would hold it off.")

@@ -380,6 +380,14 @@ public final class AtlasGeometry {
         return varied(x, z);
     }
 
+    // 0 anywhere inside the starter continent's zone (which holds home waters and its fading
+    // ring), easing to 1 over `ramp` blocks past it. The keep ring is not a border between sea
+    // cells, so a sea's own edge ramp does not cover it: without this a deepened sea touching home
+    // waters would meet them in a wall (#59).
+    public double homeFade(double x, double z, double ramp) {
+        return smooth((Math.sqrt(x * x + z * z) - zoneRadius) / ramp);
+    }
+
     // The 1.2 layout's own sample, for checking that the starter continent is unchanged.
     public Sample legacySample(double x, double z) {
         return legacy.sample(x, z);

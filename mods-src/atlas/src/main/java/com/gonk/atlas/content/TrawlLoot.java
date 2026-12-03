@@ -179,8 +179,10 @@ public final class TrawlLoot {
     }
 
     // A buried treasure map, as a shipwreck's map chest makes one; plain paper if none is in reach.
+    // A short search (16 chunks) that may point at a known treasure: vanilla's 50-chunk search
+    // skipping known ones is the explorer-map lag spike, and mid-ocean it would search in vain.
     private static ItemStack treasureMap(ServerLevel level, BlockPos at) {
-        final BlockPos found = level.findNearestMapStructure(StructureTags.ON_TREASURE_MAPS, at, 50, true);
+        final BlockPos found = level.findNearestMapStructure(StructureTags.ON_TREASURE_MAPS, at, 16, false);
         if (found == null) {
             return new ItemStack(net.minecraft.world.item.Items.PAPER, 3);
         }

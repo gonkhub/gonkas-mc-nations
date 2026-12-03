@@ -33,6 +33,11 @@ public final class ChitinDepositFeature extends Feature<NoneFeatureConfiguration
         if (sea - origin.getY() < MIN_WATER || !level.getFluidState(origin).is(FluidTags.WATER)) {
             return false;
         }
+        // Only in a sea the depth cut deepened: never in explored seas or home waters, even
+        // where natural terrain happens to run that deep.
+        if (com.gonk.atlas.world.SeaFloor.at(origin.getX(), origin.getZ()) >= com.gonk.atlas.world.SeaFloor.OFF) {
+            return false;
+        }
         final RandomSource rand = ctx.random();
         final BlockState ore = OceanContent.DEEP_CHITIN_ORE.get().defaultBlockState();
         final int r = 2 + rand.nextInt(2);
