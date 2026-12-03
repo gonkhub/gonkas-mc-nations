@@ -515,7 +515,7 @@ public final class AtlasGeometry {
     // HOME WATERS. Every point of the starter continent's zone (keep > 0) and all of sea cell
     // (0, 0) form one sea, the starter continent's home waters: named like any other, never rolled.
     // Between the beach (d 1.05) and the sea is the shelf, which belongs to no region and no sea.
-    // The shelf is about SHELF_BLOCKS wide on every continent (#63): d is measured in units of
+    // The shelf is at most about SHELF_BLOCKS wide on every continent (#63): d is measured in units of
     // the continent's size, so a fixed SEA_D made it ~200 blocks on an islet and ~1,500 on the
     // biggest continents, and players sailed a long way through no sea at all. Never past SEA_D,
     // so a sea only ever grows toward the coast, never loses water it had.

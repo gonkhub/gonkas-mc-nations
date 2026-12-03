@@ -101,29 +101,62 @@ public final class TrenchFeature extends Feature<NoneFeatureConfiguration> {
         final Rotation rotation = Rotation.getRandom(rand);
         final Vec3i size = template.getSize();
         final BlockPos pivot = new BlockPos(size.getX() / 2, 0, size.getZ() / 2);
-        // Settled into the floor: a wreck sinks two blocks, a ruin one.
-        final BlockPos at = origin.offset(-pivot.getX(), wreck ? -2 : -1, -pivot.getZ());
         final int cx = origin.getX() >> 4 << 4;
         final int cz = origin.getZ() >> 4 << 4;
+        // The 3x3 chunks a feature may write, less one block: placing a template also updates the
+        // shape of the blocks just outside it.
         final StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(rotation)
                 .setRotationPivot(pivot).setRandom(rand)
-                .setBoundingBox(new BoundingBox(cx - 16, level.getMinBuildHeight(), cz - 16, cx + 31,
-                        level.getMaxBuildHeight(), cz + 31))
+                .setBoundingBox(new BoundingBox(cx - 15, level.getMinBuildHeight(), cz - 15, cx + 30,
+                        level.getMaxBuildHeight(), cz + 30))
                 .addProcessor(BlockIgnoreProcessor.STRUCTURE_AND_AIR);
         if (!wreck) {
             settings.addProcessor(new BlockRotProcessor(0.85f));
         }
+        // Only on level floor: a footprint across a ravine wall would bury half the wreck in rock
+        // and leave the rest hanging. Settled into the lowest point: a wreck two blocks, a ruin one.
+        final BlockPos start = origin.offset(-pivot.getX(), 0, -pivot.getZ());
+        final BoundingBox foot = template.getBoundingBox(settings, start);
+        int low = Integer.MAX_VALUE;
+        int high = Integer.MIN_VALUE;
+        for (int[] c : new int[][] {{foot.minX(), foot.minZ()}, {foot.maxX(), foot.minZ()}, {foot.minX(), foot.maxZ()},
+                {foot.maxX(), foot.maxZ()}, {origin.getX(), origin.getZ()}}) {
+            final int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG, c[0], c[1]);
+            low = Math.min(low, y);
+            high = Math.max(high, y);
+        }
+        if (high - low > 3) {
+            return cache(level, origin, rand);
+        }
+        final BlockPos at = new BlockPos(start.getX(), low - (wreck ? 2 : 1), start.getZ());
         template.placeInWorld(level, at, at, settings, rand, 2);
         // The template's data markers say where its chests go; ruins also mark drowned, left out.
+        // A shipwreck's chests are part of the template, each one block under its marker; a ruin's
+        // marker is the chest's own place.
+        int stocked = 0;
         for (StructureTemplate.StructureBlockInfo info : template.filterBlocks(at, settings, Blocks.STRUCTURE_BLOCK)) {
-            if (info.nbt() == null || !settings.getBoundingBox().isInside(info.pos())) {
+            if (info.nbt() == null) {
                 continue;
             }
             final String mark = info.nbt().getString("metadata");
-            if (mark.contains("chest")) {
-                chest(level, info.pos(), rand, mark.contains("supply") ? SUPPLY : TREASURE);
+            if (!mark.contains("chest")) {
+                continue;
+            }
+            final ResourceKey<LootTable> table = mark.contains("supply") ? SUPPLY : TREASURE;
+            if (wreck) {
+                final BlockPos below = info.pos().below();
+                if (settings.getBoundingBox().isInside(below)
+                        && level.getBlockEntity(below) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity) {
+                    RandomizableContainer.setBlockEntityLootTable(level, rand, below, table);
+                    stocked++;
+                }
+            } else if (settings.getBoundingBox().isInside(info.pos())) {
+                chest(level, info.pos(), rand, table);
+                stocked++;
             }
         }
+        final int chests = stocked;
+        Atlas.LOGGER.debug("[atlas] trench spoils: {} at {} ({} chests stocked)", id, at, chests);
         return true;
     }
 

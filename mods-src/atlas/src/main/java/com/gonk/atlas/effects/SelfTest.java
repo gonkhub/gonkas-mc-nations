@@ -363,7 +363,7 @@ public final class SelfTest {
                 continue;
             }
             final net.neoforged.neoforge.common.util.FakePlayer p = net.neoforged.neoforge.common.util.FakePlayerFactory
-                    .get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "atlas_selftest_sailor"));
+                    .get(level, new com.mojang.authlib.GameProfile(java.util.UUID.fromString("a7a5e1f0-5ea0-4d15-9c0a-5a11025e1f00"), "atlas_selftest_sailor"));
             p.setPos(a[0], level.getSeaLevel(), a[1]);
             try {
                 final boolean found = com.gonk.atlas.server.Discovery.discoverSea(p, g, s);
