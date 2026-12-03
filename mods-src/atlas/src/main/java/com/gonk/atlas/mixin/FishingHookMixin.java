@@ -32,4 +32,15 @@ public abstract class FishingHookMixin {
 
     @org.spongepowered.asm.mixin.Unique
     private boolean atlas$grounds;
+
+    @org.spongepowered.asm.mixin.Unique
+    private net.minecraft.world.phys.Vec3 atlas$ownerLast;
+
+    // Fishing from a moving ship (#59): the bobber travels with an angler who is aboard something.
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void atlas$followShip(CallbackInfo ci) {
+        final net.minecraft.world.entity.projectile.Projectile self =
+                (net.minecraft.world.entity.projectile.Projectile) (Object) this;
+        atlas$ownerLast = com.gonk.atlas.effects.HookFollow.follow(self, self.getOwner(), atlas$ownerLast);
+    }
 }

@@ -184,7 +184,7 @@ public final class Wanderers {
         return new BlockPos(x, floor + 1 + r.nextInt(Math.max(1, top - floor - 3)), z);
     }
 
-    private static boolean inColony(ServerLevel level, BlockPos pos) {
+    static boolean inColony(ServerLevel level, BlockPos pos) {
         try {
             return com.minecolonies.api.IMinecoloniesAPI.getInstance().getColonyManager()
                     .isCoordinateInAnyColony(level, pos);

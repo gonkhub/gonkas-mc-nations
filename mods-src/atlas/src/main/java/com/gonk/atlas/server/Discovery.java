@@ -32,7 +32,8 @@ public final class Discovery {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0
                 || player.isSpectator() || player.level().dimension() != Level.OVERWORLD
-                || !(player.onGround() || player.isPassenger() || player.isInWater())) {
+                || !(player.onGround() || player.isPassenger() || player.isInWater()
+                        || com.gonk.atlas.effects.HookFollow.aboard(player))) {
             return;
         }
         final AtlasGeometry g = WorldgenState.geometry();
@@ -63,9 +64,10 @@ public final class Discovery {
                 .withStyle(ChatFormatting.GOLD));
     }
 
-    // Seas (#58): the first player on the water there - in a boat or swimming - finds it.
+    // Seas (#58): the first player on the water there - in a boat, swimming, or aboard a ship,
+    // submarine or airship (#59) - finds it.
     private static void sea(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sample s) {
-        if (!player.isPassenger() && !player.isInWater()) {
+        if (!player.isPassenger() && !player.isInWater() && !com.gonk.atlas.effects.HookFollow.aboard(player)) {
             return;
         }
         final AtlasGeometry.Sea sea = g.sea(player.getX(), player.getZ(), s);

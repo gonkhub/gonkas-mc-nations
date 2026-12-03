@@ -13,7 +13,7 @@ import net.minecraft.world.item.ItemStack;
 // Trench pressure on swimmers (#59). Nowhere in the shallows or the deeps: only with more than
 // CRUSH_DEPTH blocks of water over the player's head, which only trenches have. Any diving helmet
 // (Create's copper or netherite, or a modded one with "diving_helmet" in its name) holds it off
-// completely; so does being dry, which is what a submarine is for. Without one it hurts every
+// completely; so does being inside a vehicle's hull, which is what a submarine is for. Without one it hurts every
 // second, harder the longer it lasts. Not affected by region protection: it is the sea, not a
 // hazard roll.
 public final class Pressure {
@@ -25,7 +25,11 @@ public final class Pressure {
 
     // Blocks of water above the player's eyes, counted up to the first non-water block.
     public static int waterAbove(ServerLevel level, ServerPlayer p) {
-        final BlockPos.MutableBlockPos pos = BlockPos.containing(p.getEyePosition()).mutable();
+        return waterAbove(level, BlockPos.containing(p.getEyePosition()));
+    }
+
+    public static int waterAbove(ServerLevel level, BlockPos from) {
+        final BlockPos.MutableBlockPos pos = from.mutable();
         int n = 0;
         while (n < SCAN && level.getFluidState(pos).is(FluidTags.WATER)) {
             n++;
@@ -34,13 +38,21 @@ public final class Pressure {
         return n;
     }
 
+    // Inside a submarine. Sable leaves the sea in the world where a hull sits (it only hides it), so
+    // without this a crew in a dry submarine would be crushed: the hull takes the pressure instead,
+    // and Deep Seas cracks it if its blocks are not rated for the depth (HullTiers).
+    static boolean insideHull(ServerPlayer p) {
+        return net.neoforged.fml.ModList.get().isLoaded("sable") && HookSable.within(p, 0.25);
+    }
+
     public static boolean suited(ServerPlayer p) {
         final ItemStack head = p.getItemBySlot(EquipmentSlot.HEAD);
         return !head.isEmpty() && BuiltInRegistries.ITEM.getKey(head.getItem()).getPath().contains("diving_helmet");
     }
 
     static void tick(ServerPlayer p, ServerLevel level, RegionTicker.State s) {
-        if (p.isCreative() || p.isSpectator() || !p.isAlive() || waterAbove(level, p) <= CRUSH_DEPTH || suited(p)) {
+        if (p.isCreative() || p.isSpectator() || !p.isAlive() || waterAbove(level, p) <= CRUSH_DEPTH || suited(p)
+                || insideHull(p)) {
             s.pressure = 0;
             return;
         }

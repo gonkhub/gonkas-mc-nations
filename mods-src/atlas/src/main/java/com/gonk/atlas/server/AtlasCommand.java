@@ -94,6 +94,17 @@ public final class AtlasCommand {
                 .then(Commands.literal("seas").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("cells", IntegerArgumentType.integer(0, 12))
                                 .executes(c -> seas(c, IntegerArgumentType.getInteger(c, "cells")))))
+                .then(Commands.literal("pressure").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos())
+                                .executes(c -> {
+                                    final BlockPos at = net.minecraft.commands.arguments.coordinates.BlockPosArgument
+                                            .getLoadedBlockPos(c, "pos");
+                                    final int n = com.gonk.atlas.effects.Pressure.waterAbove(c.getSource().getLevel(), at);
+                                    c.getSource().sendSuccess(() -> Component.literal(n + " blocks of water above "
+                                            + at.toShortString() + (n > com.gonk.atlas.effects.Pressure.CRUSH_DEPTH
+                                                    ? " - a swimmer here is crushed" : "")), false);
+                                    return n;
+                                })))
                 .then(Commands.literal("nets").requires(s -> s.hasPermission(2))
                         .executes(c -> {
                             final List<String> nets = com.gonk.atlas.content.TrawlNet.seen();

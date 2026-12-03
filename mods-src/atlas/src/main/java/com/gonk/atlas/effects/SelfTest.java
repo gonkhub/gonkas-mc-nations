@@ -213,7 +213,9 @@ public final class SelfTest {
             out.addAll(seas(level));
             out.addAll(OceanSelfTest.run(level));
 
-            // Scorching: catches fire after 10 exposed seconds, never with a helmet.
+            // Scorching: catches fire after 10 exposed seconds, never with a helmet. Noon, so the test
+            // does not depend on the hour the server happens to be at.
+            level.setDayTime(6000);
             s.effects = with(List.of("scorching"), List.of());
             s.scorch = 0;
             p.clearFire();

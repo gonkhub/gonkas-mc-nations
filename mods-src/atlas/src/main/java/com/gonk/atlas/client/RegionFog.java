@@ -28,8 +28,10 @@ public final class RegionFog {
         if (ClientRegion.hazard("sandstorm") && mc.level.isRaining()) {
             return mc.level.getRainLevel(1.0f);
         }
-        // Sea fog (#58): always there, thicker in rain.
-        if (ClientRegion.hazard("sea_fog")) {
+        // Sea fog (#58): always there, thicker in rain - on the surface. Not in a sealed base or a
+        // submarine far below it (#59).
+        if (ClientRegion.hazard("sea_fog") && mc.gameRenderer.getMainCamera().getPosition().y
+                > mc.level.getSeaLevel() - 12) {
             return 0.75f + 0.25f * mc.level.getRainLevel(1.0f);
         }
         return 0;

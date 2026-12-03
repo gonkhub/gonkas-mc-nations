@@ -21,6 +21,9 @@ public final class AtlasClient {
         });
         NeoForge.EVENT_BUS.addListener(RegionFog::onFog);
         NeoForge.EVENT_BUS.addListener(RegionFog::onColour);
+        // Atmosphere (#59): after the hazard fog and depth darkening, so it recolours their result.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOW, Atmosphere::onColour);
+        NeoForge.EVENT_BUS.addListener(Atmosphere::onTick);
     }
 
     private static void onSetup(FMLClientSetupEvent event) {

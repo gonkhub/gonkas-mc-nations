@@ -224,6 +224,18 @@ final class OceanSelfTest {
         p.baseTick();
         Pressure.tick(p, level, s);
         out.add(check("no pressure 40 blocks down", s.pressure == 0));
+        // A crew inside a sunken vehicle (only when the test world has one, e.g. a hollow iron box
+        // made with /sable assemble and left on a trench floor).
+        final BlockPos hull = net.neoforged.fml.ModList.get().isLoaded("sable") ? HookSableTest.sunkenHull(level) : null;
+        if (hull == null) {
+            out.add("SKIP  crew in a sunken hull (no vehicle under trench water in this world)");
+        } else {
+            s.pressure = 0;
+            p.moveTo(hull.getX() + 0.5, hull.getY(), hull.getZ() + 0.5, 0, 0);
+            Pressure.tick(p, level, s);
+            out.add(check("no pressure inside a sunken hull at " + hull.toShortString() + " ("
+                    + Pressure.waterAbove(level, hull) + " water above)", s.pressure == 0));
+        }
         p.discard();
     }
 

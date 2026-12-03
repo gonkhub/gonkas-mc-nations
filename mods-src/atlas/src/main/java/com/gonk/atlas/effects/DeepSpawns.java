@@ -19,7 +19,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 // DOWN blocks under sea level, swimming or in a submarine) - never around a boat on the surface.
 // Wanderer entries (see Wanderers); mobs from mods that are not installed are skipped. Each second
 // there is a RATE/60 chance of one attempt, 24-48 blocks away, a few blocks off the floor, out of
-// sight of every player, and only while fewer than the entry's max are within 64 blocks.
+// sight of every player, not in lit water (block light 8+, so lamps around a seafloor base keep it
+// clear) or a colony, and only while fewer than the entry's max are within 64 blocks.
 public final class DeepSpawns {
     public static final int DEEPS_WATER = 45;
     public static final int TRENCH_WATER = 95;
@@ -72,7 +73,11 @@ public final class DeepSpawns {
         }
         final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
         final BlockPos pos = new BlockPos(x, floor + 2 + r.nextInt(6), z);
+        // Lit water is claimed water: a seafloor base ringed with lamps is left alone, and so is
+        // anything inside a colony's borders.
         if (!level.getFluidState(pos).is(FluidTags.WATER)
+                || level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos) >= 8
+                || net.neoforged.fml.ModList.get().isLoaded("minecolonies") && Wanderers.inColony(level, pos)
                 || level.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), 20, false) != null
                 || !level.noCollision(entry.type().getSpawnAABB(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5))) {
             return;
