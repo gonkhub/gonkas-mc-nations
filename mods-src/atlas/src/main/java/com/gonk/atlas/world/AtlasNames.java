@@ -212,6 +212,15 @@ public final class AtlasNames extends SavedData {
         return find(seaFinders, continentKey(i, j), f);
     }
 
+    // The selftest's own discovery, undone.
+    public void forgetSeaFinder(int i, int j, java.util.UUID who) {
+        final Finder f = seaFinders.get(continentKey(i, j));
+        if (f != null && f.id().equals(who)) {
+            seaFinders.remove(continentKey(i, j));
+            setDirty();
+        }
+    }
+
     // ---- portals -------------------------------------------------------------------------
 
     public void addPortal(long pos) {

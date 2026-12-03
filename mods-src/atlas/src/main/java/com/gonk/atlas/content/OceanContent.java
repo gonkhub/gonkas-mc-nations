@@ -69,6 +69,8 @@ public final class OceanContent {
 
     public static final DeferredHolder<Feature<?>, ChitinDepositFeature> CHITIN_DEPOSIT = FEATURES.register(
             "chitin_deposit", () -> new ChitinDepositFeature(NoneFeatureConfiguration.CODEC));
+    public static final DeferredHolder<Feature<?>, TrenchFeature> TRENCH_SPOILS = FEATURES.register(
+            "trench_spoils", () -> new TrenchFeature(NoneFeatureConfiguration.CODEC));
 
     public static final DeferredHolder<net.minecraft.world.level.block.entity.BlockEntityType<?>,
             net.minecraft.world.level.block.entity.BlockEntityType<TrawlNetBlockEntity>> TRAWL_NET_ENTITY =

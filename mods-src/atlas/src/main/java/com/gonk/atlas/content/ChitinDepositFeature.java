@@ -14,10 +14,11 @@ import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration;
 
-// A Deep Chitin deposit (#59): a ragged patch of ore set into the sea floor, open to the water so a
-// submarine's lights find it. Only where there is more than MIN_WATER of water over the floor -
-// deeper than a stone hull holds - which only the deep seas cut by SeaDepth have. Explored seas
-// keep their old ~31-block floor, so no deposit ever appears near where anyone has been.
+// A Deep Chitin mound (#59): a rounded hump of dark rock studded with chitin ore, standing 4 to 7
+// blocks proud of the sea floor so a submarine's lights pick it out from a distance. The outside
+// is about a third ore, the inside a sixth. Only where there is more than MIN_WATER of water over
+// the floor - deeper than a stone hull holds - and only in seas the depth cut deepened, so none
+// ever appears in explored seas or home waters.
 public final class ChitinDepositFeature extends Feature<NoneFeatureConfiguration> {
     public static final int MIN_WATER = 50;
 
@@ -33,38 +34,49 @@ public final class ChitinDepositFeature extends Feature<NoneFeatureConfiguration
         if (sea - origin.getY() < MIN_WATER || !level.getFluidState(origin).is(FluidTags.WATER)) {
             return false;
         }
-        // Only in a sea the depth cut deepened: never in explored seas or home waters, even
-        // where natural terrain happens to run that deep.
         if (com.gonk.atlas.world.SeaFloor.at(origin.getX(), origin.getZ()) >= com.gonk.atlas.world.SeaFloor.OFF) {
             return false;
         }
-        final RandomSource rand = ctx.random();
+        return mound(level, origin, ctx.random());
+    }
+
+    // One mound around `origin`, on the floor wherever the floor is deep enough. Also raised among
+    // the wrecks of trench floors (TrenchFeature).
+    static boolean mound(WorldGenLevel level, BlockPos origin, RandomSource rand) {
+        final int sea = level.getSeaLevel();
         final BlockState ore = OceanContent.DEEP_CHITIN_ORE.get().defaultBlockState();
-        final int r = 2 + rand.nextInt(2);
+        final BlockState rock = Blocks.DEEPSLATE.defaultBlockState();
+        final int height = 4 + rand.nextInt(4);
+        final double radius = 2.5 + rand.nextDouble();
         boolean placed = false;
         final BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos();
-        for (int dx = -r; dx <= r; dx++) {
-            for (int dz = -r; dz <= r; dz++) {
-                if (dx * dx + dz * dz > r * r + rand.nextInt(3)) {
+        final int reach = (int) Math.ceil(radius);
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                final double dist = Math.sqrt(dx * dx + dz * dz) + rand.nextDouble() * 0.6;
+                if (dist > radius) {
                     continue;
                 }
+                // A dome: full height in the middle, falling away to one block at the rim.
+                final double t = 1 - dist / radius;
+                final int column = Math.max(1, (int) Math.round(height * Math.sqrt(t)));
                 final int x = origin.getX() + dx;
                 final int z = origin.getZ() + dz;
-                final int top = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z) - 1;
-                if (sea - top < MIN_WATER) {
+                final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR_WG, x, z);
+                if (sea - floor < MIN_WATER) {
                     continue;
                 }
-                for (int depth = 0; depth < 2; depth++) {
-                    if (rand.nextFloat() > (depth == 0 ? 0.75f : 0.35f)) {
-                        continue;
-                    }
-                    p.set(x, top - depth, z);
+                // From one block into the floor, so the mound sits in it rather than on it.
+                for (int y = floor - 1; y < floor + column; y++) {
+                    p.set(x, y, z);
                     final BlockState was = level.getBlockState(p);
-                    if (was.isAir() || !was.getFluidState().isEmpty() || was.is(Blocks.BEDROCK)
-                            || was.is(BlockTags.FEATURES_CANNOT_REPLACE)) {
+                    if (was.is(Blocks.BEDROCK) || was.is(BlockTags.FEATURES_CANNOT_REPLACE)
+                            || !(was.getFluidState().is(FluidTags.WATER) || y < floor)) {
                         continue;
                     }
-                    level.setBlock(p, ore, 2);
+                    final boolean outside = y == floor + column - 1 || dist > radius - 1.2;
+                    final boolean isOre = rand.nextFloat() < (outside ? 0.35f : 0.15f);
+                    level.setBlock(p, isOre ? ore : rock, 2);
                     placed = true;
                 }
             }

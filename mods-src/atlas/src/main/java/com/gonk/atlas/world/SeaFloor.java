@@ -31,7 +31,7 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
         if (g == null || book == null) {
             return OFF;
         }
-        final double y = SeaDepth.floor(g, x, z, book::deepens);
+        final double y = SeaDepth.floor(g, x, z, book::deepens, book::steep);
         return y == SeaDepth.NONE ? OFF : y;
     }
 

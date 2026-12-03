@@ -33,6 +33,7 @@ final class OceanSelfTest {
     static List<String> run(ServerLevel level) {
         final List<String> out = new ArrayList<>();
         hulls(out);
+        shelf(out);
         final AtlasGeometry g = WorldgenState.geometry();
         final DepthBook book = WorldgenState.depth();
         if (g == null || book == null) {
@@ -51,6 +52,61 @@ final class OceanSelfTest {
             out.add("FAIL  ocean exception: " + e);
         }
         return out;
+    }
+
+    // The shelf (#63): walking out from continents in eight directions, how far past the last land
+    // the first sea is. A few hundred blocks at most, on islets and the biggest continents alike.
+    private static void shelf(List<String> out) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null) {
+            return;
+        }
+        int walks = 0;
+        int worst = 0;
+        final List<Integer> gaps = new ArrayList<>();
+        String worstAt = "";
+        for (int i = -4; i <= 4; i++) {
+            for (int j = -4; j <= 4; j++) {
+                final AtlasGeometry.Plate plate = g.plate(i, j);
+                if (!plate.exists()) {
+                    continue;
+                }
+                for (int k = 0; k < 8; k++) {
+                    final double ax = Math.cos(k * Math.PI / 4);
+                    final double az = Math.sin(k * Math.PI / 4);
+                    double coast = Double.NaN;
+                    for (int r = 0; r < 12000; r += 8) {
+                        final double x = plate.cx() + ax * r;
+                        final double z = plate.cz() + az * r;
+                        final AtlasGeometry.Sample s = g.sample(x, z);
+                        if (s.land()) {
+                            coast = r;
+                        } else if (!Double.isNaN(coast) && g.sea(x, z, s) != null) {
+                            final int gap = (int) (r - coast);
+                            walks++;
+                            gaps.add(gap);
+                            if (gap > worst) {
+                                worst = gap;
+                                final double cx = plate.cx() + ax * coast;
+                                final double cz = plate.cz() + az * coast;
+                                final AtlasGeometry.Sample c = g.sample(cx + ax * 16, cz + az * 16);
+                                worstAt = String.format("%.0f %.0f; plate %d,%d a %.0f b %.0f seaD %.3f; past coast"
+                                        + " d %.3f edge %.3f plate %s", x, z, i, j, plate.a(), plate.b(),
+                                        AtlasGeometry.seaD(plate), c.d(), c.edge(),
+                                        c.plate() == null ? "none" : c.plate().i() + "," + c.plate().j());
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        java.util.Collections.sort(gaps);
+        final int median = gaps.isEmpty() ? 0 : gaps.get(gaps.size() / 2);
+        // Measured along rays from the continent's centre, which overstate the shelf where a ray
+        // meets the coast at a slant; the straight-out distance is shorter.
+        out.add((walks > 0 && worst < 1000 ? "PASS  " : "FAIL  ") + "seas start near the coast: median shelf "
+                + median + " blocks, widest " + worst + " over " + walks + " walks (at " + worstAt + ")");
     }
 
     private static void hulls(List<String> out) {
@@ -126,12 +182,14 @@ final class OceanSelfTest {
         int misplaced = 0;
         int walls = 0;
         double steepest = 0;
+        double ravine = 0;
+        final List<String> ravines = new ArrayList<>();
         int[] found = null;
         for (int x = -40000; x <= 40000; x += 800) {
             for (int z = -40000; z <= 40000; z += 800) {
                 final var s = g.sample(x, z);
                 final var sea = g.sea(x, z, s);
-                final double y = SeaDepth.floor(g, x, z, book::deepens);
+                final double y = SeaDepth.floor(g, x, z, book::deepens, book::steep);
                 if (y == SeaDepth.NONE) {
                     continue;
                 }
@@ -142,31 +200,42 @@ final class OceanSelfTest {
                 }
                 if (y < -30) {
                     trenches++;
+                    if (sea != null && book.steep(sea) && ravines.size() < 6 && Math.abs(x) + Math.abs(z) > 30000) {
+                        ravines.add(x + " " + z);
+                    }
                     if (found == null || Math.abs(x) + Math.abs(z) < Math.abs(found[0]) + Math.abs(found[1])) {
                         found = new int[] {x, z};
                     }
                 }
-                // Neighbouring columns: never a wall.
-                final double ny = SeaDepth.floor(g, x + 4, z, book::deepens);
+                // Neighbouring columns: never a wall, except a trench's ravine walls (#64), which
+                // are meant to be steep and are measured on their own.
+                final double ny = SeaDepth.floor(g, x + 4, z, book::deepens, book::steep);
                 final double step = Math.abs((ny == SeaDepth.NONE ? 120 : ny) - Math.min(120, y));
-                steepest = Math.max(steepest, step);
-                walls += step > 16 ? 1 : 0;
+                if (Math.min(y, ny) < -16) {
+                    ravine = Math.max(ravine, step);
+                } else {
+                    steepest = Math.max(steepest, step);
+                    walls += step > 16 ? 1 : 0;
+                }
             }
         }
         out.add(check("sea depth only in unexplored seas away from land (" + cut + " cut points)",
                 cut > 0 && misplaced == 0));
         out.add(check("trenches exist (" + trenches + " points)", trenches > 0));
-        out.add(check(String.format("no cliffs in the cut floor (steepest %.1f blocks per 4)", steepest), walls == 0));
+        out.add(check(String.format("no cliffs in the cut floor outside trenches (steepest %.1f blocks per 4)",
+                steepest), walls == 0));
+        out.add(String.format("INFO  trench walls drop up to %.1f blocks per 4 on the 800-block grid", ravine));
+        out.add("INFO  ravine trench points far out: " + String.join(", ", ravines));
         if (found == null) {
             return null;
         }
         // Walk to the trench's deepest nearby column.
         int bx = found[0];
         int bz = found[1];
-        double best = SeaDepth.floor(g, bx, bz, book::deepens);
+        double best = SeaDepth.floor(g, bx, bz, book::deepens, book::steep);
         for (int dx = -300; dx <= 300; dx += 20) {
             for (int dz = -300; dz <= 300; dz += 20) {
-                final double y = SeaDepth.floor(g, found[0] + dx, found[1] + dz, book::deepens);
+                final double y = SeaDepth.floor(g, found[0] + dx, found[1] + dz, book::deepens, book::steep);
                 if (y < best) {
                     best = y;
                     bx = found[0] + dx;
@@ -188,7 +257,7 @@ final class OceanSelfTest {
             for (int a = 0; a < (r == 0 ? 1 : 8); a++) {
                 final int x = planned[0] + (int) Math.round(r * Math.cos(a * Math.PI / 4));
                 final int z = planned[1] + (int) Math.round(r * Math.sin(a * Math.PI / 4));
-                if (SeaDepth.floor(g, x, z, book::deepens) > -30) {
+                if (SeaDepth.floor(g, x, z, book::deepens, book::steep) > -30) {
                     continue;
                 }
                 level.getChunk(x >> 4, z >> 4);

@@ -92,7 +92,7 @@ public final class Renames {
                 : "Renamed the sea " + old + " to " + after.name());
     }
 
-    static RegionInfo pushSea(MinecraftServer server, AtlasGeometry.Sea sea) {
+    public static RegionInfo pushSea(MinecraftServer server, AtlasGeometry.Sea sea) {
         final RegionInfo info = RegionInfoService.sea(server, sea);
         AtlasNetwork.pushToAll(List.of(info));
         return info;

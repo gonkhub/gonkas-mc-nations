@@ -12,6 +12,8 @@ import java.util.function.Predicate;
 //   d < 1.35 (shelf and near coast)   untouched
 //   1.35 .. 1.75, and open ocean      the deeps, easing down to about Y -4 (+-10): 60-85 of water
 //   a trench sea, far out             a winding canyon down to about Y -44: 105-110 of water
+//                                     (since #64 a ravine with steep walls; trenches already
+//                                     generated keep their broad valley, DepthBook.steep)
 //
 // The cut also eases in over EDGE_RAMP blocks inside the sea's own border, so a deep sea meets an
 // explored, flat one (or another deep one) along a ridge, never a wall. Home waters never deepen,
@@ -33,6 +35,9 @@ public final class SeaDepth {
     static final double EDGE_RAMP = 900;
     // Where the cut starts from: high enough that a weight near 0 removes nothing.
     static final double CEILING = 120;
+    // The ravine's wall begins at this ridge value and reaches the floor RAVINE_WALL later (#64).
+    static final double RAVINE_FROM = 0.962;
+    static final double RAVINE_WALL = 0.01;
     // The share of deep seas that also have a trench.
     public static final double TRENCH_CHANCE = 0.35;
 
@@ -48,6 +53,13 @@ public final class SeaDepth {
     // Floor target Y at (x, z), or NONE. `deepens` says whether a sea is cut at all (not home, not
     // explored before depth); trenches come from the sea's own hash.
     public static double floor(AtlasGeometry g, double x, double z, Predicate<AtlasGeometry.Sea> deepens) {
+        return floor(g, x, z, deepens, sea -> true);
+    }
+
+    // `steep` says whether a sea's trench is the ravine (#64) or the old broad valley, which a sea
+    // whose trench was already generated keeps (DepthBook.steep).
+    public static double floor(AtlasGeometry g, double x, double z, Predicate<AtlasGeometry.Sea> deepens,
+            Predicate<AtlasGeometry.Sea> steep) {
         final AtlasGeometry.Sample s = g.sample(x, z);
         final AtlasGeometry.SeaAt at = g.seaAt(x, z, s);
         if (at == null || at.sea().home() || !deepens.test(at.sea())) {
@@ -61,15 +73,28 @@ public final class SeaDepth {
         final double inv = 1 - w;
         double y = base + (CEILING - base) * inv * inv;
         if (hasTrench(g, at.sea())) {
-            // A ridge line where the trench noise crosses zero, about 180 blocks across.
+            // A ridge line where the trench noise crosses zero. The ravine: a floor a few dozen
+            // blocks across between walls that drop the last 40 blocks over about 15. The old
+            // valley eased down over about 180 blocks.
             final double r = 1 - Math.abs(g.trenchNoise(x / 1800, z / 1800));
-            final double t = smooth((r - 0.93) / 0.07) * w * w;
+            final double t = (steep.test(at.sea()) ? smooth((r - RAVINE_FROM) / RAVINE_WALL)
+                    : smooth((r - 0.93) / 0.07)) * w * w;
             if (t > 0) {
                 final double bottom = TRENCH + 3 * g.depthNoise(x / 90 + 41, z / 90 - 17);
                 y = y + (bottom - y) * t;
             }
         }
         return Math.max(LOWEST, y);
+    }
+
+    // Inside the old valley trench's band (#64): where a broad-valley trench cut the floor at all.
+    public static boolean inValley(AtlasGeometry g, double x, double z) {
+        final AtlasGeometry.Sample s = g.sample(x, z);
+        final AtlasGeometry.SeaAt at = g.seaAt(x, z, s);
+        if (at == null || at.sea().home() || !hasTrench(g, at.sea())) {
+            return false;
+        }
+        return 1 - Math.abs(g.trenchNoise(x / 1800, z / 1800)) > 0.93;
     }
 
     public static boolean hasTrench(AtlasGeometry g, AtlasGeometry.Sea sea) {

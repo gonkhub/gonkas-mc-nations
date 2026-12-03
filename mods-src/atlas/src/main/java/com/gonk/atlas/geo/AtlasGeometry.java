@@ -514,10 +514,21 @@ public final class AtlasGeometry {
     //
     // HOME WATERS. Every point of the starter continent's zone (keep > 0) and all of sea cell
     // (0, 0) form one sea, the starter continent's home waters: named like any other, never rolled.
-    // Between the beach (d 1.05) and SEA_D is the shelf, which belongs to no region and no sea.
+    // Between the beach (d 1.05) and the sea is the shelf, which belongs to no region and no sea.
+    // The shelf is about SHELF_BLOCKS wide on every continent (#63): d is measured in units of
+    // the continent's size, so a fixed SEA_D made it ~200 blocks on an islet and ~1,500 on the
+    // biggest continents, and players sailed a long way through no sea at all. Never past SEA_D,
+    // so a sea only ever grows toward the coast, never loses water it had.
 
     public static final double SEA_D = 1.2;
+    static final double SHELF_BLOCKS = 200;
+    static final double SHELF_MIN_D = 1.05;
     private static final double SEA_CELL = 0.6;
+
+    // Where the sea begins off this continent, in its normalised distance.
+    public static double seaD(Plate plate) {
+        return Math.max(SHELF_MIN_D, Math.min(SEA_D, 1 + SHELF_BLOCKS / Math.max(1, plate.a())));
+    }
 
     public record Sea(int i, int j) {
         public boolean home() {
@@ -530,7 +541,7 @@ public final class AtlasGeometry {
     }
 
     public static boolean atSea(Sample s) {
-        return s.plate() == null || s.d() >= SEA_D || s.edge() < 0.1;
+        return s.plate() == null || s.d() >= seaD(s.plate()) || s.edge() < 0.1;
     }
 
     // The sea at a position, or null on land and the shelf. `s` is sample(x, z).

@@ -70,18 +70,24 @@ public final class Discovery {
         if (!player.isPassenger() && !player.isInWater() && !com.gonk.atlas.effects.HookFollow.aboard(player)) {
             return;
         }
+        discoverSea(player, g, s);
+    }
+
+    // The player afloat at their position finds the sea there, if nobody has. True when they did.
+    public static boolean discoverSea(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sample s) {
         final AtlasGeometry.Sea sea = g.sea(player.getX(), player.getZ(), s);
         if (sea == null || WorldgenState.seas() == null) {
-            return;
+            return false;
         }
         final AtlasNames names = AtlasNames.get(player.server);
         if (!names.findSea(sea.i(), sea.j(), new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName()))) {
-            return;
+            return false;
         }
         final var info = Renames.pushSea(player.server, sea);
         player.sendSystemMessage(Component.literal("You are the first to sail into " + info.name()
                 + ". Open your world map and click the name on its card to rename it.")
                 .withStyle(ChatFormatting.AQUA));
+        return true;
     }
 
     public static void onPortalLit(BlockEvent.PortalSpawnEvent event) {

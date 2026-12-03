@@ -339,6 +339,7 @@ public final class SelfTest {
         out.add(check("home waters exist around spawn (" + home + " points)", home > 0));
         final var origin = g.sample(0, 0);
         out.add(check("spawn's own continent is land, not sea", g.sea(0, 0, origin) == null || !origin.land()));
+        seaDiscovery(out, level, g);
         final List<String> missing = new ArrayList<>();
         for (var t : seas.types()) {
             if (!rolled.contains(t.id())) {
@@ -348,6 +349,36 @@ public final class SelfTest {
         out.add((missing.isEmpty() ? "PASS  " : "INFO  ") + "sea types rolled across 120k x 120k: " + rolled.size()
                 + (missing.isEmpty() ? "" : ", not seen: " + String.join(", ", missing)));
         return out;
+    }
+
+    // A sea is found by the first player afloat in it, and its card then names them, so they can
+    // rename it from the map (#63). Run on an undiscovered sea; the discovery is undone after.
+    private static void seaDiscovery(List<String> out, ServerLevel level, com.gonk.atlas.geo.AtlasGeometry g) {
+        final var names = com.gonk.atlas.world.AtlasNames.get(level.getServer());
+        for (int i = 3; i <= 9; i++) {
+            final double[] a = g.seaAnchor(i, -i);
+            final var s = g.sample(a[0], a[1]);
+            final var sea = g.sea(a[0], a[1], s);
+            if (sea == null || sea.home() || names.seaFinder(sea.i(), sea.j()) != null) {
+                continue;
+            }
+            final net.neoforged.neoforge.common.util.FakePlayer p = net.neoforged.neoforge.common.util.FakePlayerFactory
+                    .get(level, new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "atlas_selftest_sailor"));
+            p.setPos(a[0], level.getSeaLevel(), a[1]);
+            try {
+                final boolean found = com.gonk.atlas.server.Discovery.discoverSea(p, g, s);
+                final var card = com.gonk.atlas.server.RegionInfoService.sea(level.getServer(), sea);
+                out.add(check("a sailor finds an undiscovered sea, and its card names them for renaming",
+                        found && p.getUUID().toString().equals(card.regionFinderId())));
+                out.add(check("the same sea is not found twice",
+                        !com.gonk.atlas.server.Discovery.discoverSea(p, g, s)));
+            } finally {
+                names.forgetSeaFinder(sea.i(), sea.j(), p.getUUID());
+                com.gonk.atlas.server.Renames.pushSea(level.getServer(), sea);
+            }
+            return;
+        }
+        out.add("SKIP  sea discovery: no undiscovered sea found to test");
     }
 
     private static String check(String name, boolean ok) {
