@@ -75,6 +75,23 @@ public final class Names {
         return cap(s.toString()) + " " + nouns[rng.nextInt(nouns.length)];
     }
 
+    // A sea (#58): a proper name plus a noun from its sea type ("Varrow Shoals"), or "Sea".
+    public static String sea(long seed, int i, int j, java.util.List<String> nouns) {
+        for (int attempt = 0; ; attempt++) {
+            final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 23, i, j) ^ Hash.mix(attempt + 7));
+            final StringBuilder s = new StringBuilder();
+            s.append(ONSET[rng.nextInt(ONSET.length)]).append(VOWEL[rng.nextInt(VOWEL.length)])
+                    .append(CODA[rng.nextInt(CODA.length)]);
+            if (rng.nextDouble() < 0.4) {
+                s.append(VOWEL[rng.nextInt(VOWEL.length)]).append(CODA[1 + rng.nextInt(CODA.length - 1)]);
+            }
+            final String noun = nouns.isEmpty() ? "Sea" : nouns.get(rng.nextInt(nouns.size()));
+            if (attempt >= 8 || !blocked(s.toString().toLowerCase())) {
+                return cap(s.toString()) + " " + noun;
+            }
+        }
+    }
+
     private static String[] nouns(String path) {
         final String p = path == null ? "" : path;
         if (has(p, "badlands", "mesa", "canyon")) return new String[] {"Mesas", "Badlands", "Reds"};

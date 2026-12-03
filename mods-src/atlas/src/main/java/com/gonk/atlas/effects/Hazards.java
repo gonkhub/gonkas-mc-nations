@@ -61,6 +61,15 @@ final class Hazards {
                 firstTime(p, s, "freezing_on", "You are freezing. Leather armour, a roof or a fire will warm you.");
             }
         }
+        // Seas (#58). Frigid water freezes like Freezing, but only in the water: a boat, any leather
+        // armour (vanilla's own freeze immunity) or fire resistance stop it.
+        if (e.hasHazard("frigid_water") && inWater(level, p) && !(p.getVehicle() instanceof Boat)
+                && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && p.canFreeze()) {
+            s.freezing = true;
+            if (p.getTicksFrozen() > 40) {
+                firstTime(p, s, "frigid_on", "The water is freezing. Get out, or into a boat.");
+            }
+        }
         if (e.hasHazard("witchwater") && inWater(level, p) && !(p.getVehicle() instanceof Boat)
                 && !p.hasEffect(MobEffects.WATER_BREATHING) && !p.hasEffect(MobEffects.CONDUIT_POWER)) {
             final MobEffectInstance poison = p.getEffect(MobEffects.POISON);
@@ -132,6 +141,13 @@ final class Hazards {
         if (e.hasHazard("ash_fall") && p.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && r.nextInt(300) == 0) {
             p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
             p.displayClientMessage(Component.literal("You cough on the ash").withStyle(ChatFormatting.GRAY), true);
+        }
+        // Poison stops at half a heart, so a sting never kills.
+        if (e.hasHazard("stingers") && !day && inWater(level, p) && !(p.getVehicle() instanceof Boat)
+                && r.nextInt(6) == 0 && !p.hasEffect(MobEffects.POISON)) {
+            p.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
+            level.playSound(null, p.blockPosition(), SoundEvents.PUFFER_FISH_STING, SoundSource.HOSTILE, 0.8f, 1.2f);
+            firstTime(p, s, "stingers_on", "Jellyfish sting in the dark water. A boat keeps you out of reach.");
         }
         if (e.hasHazard("thunderheads") && level.isRaining() && r.nextInt(12) == 0) {
             thunder(p, level, r);

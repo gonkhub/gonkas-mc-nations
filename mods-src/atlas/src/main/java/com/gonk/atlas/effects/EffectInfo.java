@@ -58,6 +58,13 @@ public final class EffectInfo {
         hazard("unending_dusk", Severity.PUNISHING, "Unending Dusk",
                 "Darkness comes in waves and phantoms hunt at any hour.");
         hazard("ender_drift", Severity.PUNISHING, "Ender Drift", "Taking a hit can blink you a few blocks away.");
+        // Seas (#58).
+        hazard("rough_seas", Severity.MILD, "Rough Seas", "Choppy water slows boats down.");
+        hazard("sea_fog", Severity.MILD, "Sea Fog", "Fog lies on the water. You cannot see far.");
+        hazard("stingers", Severity.MEDIUM, "Stingers",
+                "At night, jellyfish sting swimmers (poison). A boat keeps you out of reach.");
+        hazard("frigid_water", Severity.MEDIUM, "Frigid Water",
+                "The water freezes swimmers. A boat, any leather armour or fire resistance keep the cold out.");
 
         boon("geothermal", "Geothermal", "Create boilers get one free level of heat.");
         boon("geothermal_2", "Deep Geothermal", "Create boilers get two free levels of heat.");
@@ -79,6 +86,12 @@ public final class EffectInfo {
         boon("hallowed_ground", "Hallowed Ground", "You slowly heal, all the time.");
         boon("alchemical_springs", "Alchemical Springs",
                 "Potions brewed here last half again as long, wherever they are drunk.");
+        // Seas (#58).
+        boon("clear_water", "Clear Water", "You see much farther under water.");
+        boon("dolphin_waters", "Dolphin Waters", "You swim as fast as a dolphin.");
+        boon("deep_breath", "Deep Breath", "Under water you hold your breath twice as long.");
+        boon("bioluminescence", "Bioluminescence", "At night the water glows: under water you can see in the dark.");
+        boon("treasure_tides", "Treasure Tides", "Fishing brings up more treasure (luck +2).");
     }
 
     private EffectInfo() {

@@ -32,7 +32,7 @@ public final class Discovery {
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % 20 != 0
                 || player.isSpectator() || player.level().dimension() != Level.OVERWORLD
-                || !(player.onGround() || player.isPassenger())) {
+                || !(player.onGround() || player.isPassenger() || player.isInWater())) {
             return;
         }
         final AtlasGeometry g = WorldgenState.geometry();
@@ -41,6 +41,10 @@ public final class Discovery {
         }
         final AtlasGeometry.Sample s = g.sample(player.getX(), player.getZ());
         if (!s.land()) {
+            sea(player, g, s);
+            return;
+        }
+        if (!player.onGround() && !player.isPassenger()) {
             return;
         }
         final AtlasNames names = AtlasNames.get(player.server);
@@ -57,6 +61,25 @@ public final class Discovery {
         player.sendSystemMessage(Component.literal("You are the first to set foot in " + what
                 + ". Open your world map and click the name on its card to rename it.")
                 .withStyle(ChatFormatting.GOLD));
+    }
+
+    // Seas (#58): the first player on the water there - in a boat or swimming - finds it.
+    private static void sea(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sample s) {
+        if (!player.isPassenger() && !player.isInWater()) {
+            return;
+        }
+        final AtlasGeometry.Sea sea = g.sea(player.getX(), player.getZ(), s);
+        if (sea == null || WorldgenState.seas() == null) {
+            return;
+        }
+        final AtlasNames names = AtlasNames.get(player.server);
+        if (!names.findSea(sea.i(), sea.j(), new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName()))) {
+            return;
+        }
+        final var info = Renames.pushSea(player.server, sea);
+        player.sendSystemMessage(Component.literal("You are the first to sail into " + info.name()
+                + ". Open your world map and click the name on its card to rename it.")
+                .withStyle(ChatFormatting.AQUA));
     }
 
     public static void onPortalLit(BlockEvent.PortalSpawnEvent event) {

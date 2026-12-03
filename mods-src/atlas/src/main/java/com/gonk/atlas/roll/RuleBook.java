@@ -197,8 +197,25 @@ public final class RuleBook {
     // Every continent with a chunk on disk within NEAR of it. Reads only region file headers.
     static Set<Long> scan(Path regions, AtlasGeometry geometry) {
         final Set<Long> out = new HashSet<>();
+        final int chunks = forEachChunk(regions, (cx, cz) -> {
+            final AtlasGeometry.Sample s = geometry.sample(cx * 16 + 8, cz * 16 + 8);
+            if (s.plate() != null && s.d() <= NEAR) {
+                out.add(key(s.plate().i(), s.plate().j()));
+            }
+        });
+        Atlas.LOGGER.info("[atlas] {} generated chunks on disk touch {} continents", chunks, out.size());
+        return out;
+    }
+
+    interface ChunkVisitor {
+        void visit(int chunkX, int chunkZ);
+    }
+
+    // Calls `v` for every chunk present in an overworld region file header, at any generation
+    // stage, and returns how many there were. Reads only the headers.
+    static int forEachChunk(Path regions, ChunkVisitor v) {
         if (!Files.isDirectory(regions)) {
-            return out;
+            return 0;
         }
         int chunks = 0;
         try (DirectoryStream<Path> files = Files.newDirectoryStream(regions, "r.*.*.mca")) {
@@ -225,19 +242,13 @@ public final class RuleBook {
                         continue;
                     }
                     chunks++;
-                    final int cx = rx * 32 + (k & 31);
-                    final int cz = rz * 32 + (k >> 5);
-                    final AtlasGeometry.Sample s = geometry.sample(cx * 16 + 8, cz * 16 + 8);
-                    if (s.plate() != null && s.d() <= NEAR) {
-                        out.add(key(s.plate().i(), s.plate().j()));
-                    }
+                    v.visit(rx * 32 + (k & 31), rz * 32 + (k >> 5));
                 }
             }
         } catch (IOException e) {
             throw new IllegalStateException("[atlas] could not read the region files in " + regions
-                    + " - refusing to start rather than leave a visited continent unfrozen", e);
+                    + " - refusing to start rather than leave a visited place unfrozen", e);
         }
-        Atlas.LOGGER.info("[atlas] {} generated chunks on disk touch {} continents", chunks, out.size());
-        return out;
+        return chunks;
     }
 }

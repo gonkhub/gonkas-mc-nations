@@ -67,6 +67,78 @@ public final class Renames {
                 : "Renamed the " + kind + " " + old + " to " + now);
     }
 
+    // A sea's rename (#58), name == null resets it. The same rules as a region's, checked against
+    // every renamed sea and the generated names of the seas around this one.
+    public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea, String name,
+            String who) {
+        final String old = RegionInfoService.sea(server, sea).name();
+        if (name != null) {
+            name = clean(name);
+            String problem = basic(name);
+            if (problem == null) {
+                problem = seaClash(server, g, sea, name);
+            }
+            if (problem != null) {
+                return new Result(false, problem);
+            }
+            if (name.equals(old)) {
+                return new Result(false, "The sea is already called " + old);
+            }
+        }
+        AtlasNames.get(server).setSea(sea.i(), sea.j(), name);
+        final RegionInfo after = pushSea(server, sea);
+        Atlas.LOGGER.info("{} renamed sea {} (cell {},{}) to {}", who, old, sea.i(), sea.j(), after.name());
+        return new Result(true, name == null ? "The sea " + old + " is back to its generated name, " + after.name()
+                : "Renamed the sea " + old + " to " + after.name());
+    }
+
+    static RegionInfo pushSea(MinecraftServer server, AtlasGeometry.Sea sea) {
+        final RegionInfo info = RegionInfoService.sea(server, sea);
+        AtlasNetwork.pushToAll(List.of(info));
+        return info;
+    }
+
+    private static String seaClash(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea, String name) {
+        final AtlasNames names = AtlasNames.get(server);
+        for (var e : names.seas().entrySet()) {
+            if (!e.getKey().equals(AtlasNames.continentKey(sea.i(), sea.j())) && e.getValue().equalsIgnoreCase(name)) {
+                return "Another sea is already called " + e.getValue();
+            }
+        }
+        for (int i = sea.i() - CLASH_PLATES; i <= sea.i() + CLASH_PLATES; i++) {
+            for (int j = sea.j() - CLASH_PLATES; j <= sea.j() + CLASH_PLATES; j++) {
+                if ((i == sea.i() && j == sea.j()) || names.sea(i, j) != null) {
+                    continue;
+                }
+                if (RegionInfoService.generatedSea(server, new AtlasGeometry.Sea(i, j)).name().equalsIgnoreCase(name)) {
+                    return "Another sea is already called " + name;
+                }
+            }
+        }
+        return null;
+    }
+
+    // The checks every name goes through, whatever it names: null when fine.
+    private static String basic(String name) {
+        if (name.isEmpty()) {
+            return "A name cannot be empty";
+        }
+        if (name.length() > MAX_NAME) {
+            return "That name is " + name.length() + " characters; the most is " + MAX_NAME;
+        }
+        if (!Character.isLetter(name.codePointAt(0))) {
+            return "A name has to start with a letter";
+        }
+        for (int k = 0; k < name.length(); k++) {
+            final char ch = name.charAt(k);
+            if (!allowed(ch)) {
+                return "A name can only use letters, digits, spaces, apostrophes, hyphens and full stops (not '"
+                        + ch + "')";
+            }
+        }
+        return null;
+    }
+
     // Sends every online player the plate's infos again - all regions when `region` is -1, as a
     // continent's name and finder sit in each of them. Returns the first info sent.
     static RegionInfo pushPlate(MinecraftServer server, AtlasGeometry.Plate plate, int region) {
@@ -86,21 +158,9 @@ public final class Renames {
     // continent or any renamed region). Case-insensitive, so "Kaldria" and "kaldria" clash.
     public static String problem(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Plate plate, int region,
             boolean continent, String name) {
-        if (name.isEmpty()) {
-            return "A name cannot be empty";
-        }
-        if (name.length() > MAX_NAME) {
-            return "That name is " + name.length() + " characters; the most is " + MAX_NAME;
-        }
-        if (!Character.isLetter(name.codePointAt(0))) {
-            return "A name has to start with a letter";
-        }
-        for (int k = 0; k < name.length(); k++) {
-            final char ch = name.charAt(k);
-            if (!allowed(ch)) {
-                return "A name can only use letters, digits, spaces, apostrophes, hyphens and full stops (not '"
-                        + ch + "')";
-            }
+        final String basic = basic(name);
+        if (basic != null) {
+            return basic;
         }
         final AtlasNames names = AtlasNames.get(server);
         if (continent) {

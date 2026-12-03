@@ -111,6 +111,8 @@ public final class AtlasGeometry {
     private final Noise warpZ3;
     private final Noise regionWarpU;
     private final Noise regionWarpV;
+    private final Noise seaWarpX;
+    private final Noise seaWarpZ;
     private final ConcurrentHashMap<Long, Body> proposals = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Plate> plates = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Body[]> tiles = new ConcurrentHashMap<>();
@@ -134,6 +136,8 @@ public final class AtlasGeometry {
         this.warpZ3 = new Noise(Hash.of(seed, 208));
         this.regionWarpU = new Noise(Hash.of(seed, 205));
         this.regionWarpV = new Noise(Hash.of(seed, 206));
+        this.seaWarpX = new Noise(Hash.of(seed, 209));
+        this.seaWarpZ = new Noise(Hash.of(seed, 210));
     }
 
     // ---- plates -----------------------------------------------------------------------
@@ -478,6 +482,116 @@ public final class AtlasGeometry {
             }
         }
         return out.toArray(new Body[0]);
+    }
+
+    // ---- seas (#58) -------------------------------------------------------------------
+    //
+    // Water past a continent's coastal shelf (d >= SEA_D, or open ocean with no plate at all)
+    // belongs to a SEA. Seas are a warped Voronoi over a jittered grid SEA_CELL of plateSpacing
+    // across, independent of the continents, so one sea can wash several coasts and an ocean
+    // crossing passes through two or three of them. A sea is addressed by its grid cell (i, j).
+    //
+    // HOME WATERS. Every point of the starter continent's zone (keep > 0) and all of sea cell
+    // (0, 0) form one sea, the starter continent's home waters: named like any other, never rolled.
+    // Between the beach (d 1.05) and SEA_D is the shelf, which belongs to no region and no sea.
+
+    public static final double SEA_D = 1.2;
+    private static final double SEA_CELL = 0.6;
+
+    public record Sea(int i, int j) {
+        public boolean home() {
+            return i == 0 && j == 0;
+        }
+    }
+
+    public int seaCell() {
+        return Math.max(2000, (int) Math.round(spacing * SEA_CELL));
+    }
+
+    public static boolean atSea(Sample s) {
+        return s.plate() == null || s.d() >= SEA_D || s.edge() < 0.1;
+    }
+
+    // The sea at a position, or null on land and the shelf. `s` is sample(x, z).
+    public Sea sea(double x, double z, Sample s) {
+        if (!atSea(s)) {
+            return null;
+        }
+        if (s.keep() > 0) {
+            return HOME;
+        }
+        final int c = seaCell();
+        final double wx = x + 0.22 * c * seaWarpX.sample(x / (c * 0.45), z / (c * 0.45));
+        final double wz = z + 0.22 * c * seaWarpZ.sample(x / (c * 0.45), z / (c * 0.45));
+        final int ci = (int) Math.floor(wx / c);
+        final int cj = (int) Math.floor(wz / c);
+        int bi = ci;
+        int bj = cj;
+        double best = Double.MAX_VALUE;
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                final double sx = seaX(ci + di, cj + dj);
+                final double sz = seaZ(ci + di, cj + dj);
+                final double dd = (wx - sx) * (wx - sx) + (wz - sz) * (wz - sz);
+                if (dd < best) {
+                    best = dd;
+                    bi = ci + di;
+                    bj = cj + dj;
+                }
+            }
+        }
+        return bi == 0 && bj == 0 ? HOME : new Sea(bi, bj);
+    }
+
+    public Sea sea(double x, double z) {
+        return sea(x, z, sample(x, z));
+    }
+
+    private static final Sea HOME = new Sea(0, 0);
+
+    // A point of open water that belongs to the sea: where its name sits on the map, and where its
+    // climate and enemy levels are read. The seed point when that is open water of this sea, else
+    // the first such point on rings around it; the seed point if none (a sea almost all land).
+    public double[] seaAnchor(int i, int j) {
+        return anchors.computeIfAbsent(key(i, j), k -> findAnchor(i, j));
+    }
+
+    private double[] findAnchor(int i, int j) {
+        final double x0 = seaX(i, j);
+        final double z0 = seaZ(i, j);
+        if (ownSea(x0, z0, i, j)) {
+            return new double[] {x0, z0};
+        }
+        final int c = seaCell();
+        for (double r = 0.08; r <= 0.5; r += 0.06) {
+            for (int a = 0; a < 12; a++) {
+                final double ang = a * Math.PI / 6 + r * 7;
+                final double x = x0 + Math.cos(ang) * r * c;
+                final double z = z0 + Math.sin(ang) * r * c;
+                if (ownSea(x, z, i, j)) {
+                    return new double[] {x, z};
+                }
+            }
+        }
+        return new double[] {x0, z0};
+    }
+
+    // Open water (not the shelf) of sea (i, j), a little way out from any coast.
+    private boolean ownSea(double x, double z, int i, int j) {
+        final Sample s = sample(x, z);
+        final Sea sea = sea(x, z, s);
+        return sea != null && sea.i() == i && sea.j() == j && (s.plate() == null || s.d() > 1.35);
+    }
+
+    private final ConcurrentHashMap<Long, double[]> anchors = new ConcurrentHashMap<>();
+
+    // A sea's seed point: the Voronoi site its cell is cut around.
+    public double seaX(int i, int j) {
+        return (i + 0.15 + 0.7 * Hash.unit(Hash.of(seed, 21, i, j))) * seaCell();
+    }
+
+    public double seaZ(int i, int j) {
+        return (j + 0.15 + 0.7 * Hash.unit(Hash.of(seed, 22, i, j))) * seaCell();
     }
 
     private int regionOf(Plate p, double u, double v) {

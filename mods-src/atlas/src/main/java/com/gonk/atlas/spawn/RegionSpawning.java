@@ -3,6 +3,7 @@ package com.gonk.atlas.spawn;
 import com.gonk.atlas.geo.AtlasGeometry;
 import com.gonk.atlas.roll.Effects;
 import com.gonk.atlas.roll.RegionRolls;
+import com.gonk.atlas.roll.SeaRolls;
 import com.gonk.atlas.world.RegionLookup;
 import com.gonk.atlas.world.WorldgenState;
 
@@ -37,7 +38,13 @@ public final class RegionSpawning {
             return Effects.NONE;
         }
         final AtlasGeometry.Sample s = RegionLookup.chunk(g, x >> 4, z >> 4);
-        return s.plate() == null ? Effects.NONE : rolls.roll(s.plate(), s.region()).effects();
+        if (!AtlasGeometry.atSea(s)) {
+            return rolls.roll(s.plate(), s.region()).effects();
+        }
+        // Open water past the shelf belongs to a sea (#58).
+        final AtlasGeometry.Sea sea = RegionLookup.sea(g, x >> 4, z >> 4);
+        final SeaRolls seas = WorldgenState.seas();
+        return sea == null || seas == null ? Effects.NONE : seas.roll(sea).effects();
     }
 
     public static double monsterCap(ServerLevel level, ChunkPos pos) {

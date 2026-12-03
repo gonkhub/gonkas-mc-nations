@@ -108,11 +108,16 @@ public final class RegionTicker {
         long key = Long.MIN_VALUE + 1;
         Effects effects = Effects.NONE;
         AtlasGeometry.Sample sample = null;
+        AtlasGeometry.Sea sea = null;
         if (g != null && rolls != null && level.dimension() == Level.OVERWORLD) {
             sample = g.sample(p.getX(), p.getZ());
             if (sample.plate() != null && sample.d() < 1.05) {
                 key = ((long) sample.plate().i() << 40) ^ ((long) sample.plate().j() << 8) ^ sample.region();
                 effects = rolls.roll(sample.plate(), sample.region()).effects();
+            } else if ((sea = g.sea(p.getX(), p.getZ(), sample)) != null && WorldgenState.seas() != null) {
+                // At sea (#58): the sea's roll, keyed apart from every region.
+                key = com.gonk.atlas.geo.Hash.of(0x5EA, sea.i(), sea.j());
+                effects = WorldgenState.seas().roll(sea).effects();
             }
         }
         if (key == s.regionKey) {
@@ -122,7 +127,8 @@ public final class RegionTicker {
         s.regionKey = key;
         s.effects = effects;
         s.regionName = sample != null && sample.plate() != null && sample.d() < 1.05
-                ? RegionInfoService.info(p.server, sample.plate(), sample.region()).name() : "";
+                ? RegionInfoService.info(p.server, sample.plate(), sample.region()).name()
+                : sea != null && WorldgenState.seas() != null ? RegionInfoService.sea(p.server, sea).name() : "";
         s.freezing = false;
         s.scorch = 0;
         Boons.changed(p, before, effects);

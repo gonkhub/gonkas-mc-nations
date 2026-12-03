@@ -2,6 +2,7 @@ package com.gonk.atlas.world;
 
 import com.gonk.atlas.geo.AtlasGeometry;
 import com.gonk.atlas.roll.RegionRolls;
+import com.gonk.atlas.roll.SeaRolls;
 
 // The running server's atlas. Set at ServerAboutToStart (before any level or RandomState exists)
 // and cleared when the server stops, so a singleplayer world never sees the previous world's
@@ -9,6 +10,7 @@ import com.gonk.atlas.roll.RegionRolls;
 public final class WorldgenState {
     private static volatile AtlasGeometry geometry;
     private static volatile RegionRolls rolls;
+    private static volatile SeaRolls seas;
 
     private WorldgenState() {
     }
@@ -21,13 +23,19 @@ public final class WorldgenState {
         return rolls;
     }
 
-    static void set(AtlasGeometry g, RegionRolls r) {
+    public static SeaRolls seas() {
+        return seas;
+    }
+
+    static void set(AtlasGeometry g, RegionRolls r, SeaRolls s) {
         geometry = g;
         rolls = r;
+        seas = s;
     }
 
     static void clear() {
         geometry = null;
         rolls = null;
+        seas = null;
     }
 }

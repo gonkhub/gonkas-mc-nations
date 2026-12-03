@@ -131,10 +131,11 @@ final class RegionTab {
         final List<Section> sections = sections(info);
         final List<Line> lines = lines(info);
         final String title = info.name();
-        // A preset region says so under its name: "Varrow, Great Desert (Rare)".
-        final String sub = info.preset().isEmpty() ? info.continent()
+        // A preset region says so under its name: "Varrow, Great Desert (Rare)". A sea (#58) gives its
+        // type and water instead: "Fishing Banks (Common), warm water".
+        final String sub = info.sea() ? seaLine(info) : info.preset().isEmpty() ? info.continent()
                 : info.continent() + ", " + info.preset() + " (" + info.tier() + ")";
-        final String legend = "abundant in this region";
+        final String legend = info.sea() ? "" : "abundant in this region";
 
         int contentW = Math.max(ITEMS_PER_ROW * ITEM_STRIDE, MOBS_PER_ROW * MOB_STRIDE);
         for (Line l : lines) {
@@ -216,8 +217,10 @@ final class RegionTab {
 
         // Legend: the frame, then what it means.
         final int ly = y + ch - 11;
-        gg.renderOutline(x + PAD, ly, 8, 8, GREEN);
-        gg.drawString(font, legend, x + PAD + 12, ly, 0xFF8A8A8A, false);
+        if (!legend.isEmpty()) {
+            gg.renderOutline(x + PAD, ly, 8, 8, GREEN);
+            gg.drawString(font, legend, x + PAD + 12, ly, 0xFF8A8A8A, false);
+        }
         gg.pose().popPose();
 
         if (hovered != null) {
@@ -262,11 +265,21 @@ final class RegionTab {
         }
     }
 
+    private static String seaLine(RegionInfo info) {
+        if (info.tier().isEmpty()) {
+            return info.preset();
+        }
+        return info.preset() + " (" + info.tier() + ")" + (info.kind().isEmpty() ? "" : ", "
+                + info.kind().toLowerCase() + " water");
+    }
+
     private static List<Section> sections(RegionInfo info) {
         final List<Section> out = new ArrayList<>();
         final List<Entry> ores = new ArrayList<>();
-        // The region's stone leads the ore row, never framed.
-        ores.add(item(info.stone().isEmpty() ? "minecraft:stone" : info.stone(), false));
+        // The region's stone leads the ore row, never framed. Seas have neither.
+        if (!info.sea()) {
+            ores.add(item(info.stone().isEmpty() ? "minecraft:stone" : info.stone(), false));
+        }
         info.ores().forEach(e -> ores.add(item(e.id(), e.abundant())));
         add(out, "Stone & ores", ores, false);
         final List<Entry> plants = new ArrayList<>();

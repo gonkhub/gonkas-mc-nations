@@ -240,6 +240,12 @@ public final class AtlasNetwork {
         }
         final List<RegionInfo> out = new ArrayList<>();
         for (int k = 0; k + 2 < triples.length && out.size() < MAX_REQUEST; k += 3) {
+            if (triples[k + 2] == RegionInfo.SEA) {
+                if (WorldgenState.seas() != null) {
+                    out.add(RegionInfoService.sea(player.server, new AtlasGeometry.Sea(triples[k], triples[k + 1])));
+                }
+                continue;
+            }
             final AtlasGeometry.Plate plate = g.plate(triples[k], triples[k + 1]);
             final int region = triples[k + 2];
             if (plate.exists() && region >= 0 && region < plate.regionCount()) {
@@ -249,6 +255,16 @@ public final class AtlasNetwork {
         if (!out.isEmpty()) {
             PacketDistributor.sendToPlayer(player, new Infos(List.copyOf(out)));
         }
+    }
+
+    private static void renameSea(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sea sea, String name) {
+        final AtlasNames.Finder finder = AtlasNames.get(player.server).seaFinder(sea.i(), sea.j());
+        if (finder == null || !finder.id().equals(player.getUUID())) {
+            PacketDistributor.sendToPlayer(player, new Notice(false, "Only the first player to sail there can rename it"));
+            return;
+        }
+        final Renames.Result r = Renames.applySea(player.server, g, sea, name, player.getGameProfile().getName());
+        PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
 
     private static void stats(ServerPlayer player, StatsRequest p) {
@@ -262,6 +278,10 @@ public final class AtlasNetwork {
     private static void rename(ServerPlayer player, Rename p) {
         final AtlasGeometry g = WorldgenState.geometry();
         if (g == null) {
+            return;
+        }
+        if (!p.continent && p.region == RegionInfo.SEA) {
+            renameSea(player, g, new AtlasGeometry.Sea(p.i, p.j), p.name);
             return;
         }
         final AtlasGeometry.Plate plate = g.plate(p.i, p.j);

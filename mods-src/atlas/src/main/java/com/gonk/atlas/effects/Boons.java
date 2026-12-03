@@ -7,6 +7,8 @@ import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -40,6 +42,8 @@ final class Boons {
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         set(p, Attributes.BLOCK_BREAK_SPEED, after.hasBoon("brittle_stone"), 0.3,
                 AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        // Treasure tides (#58): fishing loot reads the player's luck.
+        set(p, Attributes.LUCK, after.hasBoon("treasure_tides"), 2, AttributeModifier.Operation.ADD_VALUE);
         if (!after.hasBoon("tailwinds") && p.getVehicle() instanceof AbstractHorse horse) {
             horseSpeed(horse, false);
         }
@@ -76,6 +80,20 @@ final class Boons {
         }
         if (e.boons().isEmpty()) {
             return;
+        }
+        // Sea boons (#58). Effects are hidden (no particles) and long enough that night vision never
+        // flickers; they simply run out a few seconds after leaving the water or the sea.
+        if (e.hasBoon("dolphin_waters") && p.isInWater()) {
+            p.addEffect(new MobEffectInstance(MobEffects.DOLPHINS_GRACE, 60, 0, true, false, true));
+        }
+        if (e.hasBoon("deep_breath") && p.isUnderWater() && p.getAirSupply() < p.getMaxAirSupply()) {
+            p.setAirSupply(Math.min(p.getMaxAirSupply(), p.getAirSupply() + 10));
+        }
+        if (e.hasBoon("bioluminescence") && p.isUnderWater() && !Hazards.day(level)) {
+            final MobEffectInstance nv = p.getEffect(MobEffects.NIGHT_VISION);
+            if (nv == null || nv.getDuration() < 240) {
+                p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 300, 0, true, false, true));
+            }
         }
         // Half a heart every 30 seconds, always: slow, but it never stops.
         if (e.hasBoon("hallowed_ground") && s.seconds % 30 == 0 && p.getHealth() < p.getMaxHealth() && p.isAlive()) {

@@ -22,6 +22,9 @@ import com.gonk.atlas.roll.RegionPresets;
 import com.gonk.atlas.roll.RegionRolls;
 import com.gonk.atlas.roll.RuleBook;
 import com.gonk.atlas.roll.RuleSet;
+import com.gonk.atlas.roll.SeaBook;
+import com.gonk.atlas.roll.SeaRolls;
+import com.gonk.atlas.server.SeaClimate;
 
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
@@ -126,7 +129,10 @@ public final class WorldgenHooks {
         final RuleBook book = RuleBook.open(server, geometry, current,
                 () -> RuleSet.fromConfig(RuleSet.LEGACY, RegionPresets.legacyText()));
         final RegionRolls rolls = RegionRolls.build(seed, placed::containsKey, configured::containsKey, book);
-        WorldgenState.set(geometry, rolls);
+        // Seas (#58): their own freeze book, their climate read from the overworld once it exists.
+        final SeaBook seaBook = SeaBook.open(server, geometry, SeaRolls.currentText());
+        final SeaRolls seas = SeaRolls.build(seed, (i, j) -> SeaClimate.band(server, geometry, i, j), seaBook);
+        WorldgenState.set(geometry, rolls, seas);
 
         wrapContinents(access);
         wrapClimate(access);

@@ -28,10 +28,20 @@ public final class RegionFog {
         if (ClientRegion.hazard("sandstorm") && mc.level.isRaining()) {
             return mc.level.getRainLevel(1.0f);
         }
+        // Sea fog (#58): always there, thicker in rain.
+        if (ClientRegion.hazard("sea_fog")) {
+            return 0.75f + 0.25f * mc.level.getRainLevel(1.0f);
+        }
         return 0;
     }
 
     public static void onFog(ViewportEvent.RenderFog event) {
+        // Clear water (#58): twice as far under water.
+        if (event.getType() == FogType.WATER && ClientRegion.boon("clear_water")) {
+            event.setFarPlaneDistance(event.getFarPlaneDistance() * 2);
+            event.setCanceled(true);
+            return;
+        }
         if (event.getType() != FogType.NONE || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) {
             return;
         }
@@ -46,13 +56,14 @@ public final class RegionFog {
     }
 
     public static void onColour(ViewportEvent.ComputeFogColor event) {
-        if (strength <= 0.001f) {
+        if (strength <= 0.001f || event.getCamera().getFluidInCamera() != FogType.NONE) {
             return;
         }
         final boolean ash = ClientRegion.hazard("ash_fall");
-        final float r = ash ? 0.35f : 0.80f;
-        final float g = ash ? 0.33f : 0.68f;
-        final float b = ash ? 0.32f : 0.45f;
+        final boolean fog = !ash && ClientRegion.hazard("sea_fog");
+        final float r = ash ? 0.35f : fog ? 0.62f : 0.80f;
+        final float g = ash ? 0.33f : fog ? 0.68f : 0.68f;
+        final float b = ash ? 0.32f : fog ? 0.72f : 0.45f;
         event.setRed(Mth.lerp(strength, event.getRed(), r));
         event.setGreen(Mth.lerp(strength, event.getGreen(), g));
         event.setBlue(Mth.lerp(strength, event.getBlue(), b));

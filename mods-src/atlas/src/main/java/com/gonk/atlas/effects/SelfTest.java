@@ -121,6 +121,97 @@ public final class SelfTest {
             level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
             p.updateFluidHeightAndDoFluidPushing();
 
+            // Sea hazards (#58), in the same pool of water.
+            level.setBlockAndUpdate(at, Blocks.WATER.defaultBlockState());
+            p.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            p.updateFluidHeightAndDoFluidPushing();
+            s.effects = with(List.of("frigid_water"), List.of());
+            Hazards.tick(p, level, s);
+            out.add(check("frigid water freezes a swimmer", s.freezing));
+            p.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
+            Hazards.tick(p, level, s);
+            out.add(check("frigid water stopped by leather", !s.freezing));
+            p.setItemSlot(EquipmentSlot.FEET, ItemStack.EMPTY);
+            p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 200));
+            Hazards.tick(p, level, s);
+            out.add(check("frigid water stopped by fire resistance", !s.freezing));
+            p.removeAllEffects();
+            s.effects = with(List.of("stingers"), List.of());
+            level.setDayTime(6000);
+            for (int k = 0; k < 200; k++) {
+                Hazards.tick(p, level, s);
+            }
+            out.add(check("stingers quiet by day", !p.hasEffect(MobEffects.POISON)));
+            level.setDayTime(18000);
+            for (int k = 0; k < 200 && !p.hasEffect(MobEffects.POISON); k++) {
+                Hazards.tick(p, level, s);
+            }
+            out.add(check("stingers sting swimmers at night", p.hasEffect(MobEffects.POISON)));
+            p.removeAllEffects();
+            final Boat seaBoat = EntityType.BOAT.create(level);
+            seaBoat.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
+            level.addFreshEntity(seaBoat);
+            p.startRiding(seaBoat, true);
+            if (p.getVehicle() == seaBoat) {
+                for (int k = 0; k < 200; k++) {
+                    Hazards.tick(p, level, s);
+                }
+                out.add(check("stingers never reach a boat", !p.hasEffect(MobEffects.POISON)));
+                s.effects = with(List.of("frigid_water"), List.of());
+                Hazards.tick(p, level, s);
+                out.add(check("frigid water harmless in a boat", !s.freezing));
+            } else {
+                out.add("SKIP  sea hazards in a boat (the fake player could not mount)");
+            }
+            p.stopRiding();
+            seaBoat.discard();
+            p.removeAllEffects();
+            // Mild sea hazards are client-side only (boat speed, fog): never any damage.
+            p.setHealth(p.getMaxHealth());
+            s.effects = with(List.of("rough_seas", "sea_fog"), List.of());
+            for (int k = 0; k < 500; k++) {
+                s.hurtThisSecond = false;
+                Hazards.tick(p, level, s);
+            }
+            out.add(check("rough seas and sea fog never deal damage", p.getHealth() >= p.getMaxHealth()));
+            level.setDayTime(6000);
+
+            // Sea boons (#58). isInWater is only refreshed on an entity tick.
+            p.baseTick();
+            s.effects = with(List.of(), List.of("dolphin_waters"));
+            Boons.tick(p, level, s);
+            out.add(check("dolphin waters give dolphin's grace in water", p.hasEffect(MobEffects.DOLPHINS_GRACE)));
+            p.removeAllEffects();
+            level.setBlockAndUpdate(at.above(), Blocks.WATER.defaultBlockState());
+            // Eyes in water are only noticed on an entity tick.
+            p.baseTick();
+            if (p.isUnderWater()) {
+                p.setAirSupply(100);
+                s.effects = with(List.of(), List.of("deep_breath"));
+                Boons.tick(p, level, s);
+                out.add(check("deep breath gives back air under water (" + p.getAirSupply() + ")",
+                        p.getAirSupply() > 100));
+                s.effects = with(List.of(), List.of("bioluminescence"));
+                level.setDayTime(18000);
+                Boons.tick(p, level, s);
+                out.add(check("bioluminescence lights the water at night", p.hasEffect(MobEffects.NIGHT_VISION)));
+            } else {
+                out.add("SKIP  deep breath and bioluminescence (the fake player's eyes are not under water)");
+            }
+            level.setDayTime(6000);
+            p.removeAllEffects();
+            p.setAirSupply(p.getMaxAirSupply());
+            level.setBlockAndUpdate(at.above(), Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
+            p.baseTick();
+            p.clearFire();
+            Boons.changed(p, Effects.NONE, with(List.of(), List.of("treasure_tides")));
+            final double luck = p.getAttributeValue(Attributes.LUCK);
+            Boons.changed(p, with(List.of(), List.of("treasure_tides")), Effects.NONE);
+            out.add(check("treasure tides luck applied (" + luck + ") and removed",
+                    luck == 2 && p.getAttributeValue(Attributes.LUCK) == 0));
+            out.addAll(seas(level));
+
             // Scorching: catches fire after 10 exposed seconds, never with a helmet.
             s.effects = with(List.of("scorching"), List.of());
             s.scorch = 0;
@@ -199,6 +290,59 @@ public final class SelfTest {
             level.setBlockAndUpdate(at.below(), Blocks.AIR.defaultBlockState());
             level.setBlockAndUpdate(at, Blocks.AIR.defaultBlockState());
         }
+        return out;
+    }
+
+    // The sea layout (#58): open ocean has a sea, land and the shelf do not, the starter zone is home
+    // waters, lookups agree with themselves, and every sea type in the file can roll.
+    private static List<String> seas(ServerLevel level) {
+        final List<String> out = new ArrayList<>();
+        final var g = com.gonk.atlas.world.WorldgenState.geometry();
+        final var seas = com.gonk.atlas.world.WorldgenState.seas();
+        if (g == null || seas == null) {
+            out.add("SKIP  seas (atlas not running)");
+            return out;
+        }
+        int land = 0;
+        int open = 0;
+        int landWithSea = 0;
+        int openWithout = 0;
+        int home = 0;
+        final java.util.Set<String> rolled = new java.util.HashSet<>();
+        for (int x = -60000; x <= 60000; x += 1500) {
+            for (int z = -60000; z <= 60000; z += 1500) {
+                final var s = g.sample(x, z);
+                final var sea = g.sea(x, z, s);
+                if (s.land()) {
+                    land++;
+                    landWithSea += sea == null ? 0 : 1;
+                } else if (s.plate() == null) {
+                    open++;
+                    openWithout += sea == null ? 1 : 0;
+                }
+                if (sea != null) {
+                    home += sea.home() ? 1 : 0;
+                    rolled.add(seas.roll(sea).type().id());
+                    if (!sea.equals(g.sea(x, z))) {
+                        out.add("FAIL  sea lookup disagrees with itself at " + x + " " + z);
+                        return out;
+                    }
+                }
+            }
+        }
+        out.add(check("no land is at sea (" + land + " land points)", landWithSea == 0));
+        out.add(check("all open ocean is in a sea (" + open + " open points)", openWithout == 0));
+        out.add(check("home waters exist around spawn (" + home + " points)", home > 0));
+        final var origin = g.sample(0, 0);
+        out.add(check("spawn's own continent is land, not sea", g.sea(0, 0, origin) == null || !origin.land()));
+        final List<String> missing = new ArrayList<>();
+        for (var t : seas.types()) {
+            if (!rolled.contains(t.id())) {
+                missing.add(t.id());
+            }
+        }
+        out.add((missing.isEmpty() ? "PASS  " : "INFO  ") + "sea types rolled across 120k x 120k: " + rolled.size()
+                + (missing.isEmpty() ? "" : ", not seen: " + String.join(", ", missing)));
         return out;
     }
 

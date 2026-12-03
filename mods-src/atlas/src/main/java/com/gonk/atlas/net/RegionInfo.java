@@ -39,6 +39,14 @@ public record RegionInfo(int i, int j, int region, String continent, String name
     public record Entry(String id, boolean abundant) {
     }
 
+    // The `region` a sea's info carries (#58): i and j are then the sea's cell. Continents have at
+    // most six regions, so 15 never names one.
+    public static final int SEA = 15;
+
+    public boolean sea() {
+        return region == SEA;
+    }
+
     public static long key(int i, int j, int region) {
         return ((long) i << 36) ^ ((long) (j & 0xFFFFFFF) << 4) ^ (region & 0xF);
     }

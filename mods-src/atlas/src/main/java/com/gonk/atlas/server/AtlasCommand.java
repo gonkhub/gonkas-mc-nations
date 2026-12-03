@@ -43,6 +43,9 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 // /atlas rename region <x z> <name>            (operators; "~ ~" is where you stand). Stored per
 // /atlas rename reset continent|region <x z>   world, shown to everyone at once; reset brings
 //                                              back the generated name
+// /atlas rename sea <x z> <name>, /atlas rename reset sea <x z>   the same for the sea there (#58)
+// /atlas seas <cells>      every sea within that many sea cells of the origin, with its type, and
+//                          how many of each type turned up (operators)
 public final class AtlasCommand {
     private AtlasCommand() {
     }
@@ -74,13 +77,23 @@ public final class AtlasCommand {
                                         .then(Commands.argument("name", StringArgumentType.greedyString())
                                                 .executes(c -> rename(c, false,
                                                         StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("sea")
+                                .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                .executes(c -> renameSea(c, StringArgumentType.getString(c, "name"))))))
                         .then(Commands.literal("reset")
+                                .then(Commands.literal("sea")
+                                        .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                                .executes(c -> renameSea(c, null))))
                                 .then(Commands.literal("continent")
                                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                                 .executes(c -> rename(c, true, null))))
                                 .then(Commands.literal("region")
                                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                                 .executes(c -> rename(c, false, null))))))
+                .then(Commands.literal("seas").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("cells", IntegerArgumentType.integer(0, 12))
+                                .executes(c -> seas(c, IntegerArgumentType.getInteger(c, "cells")))))
                 .then(Commands.literal("selftest").requires(s -> s.hasPermission(2))
                         .executes(c -> {
                             final String text = String.join("\n",
@@ -115,6 +128,10 @@ public final class AtlasCommand {
             return 0;
         }
         final AtlasGeometry.Sample s = g.sample(x, z);
+        final AtlasGeometry.Sea sea = g.sea(x, z, s);
+        if (sea != null && WorldgenState.seas() != null) {
+            return describeSea(c, g, sea);
+        }
         if (s.plate() == null) {
             c.getSource().sendSuccess(() -> Component.literal("Open ocean"), false);
             return 1;
@@ -175,6 +192,96 @@ public final class AtlasCommand {
                     router.continents().compute(point), router.temperature().compute(point),
                     router.vegetation().compute(point)));
         }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    // A sea (#58): its name, type, water, finder, enemy levels and effects; the numbers for operators.
+    private static int describeSea(CommandContext<CommandSourceStack> c, AtlasGeometry g, AtlasGeometry.Sea sea) {
+        final RegionInfo info = RegionInfoService.sea(c.getSource().getServer(), sea);
+        final StringBuilder b = new StringBuilder();
+        b.append(info.name()).append(" (sea)")
+                .append("\n  type: ").append(info.preset()).append(info.tier().isEmpty() ? "" : " (" + info.tier() + ")")
+                .append(info.kind().isEmpty() ? "" : "\n  water: " + info.kind())
+                .append("\n  discovered by: ").append(info.regionFinder().isEmpty() ? "nobody yet" : info.regionFinder());
+        if (info.levelMin() >= 0) {
+            b.append("\n  enemies: level ").append(info.levelMin()).append("-").append(info.levelMax());
+        }
+        if (!info.hazards().isEmpty()) {
+            b.append("\n  hazards: ").append(String.join(", ", info.hazards()));
+        }
+        if (!info.boons().isEmpty()) {
+            b.append("\n  boons: ").append(String.join(", ", info.boons()));
+        }
+        if (!info.monsters().isEmpty() || !info.creatures().isEmpty()) {
+            b.append("\n  wanderers: ").append(list(info.monsters())).append(" ").append(list(info.creatures()));
+        }
+        if (c.getSource().hasPermission(2)) {
+            final var seas = WorldgenState.seas();
+            final var e = seas.roll(sea).effects();
+            final var book = seas.book();
+            b.append(String.format("\n  sea cell %d,%d  anchor %d %d  presets version %d%s", sea.i(), sea.j(),
+                    (int) g.seaAnchor(sea.i(), sea.j())[0], (int) g.seaAnchor(sea.i(), sea.j())[1],
+                    book == null ? 0 : book.indexOf(sea.i(), sea.j()),
+                    book != null && book.frozen(sea.i(), sea.j()) ? " (frozen)" : " (current)"))
+                    .append(String.format("  monsterCap x%.2f danger %+d champions x%.2f", e.monsterCap(), e.danger(),
+                            e.champions()));
+            if (!e.wanderers().isEmpty()) {
+                b.append("\n  wanderer entries: ").append(String.join("; ", e.wanderers()))
+                        .append(String.format(" (%.1f/min)", e.wanderRate()));
+            }
+        }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    private static int renameSea(CommandContext<CommandSourceStack> c, String raw) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null || WorldgenState.seas() == null) {
+            c.getSource().sendFailure(Component.literal("Atlas is not running on this server"));
+            return 0;
+        }
+        final ColumnPos pos = ColumnPosArgument.getColumnPos(c, "pos");
+        final AtlasGeometry.Sea sea = g.sea(pos.x(), pos.z());
+        if (sea == null) {
+            c.getSource().sendFailure(Component.literal("There is no sea at " + pos.x() + " " + pos.z()
+                    + " - that is land or a coast's shelf"));
+            return 0;
+        }
+        final Renames.Result r = Renames.applySea(c.getSource().getServer(), g, sea, raw, c.getSource().getTextName());
+        if (!r.ok()) {
+            c.getSource().sendFailure(Component.literal(r.message()));
+            return 0;
+        }
+        c.getSource().sendSuccess(() -> Component.literal(r.message()), true);
+        return 1;
+    }
+
+    // Every sea within `cells` sea cells of the origin: its name, type, water and anchor point (open
+    // water of its own, where its map label sits), then the count of each type.
+    private static int seas(CommandContext<CommandSourceStack> c, int cells) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g == null || WorldgenState.seas() == null) {
+            return 0;
+        }
+        final StringBuilder b = new StringBuilder();
+        final Map<String, Integer> counts = new TreeMap<>();
+        for (int i = -cells; i <= cells; i++) {
+            for (int j = -cells; j <= cells; j++) {
+                final AtlasGeometry.Sea sea = new AtlasGeometry.Sea(i, j);
+                final double[] anchor = g.seaAnchor(i, j);
+                final int x = (int) anchor[0];
+                final int z = (int) anchor[1];
+                final AtlasGeometry.Sea at = g.sea(x, z);
+                final boolean open = at != null && at.i() == i && at.j() == j;
+                final RegionInfo info = RegionInfoService.sea(c.getSource().getServer(), sea);
+                counts.merge(info.preset(), 1, Integer::sum);
+                b.append(String.format("\n%-22s %-16s %-9s cell %d,%d  %d %d%s", info.name(), info.preset(),
+                        info.kind(), i, j, x, z, open ? "" : "  (no open water found)"));
+            }
+        }
+        b.append("\n");
+        counts.forEach((k, v) -> b.append("\n  ").append(k).append(": ").append(v));
         c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
         return 1;
     }

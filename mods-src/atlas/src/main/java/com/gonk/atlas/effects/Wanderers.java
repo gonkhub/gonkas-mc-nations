@@ -35,7 +35,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 //   - no player is within 20 blocks of that spot, and it is not inside a colony
 // So a wanderer never pops up in view, never in a base, and never piles up.
 public final class Wanderers {
-    record Entry(EntityType<?> type, int weight, int max, boolean night, boolean day) {
+    // `water`: spawned in open water at least four deep; `air`: eight blocks above open water (#58).
+    record Entry(EntityType<?> type, int weight, int max, boolean night, boolean day, boolean water, boolean air) {
     }
 
     private static final Map<String, Entry> PARSED = new ConcurrentHashMap<>();
@@ -58,12 +59,16 @@ public final class Wanderers {
                 }
                 boolean night = false;
                 boolean day = false;
+                boolean water = false;
+                boolean air = false;
                 for (int n = 3; n < p.length; n++) {
                     night |= p[n].trim().equals("night");
                     day |= p[n].trim().equals("day");
+                    water |= p[n].trim().equals("water");
+                    air |= p[n].trim().equals("air");
                 }
                 return new Entry(type, p.length > 1 ? Integer.parseInt(p[1].trim()) : 1,
-                        p.length > 2 ? Integer.parseInt(p[2].trim()) : 1, night, day);
+                        p.length > 2 ? Integer.parseInt(p[2].trim()) : 1, night, day, water, air);
             } catch (RuntimeException e) {
                 if (WARNED.add(k)) {
                     Atlas.LOGGER.warn("[atlas] bad wanderer entry '{}' - ignored", k);
@@ -129,10 +134,18 @@ public final class Wanderers {
         if (!level.hasChunkAt(new BlockPos(x, 0, z))) {
             return;
         }
-        final BlockPos pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
-        if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()
-                || !level.getBlockState(pos.below()).isSolidRender(level, pos.below())) {
-            return;
+        final BlockPos pos;
+        if (entry.water() || entry.air()) {
+            pos = openWater(level, x, z, r, entry.air());
+            if (pos == null) {
+                return;
+            }
+        } else {
+            pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(x, 0, z));
+            if (!level.getFluidState(pos).isEmpty() || !level.getFluidState(pos.below()).isEmpty()
+                    || !level.getBlockState(pos.below()).isSolidRender(level, pos.below())) {
+                return;
+            }
         }
         if (level.getNearestPlayer(pos.getX(), pos.getY(), pos.getZ(), 20, false) != null) {
             return;
@@ -154,6 +167,21 @@ public final class Wanderers {
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null);
         mob.getPersistentData().putBoolean("atlas:wanderer", true);
         level.addFreshEntityWithPassengers(mob);
+    }
+
+    // A spot in open water at (x, z), at least four blocks deep: somewhere in the water column, or
+    // with `air` eight blocks above the surface. null where there is no such water.
+    private static BlockPos openWater(ServerLevel level, int x, int z, RandomSource r, boolean air) {
+        final int top = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+        final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+        final BlockPos surface = new BlockPos(x, top - 1, z);
+        if (top - floor < 4 || !level.getFluidState(surface).is(net.minecraft.tags.FluidTags.WATER)) {
+            return null;
+        }
+        if (air) {
+            return surface.above(9);
+        }
+        return new BlockPos(x, floor + 1 + r.nextInt(Math.max(1, top - floor - 3)), z);
     }
 
     private static boolean inColony(ServerLevel level, BlockPos pos) {

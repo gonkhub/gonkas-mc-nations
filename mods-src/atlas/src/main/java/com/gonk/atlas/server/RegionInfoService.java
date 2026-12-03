@@ -11,6 +11,7 @@ import com.gonk.atlas.net.RegionInfo;
 import com.gonk.atlas.roll.Names;
 import com.gonk.atlas.roll.RegionPresets;
 import com.gonk.atlas.roll.RegionRolls;
+import com.gonk.atlas.roll.SeaRolls;
 import com.gonk.atlas.world.AtlasNames;
 import com.gonk.atlas.world.WorldgenState;
 
@@ -106,6 +107,63 @@ public final class RegionInfoService {
                 "", "", "", "", roll.traits(), roll.effects().hazards(), roll.effects().boons(),
                 range == null ? -1 : range.min(), range == null ? -1 : range.max(),
                 (float) roll.effects().monsterCap());
+    }
+
+    // ---- seas (#58) ---------------------------------------------------------------------
+    //
+    // A sea's info rides the same packet as a region's, with region = RegionInfo.SEA and (i, j) the
+    // sea's cell. `continent` is empty, `preset`/`tier` are the sea type, `kind` the water's
+    // temperature ("Warm"), and the finder is the sea's. Stone, ores, plants and trees stay empty.
+
+    private static final String[] WATER = {"Frozen", "Cold", "Temperate", "Lukewarm", "Warm"};
+
+    public static RegionInfo sea(MinecraftServer server, AtlasGeometry.Sea sea) {
+        final RegionInfo generated = generatedSea(server, sea);
+        final AtlasNames names = AtlasNames.get(server);
+        final String name = names.sea(sea.i(), sea.j());
+        final AtlasNames.Finder f = names.seaFinder(sea.i(), sea.j());
+        if (name == null && f == null) {
+            return generated;
+        }
+        return generated.withNames("", name == null ? generated.name() : name, "", "",
+                f == null ? "" : f.name(), f == null ? "" : f.id().toString());
+    }
+
+    public static RegionInfo generatedSea(MinecraftServer server, AtlasGeometry.Sea sea) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        if (g.seed != cachedSeed) {
+            cache.clear();
+            cachedSeed = g.seed;
+        }
+        final long key = RegionInfo.key(sea.i(), sea.j(), RegionInfo.SEA);
+        final RegionInfo cached = cache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        final SeaRolls.Roll roll = WorldgenState.seas().roll(sea);
+        final List<RegionInfo.Entry> monsters = new ArrayList<>();
+        final List<RegionInfo.Entry> creatures = new ArrayList<>();
+        for (net.minecraft.resources.ResourceLocation id : com.gonk.atlas.effects.Wanderers.ids(roll.effects())) {
+            final var type = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(id);
+            final boolean monster = type.getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
+            final List<RegionInfo.Entry> into = monster ? monsters : creatures;
+            if (into.stream().noneMatch(e -> e.id().equals(id.toString()))) {
+                into.add(new RegionInfo.Entry(id.toString(), false));
+            }
+        }
+        final LevelRange.Range range = LevelRange.ofSea(server, g, sea, roll.effects().danger());
+        final SeaRolls.SeaType type = roll.type();
+        final RegionInfo info = new RegionInfo(sea.i(), sea.j(), RegionInfo.SEA, "",
+                Names.sea(g.seed, sea.i(), sea.j(), type.nouns()), "", List.of(), List.of(), List.of(),
+                List.copyOf(monsters), List.copyOf(creatures), type.name(), SeaRolls.tierName(type),
+                roll.temperature() < 0 ? "" : WATER[roll.temperature()], "", "", "", "", List.of(),
+                roll.effects().hazards(), roll.effects().boons(), range == null ? -1 : range.min(),
+                range == null ? -1 : range.max(), (float) roll.effects().monsterCap());
+        // Not kept until the sea's climate could be read; see SeaRolls#roll.
+        if (sea.home() || roll.temperature() >= 0) {
+            cache.put(key, info);
+        }
+        return info;
     }
 
     // Every biome on the region's land, by share of a fine grid over the whole region (about 3,000

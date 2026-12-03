@@ -85,6 +85,21 @@ public final class LevelRange {
         return pts.get(pts.size() - 1)[1];
     }
 
+    // The range over a sea (#58): the curve across its cell around its anchor point, plus its danger.
+    public static Range ofSea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea, int danger) {
+        final Curve c = curve();
+        if (c == null || g == null) {
+            return null;
+        }
+        final BlockPos spawn = server.overworld().getSharedSpawnPos();
+        final double[] at = g.seaAnchor(sea.i(), sea.j());
+        final double d = Math.hypot(at[0] - spawn.getX(), at[1] - spawn.getZ());
+        final double half = g.seaCell() * 0.6;
+        final int min = Math.max(0, (int) Math.floor(at(c.points, Math.max(0, d - half))) + danger);
+        final int max = Math.max(min, (int) Math.floor(at(c.points, d + half)) + c.spread + danger);
+        return new Range(min, max);
+    }
+
     // The range over one region's land, or over the whole continent when region < 0.
     public static Range of(MinecraftServer server, AtlasGeometry.Plate plate, int region) {
         final Curve c = curve();

@@ -254,9 +254,15 @@ final class XaeroAtlasLayer {
         if (v == null || g == null) {
             return;
         }
-        final AtlasGeometry.Sample s = g.sample(v.ox + mx / v.k, v.oz + my / v.k);
+        final double wx = v.ox + mx / v.k;
+        final double wz = v.oz + my / v.k;
+        final AtlasGeometry.Sample s = g.sample(wx, wz);
         if (!s.land()) {
-            unpin();
+            // A sea's card at any zoom (#58); the shelf between beach and sea closes the tab.
+            final AtlasGeometry.Sea sea = g.sea(wx, wz, s);
+            NameEdit.cancel();
+            pinned = sea == null ? null : new Pin(sea.i(), sea.j(), RegionInfo.SEA, false, (int) mx, (int) my);
+            tab = null;
             return;
         }
         NameEdit.cancel();
@@ -321,6 +327,7 @@ final class XaeroAtlasLayer {
         final double z0 = oz;
         final double x1 = ox + w / k;
         final double z1 = oz + h / k;
+        drawSeaLabels(gg, font, g, k, ox, oz, w, h, continents);
         for (int i = g.cellOf(x0) - 1; i <= g.cellOf(x1) + 1; i++) {
             for (int j = g.cellOf(z0) - 1; j <= g.cellOf(z1) + 1; j++) {
                 final AtlasGeometry.Plate p = g.plate(i, j);
@@ -350,6 +357,46 @@ final class XaeroAtlasLayer {
         }
     }
 
+    // Sea names (#58) at each sea's anchor point, in open water of its own.
+    private static void drawSeaLabels(GuiGraphics gg, Font font, AtlasGeometry g, double k, double ox, double oz,
+            int w, int h, boolean continents) {
+        final int c = g.seaCell();
+        final int i0 = (int) Math.floor(ox / c) - 1;
+        final int i1 = (int) Math.floor((ox + w / k) / c) + 1;
+        final int j0 = (int) Math.floor(oz / c) - 1;
+        final int j1 = (int) Math.floor((oz + h / k) / c) + 1;
+        if ((long) (i1 - i0 + 1) * (j1 - j0 + 1) > 400) {
+            return;
+        }
+        for (int i = i0; i <= i1; i++) {
+            for (int j = j0; j <= j1; j++) {
+                // The seed point first: the anchor search runs only for seas near the screen.
+                final double sx0 = (g.seaX(i, j) - ox) * k;
+                final double sz0 = (g.seaZ(i, j) - oz) * k;
+                final double reach = c * k;
+                if (sx0 < -200 - reach || sz0 < -50 - reach || sx0 > w + 200 + reach || sz0 > h + 50 + reach) {
+                    continue;
+                }
+                final double[] at = g.seaAnchor(i, j);
+                final double sx = (at[0] - ox) * k;
+                final double sz = (at[1] - oz) * k;
+                if (sx < -200 || sz < -50 || sx > w + 200 || sz > h + 50) {
+                    continue;
+                }
+                final AtlasGeometry.Sea sea = g.sea(at[0], at[1]);
+                if (sea == null || sea.i() != i || sea.j() != j) {
+                    continue;
+                }
+                final RegionInfo info = ClientAtlas.info(i, j, RegionInfo.SEA);
+                if (info != null) {
+                    label(gg, font, info.name(), sx, sz, continents ? 1.5f : 1.25f, SEA_COLOUR, w, h);
+                }
+            }
+        }
+    }
+
+    private static final int SEA_COLOUR = 0xFF9AD0FF;
+
     private static void label(GuiGraphics gg, Font font, String text, double sx, double sz, float size, int colour,
             int w, int h) {
         final float tw = font.width(text) * size;
@@ -367,10 +414,13 @@ final class XaeroAtlasLayer {
     private static void drawHoverName(GuiGraphics gg, Font font, AtlasGeometry g, double wx, double wz, int mx,
             int my, int w, int h) {
         final AtlasGeometry.Sample s = g.sample(wx, wz);
-        if (!s.land()) {
-            return;
+        final RegionInfo info;
+        if (s.land()) {
+            info = ClientAtlas.info(s.plate().i(), s.plate().j(), s.region());
+        } else {
+            final AtlasGeometry.Sea sea = g.sea(wx, wz, s);
+            info = sea == null ? null : ClientAtlas.info(sea.i(), sea.j(), RegionInfo.SEA);
         }
-        final RegionInfo info = ClientAtlas.info(s.plate().i(), s.plate().j(), s.region());
         if (info == null) {
             return;
         }
@@ -386,7 +436,7 @@ final class XaeroAtlasLayer {
             y = my - 8 - ch;
         }
         gg.fill(x, y, x + cw, y + ch, 0xD0141414);
-        gg.drawString(font, title, x + 4, y + 3, 0xFFFFFFFF, true);
+        gg.drawString(font, title, x + 4, y + 3, info.sea() ? SEA_COLOUR : 0xFFFFFFFF, true);
     }
 
     // ---- the probe renderer ------------------------------------------------------------
