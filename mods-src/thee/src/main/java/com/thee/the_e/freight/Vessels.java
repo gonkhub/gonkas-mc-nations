@@ -175,12 +175,18 @@ public final class Vessels {
             routes.recordDock(vessel.id(), name, kind, here.id(), gameTime);
 
             List<IItemHandler> holds = vessel.holds().get();
+            if (checks == SETTLE_CHECKS) {
+                DockReport.settled(server, vessel, name, here, !holds.isEmpty());
+            }
             if (holds.isEmpty()) {
                 continue;
             }
             FreightService.Dock dock = new FreightService.Dock(vessel.id(), name, kind, holds,
                     destination -> water.linked(here.id(), destination.id()));
+            Map<DockReport.Line, Integer> before = DockReport.manifest(freight, vessel.id());
             FreightService.exchange(server, data, freight, dock, here, gameTime);
+            // Tell the crew what moved (#62).
+            DockReport.moved(server, data, vessel, name, here, before, DockReport.manifest(freight, vessel.id()));
         }
 
         SETTLED.keySet().retainAll(present);

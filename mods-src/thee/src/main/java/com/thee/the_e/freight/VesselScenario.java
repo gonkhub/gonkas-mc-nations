@@ -24,6 +24,7 @@ public final class VesselScenario {
     }
 
     public static void run(CommandSourceStack source, TheeTest.Report report) {
+        dockReport(report);
         if (!Vessels.isAvailable()) {
             report.skip("Sable is not loaded (run with -Psable)");
             return;
@@ -55,6 +56,25 @@ public final class VesselScenario {
         int out = FreightService.extract(holds, Items.WHEAT, 40);
         report.equal("and come back off", 40, out);
         report.equal("the hold is as it was", before, count(holds));
+    }
+
+    // The crew's dock report (#62), from two manifests: no Sable needed.
+    private static void dockReport(TheeTest.Report report) {
+        java.util.UUID south = java.util.UUID.randomUUID();
+        java.util.UUID east = java.util.UUID.randomUUID();
+        java.util.function.Function<java.util.UUID, String> names = id -> id.equals(south) ? "Southport" : "Eastholm";
+        java.util.Map<DockReport.Line, Integer> before = new java.util.LinkedHashMap<>();
+        before.put(new DockReport.Line(south, Items.WHEAT), 64);
+        java.util.Map<DockReport.Line, Integer> after = new java.util.LinkedHashMap<>();
+        after.put(new DockReport.Line(south, Items.WHEAT), 64);
+        report.check("nothing moved, nothing said",
+                DockReport.describe(names, "Sea Swallow", "Northgate", before, after) == null);
+        after.clear();
+        after.put(new DockReport.Line(east, Items.COBBLESTONE), 128);
+        String text = DockReport.describe(names, "Sea Swallow", "Northgate", before, after);
+        report.check("the crew hears what came off and what went aboard for where",
+                text != null && text.contains("unloaded 64 Wheat") && text.contains("loaded 128 Cobblestone for Eastholm"),
+                String.valueOf(text));
     }
 
     private static int count(List<IItemHandler> holds) {
