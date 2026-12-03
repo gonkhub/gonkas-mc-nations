@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.16.0 - 2026-12-03
+
 - Seas now begin a couple of hundred blocks off every coast, instead of up to 1,500 blocks
   out around the biggest continents. Water just off a big continent may now take its sea's
   monsters, weather and effects instead of the nearby land region's.
