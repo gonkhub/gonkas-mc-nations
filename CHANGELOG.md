@@ -17,7 +17,35 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Named seas.** Open water past the coasts is divided into seas, each with a name, a card on
+  the world map and its own character: rough seas, sea fog, stinging jellyfish, frigid water,
+  witchwater, calm waters, clear water, dolphins, treasure tides, glowing water at night and
+  more. The first player to sail a sea finds it and may rename it. The waters around the
+  starter continent are Home Waters and stay calm.
+- **Deep ocean.** Seas nobody has sailed yet are now deeper the farther they are from land,
+  and some hide trenches over 100 blocks deep. Seas already explored keep their floor.
+- **Pressure.** At trench depth the water crushes a swimmer without a diving helmet. Any
+  diving helmet protects, and so does the inside of a submarine.
+- **Submarine hulls by material.** Wood holds to about 24 blocks deep, stone 45, iron and
+  copper 100. Deeper still needs obsidian, netherite or the new deep-sea blocks.
+- **Deep Chitin.** A new ore on deep sea floors. Eight iron ingots around one Deep Chitin make
+  four Reinforced Hull Plates (very tough, rated for any depth). It also makes Reinforced
+  Glass for pressure-proof windows and Abyssal Lamps (with one glow ink sac).
+- **Trawl Net.** Place one on a ship (a fishing rod in 8 string) and it fills as you sail
+  new water: fish and sea goods near the surface, rarer treasure in the deeps and trenches,
+  and things dredged off the seabed when it runs low. Water you just trawled gives nothing.
+- Deep water has its own monsters, kept out of lit water and colonies, so a lamp-lit
+  seafloor base stays safe. The deep gets darker the farther down you go.
+- **Weather by place.** Regions and seas now have their own storms: thunderhead regions
+  storm often, rough seas get squalls, corrosive rain actually falls, sandstorms blow up,
+  and calm waters and hallowed ground never rain. Skies, clouds, fog and water take the
+  colour of where you are.
+- Rough seas slow and rock Aeronautics and Deep Seas ships as well as boats, harder in
+  storms. Calm waters speed them up.
+- Fishing from a moving ship or boat works: the bobber travels with you.
+- Ships that carry colony trade now tell everyone aboard what was unloaded, what went
+  aboard and where it is going, and warn when cargo was taken out of the hold.
+- Sailing an Aeronautics ship, airship or submarine counts for discovering seas.
 
 
 ## 0.14.3 - 2026-11-28
