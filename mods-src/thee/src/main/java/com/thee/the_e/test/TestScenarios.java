@@ -75,6 +75,7 @@ final class TestScenarios {
         register.accept("colony-order", ColonyOrderScenario::run);
         register.accept("imperial-supply", ImperialSupplyScenario::run);
         register.accept("freight", com.thee.the_e.freight.FreightScenario::run);
+        register.accept("vessel", com.thee.the_e.freight.VesselScenario::run);
         register.accept("trade-network", TradeNetworkScenario::run);
         register.accept("trade-tabs", TradeTabsScenario::run);
         register.accept("station-platform", StationPlatformScenario::run);

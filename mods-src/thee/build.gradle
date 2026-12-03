@@ -272,6 +272,11 @@ dependencies {
     if (!project.hasProperty("lean")) {
         localRuntime contentMods
     }
+    // `-Psable`: Sable and Create Aeronautics, so `/theetest run vessel` reads a real vehicle.
+    if (project.hasProperty("sable")) {
+        localRuntime files("${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar",
+                "${nations_mods_dir}/create-aeronautics-bundled-1.21.1-1.3.2.jar")
+    }
 
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
