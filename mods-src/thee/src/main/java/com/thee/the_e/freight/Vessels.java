@@ -20,6 +20,7 @@ import com.thee.the_e.theE;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.Item;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -147,11 +148,13 @@ public final class Vessels {
             present.add(vessel.id());
             if (vessel.speed() > config.vesselMaxSpeed()) {
                 SETTLED.remove(vessel.id());
+                DockReport.tell(server, data, vessel, gameTime, true);
                 continue;
             }
             Settlement here = colonyNear(data, water, vessel.dimension(), vessel.box(), config.vesselDockRange());
             if (here == null) {
                 SETTLED.remove(vessel.id());
+                DockReport.tell(server, data, vessel, gameTime, true);
                 continue;
             }
             int checks = SETTLED.merge(vessel.id(), 1, Integer::sum);
@@ -183,13 +186,21 @@ public final class Vessels {
             }
             FreightService.Dock dock = new FreightService.Dock(vessel.id(), name, kind, holds,
                     destination -> water.linked(here.id(), destination.id()));
-            Map<DockReport.Line, Integer> before = DockReport.manifest(freight, vessel.id());
-            FreightService.exchange(server, data, freight, dock, here, gameTime);
-            // Tell the crew what moved (#62).
-            DockReport.moved(server, data, vessel, name, here, before, DockReport.manifest(freight, vessel.id()));
+            // FreightService.exchange's two halves, with the manifest and the holds read around
+            // each so the crew can be told what moved (#62).
+            Map<DockReport.Line, Integer> manifest = DockReport.manifest(freight, vessel.id());
+            Map<Item, Integer> hold = DockReport.hold(holds);
+            FreightService.unload(server, data, freight, dock, here, gameTime);
+            Map<DockReport.Line, Integer> unloaded = DockReport.manifest(freight, vessel.id());
+            Map<Item, Integer> holdUnloaded = DockReport.hold(holds);
+            FreightService.load(server, data, freight, dock, here, gameTime);
+            DockReport.exchanged(vessel.id(), name, here.name(), manifest, hold, unloaded, holdUnloaded,
+                    DockReport.manifest(freight, vessel.id()));
+            DockReport.tell(server, data, vessel, gameTime, false);
         }
 
         SETTLED.keySet().retainAll(present);
+        DockReport.forgetAllBut(present);
         if (gameTime % (TICKS_PER_DAY / 4L) < Math.max(1, config.checkIntervalTicks())) {
             routes.prune(gameTime, window);
         }

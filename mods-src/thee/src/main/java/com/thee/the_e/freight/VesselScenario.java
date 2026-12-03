@@ -58,23 +58,39 @@ public final class VesselScenario {
         report.equal("the hold is as it was", before, count(holds));
     }
 
-    // The crew's dock report (#62), from two manifests: no Sable needed.
+    // The crew's dock report (#62), from manifests and hold counts: no Sable needed.
     private static void dockReport(TheeTest.Report report) {
-        java.util.UUID south = java.util.UUID.randomUUID();
+        java.util.UUID ship = java.util.UUID.randomUUID();
+        java.util.UUID here = java.util.UUID.randomUUID();
         java.util.UUID east = java.util.UUID.randomUUID();
-        java.util.function.Function<java.util.UUID, String> names = id -> id.equals(south) ? "Southport" : "Eastholm";
-        java.util.Map<DockReport.Line, Integer> before = new java.util.LinkedHashMap<>();
-        before.put(new DockReport.Line(south, Items.WHEAT), 64);
-        java.util.Map<DockReport.Line, Integer> after = new java.util.LinkedHashMap<>();
-        after.put(new DockReport.Line(south, Items.WHEAT), 64);
-        report.check("nothing moved, nothing said",
-                DockReport.describe(names, "Sea Swallow", "Northgate", before, after) == null);
-        after.clear();
-        after.put(new DockReport.Line(east, Items.COBBLESTONE), 128);
-        String text = DockReport.describe(names, "Sea Swallow", "Northgate", before, after);
-        report.check("the crew hears what came off and what went aboard for where",
-                text != null && text.contains("unloaded 64 Wheat") && text.contains("loaded 128 Cobblestone for Eastholm"),
-                String.valueOf(text));
+        java.util.function.Function<java.util.UUID, String> names = id -> id.equals(here) ? "Northgate" : "Eastholm";
+        java.util.Map<DockReport.Line, Integer> wheat = java.util.Map.of(new DockReport.Line(here, Items.WHEAT), 64);
+        java.util.Map<DockReport.Line, Integer> none = java.util.Map.of();
+        java.util.Map<DockReport.Line, Integer> cobble = java.util.Map.of(new DockReport.Line(east, Items.COBBLESTONE), 128);
+        try {
+            // Nothing moved.
+            DockReport.exchanged(ship, "Sea Swallow", "Northgate", wheat, java.util.Map.of(Items.WHEAT, 64), wheat,
+                    java.util.Map.of(Items.WHEAT, 64), wheat);
+            report.check("nothing moved, nothing said", DockReport.preview(ship, names) == null);
+            // The wheat came out of the hold onto the shelf; cobblestone went aboard for Eastholm.
+            DockReport.exchanged(ship, "Sea Swallow", "Northgate", wheat, java.util.Map.of(Items.WHEAT, 64), none,
+                    java.util.Map.of(), cobble);
+            String text = DockReport.preview(ship, names);
+            report.check("the crew hears what came off and what went aboard for where",
+                    text != null && text.contains("unloaded 64 Wheat") && text.contains("loaded 128 Cobblestone for Eastholm")
+                            && !text.contains("missing"),
+                    String.valueOf(text));
+            DockReport.forget(ship);
+            // A player had emptied the hold: the waybill settles, but nothing was delivered.
+            DockReport.exchanged(ship, "Sea Swallow", "Northgate", wheat, java.util.Map.of(), none,
+                    java.util.Map.of(), none);
+            text = DockReport.preview(ship, names);
+            report.check("goods taken out of the hold are reported missing, not unloaded",
+                    text != null && text.contains("64 Wheat for here was missing") && !text.contains("unloaded"),
+                    String.valueOf(text));
+        } finally {
+            DockReport.forget(ship);
+        }
     }
 
     private static int count(List<IItemHandler> holds) {

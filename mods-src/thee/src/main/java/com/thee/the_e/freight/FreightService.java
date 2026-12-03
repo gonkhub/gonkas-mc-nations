@@ -287,7 +287,7 @@ public final class FreightService {
         }
     }
 
-    private static void load(MinecraftServer server, SettlementData data, FreightData freight,
+    static void load(MinecraftServer server, SettlementData data, FreightData freight,
             Dock stop, Settlement origin, long gameTime) {
         for (Consignment consignment : new ArrayList<>(freight.waiting())) {
             if (!consignment.originId().equals(origin.id())) {
