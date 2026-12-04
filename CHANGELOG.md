@@ -20,6 +20,34 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - _nothing yet_
 
 
+## 0.19.0 - 2026-12-04
+
+- Open water is now grouped by the land around it. The empty ocean between continents is
+  one or two great oceans instead of half a dozen same-sized seas; water along a coast is a
+  sea that follows that coast, and narrow water between continents is a strait. Each part of
+  an ocean still has its own weather, hazards and depth, shown on its map card. Sea names on
+  the map are smaller.
+- Far less of the sea freezes over: about a third as much frozen ocean and fewer icebergs.
+- Each new sea has its own seabed - sand, gravel, clay, mud, red sand, calcite or tuff -
+  shown on its map card. Seas players have already reached keep their ice and floor.
+- Trench loot is rebalanced. Most wrecks and ruins now hold good mid-tier loot without
+  tridents, diamond gear or mending. The best of the trench waits in two places worth
+  hunting: the treasure chest of a wreck whose mast still stands, and a chest lit by four
+  sea lanterns - which is also what every trench map now leads to.
+- Rough Seas is gone from every sea.
+- Reinforced Glass is now see-through, with a chitin-framed edge. Reinforced Glass and the
+  Abyssal Lamp are as tough as Reinforced Hull Plate, and all three are light on vehicles.
+- New uses for Deep Chitin:
+  - Chitin Trident: upgrade a trident on the smithing table with a Chitin Upgrade template
+    (found in trench hoards) and a Deep Chitin. It keeps its enchantments and name, hits
+    harder thrown and in hand, and lasts four times as long.
+  - Chitin Arrows: pass through several mobs and ignore armor.
+  - Chitin Bait: Tide bait with a large luck bonus, for rarer catches. One per catch.
+  - Air Tank Upgrade for Traveler's Backpack: about 45 seconds of air under water while the
+    backpack is worn, refilling out of the water, with a meter beside the backpack screen
+    and over your air bubbles.
+
+
 ## 0.18.0 - 2026-12-04
 
 - Caves no longer fill up with a single kind of monster. Underground, a region's monsters now
