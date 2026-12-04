@@ -46,7 +46,7 @@ public final class TrawlLoot {
     }
 
     record Entry(Item item, int min, int max, int weight, Tier from, int enchantLo, int enchantHi,
-            float damageLo, float damageHi, boolean map) {
+            float damageLo, float damageHi, String map) {
     }
 
     record TierDef(int maxWater, int common, int useful, int treasure, int rare) {
@@ -103,7 +103,19 @@ public final class TrawlLoot {
                 Tier.parse(o.has("from") ? o.get("from").getAsString() : null),
                 en == null ? 0 : en.get(0).getAsInt(), en == null ? 0 : en.get(1).getAsInt(),
                 dmg == null ? 0 : dmg.get(0).getAsFloat(), dmg == null ? 0 : dmg.get(1).getAsFloat(),
-                o.has("map") && o.get("map").getAsBoolean());
+                map(o));
+    }
+
+    // "map": true (or "treasure") is a buried treasure map; "map": "trench" a trench map (#66).
+    private static String map(JsonObject o) {
+        if (!o.has("map")) {
+            return null;
+        }
+        final var m = o.get("map").getAsJsonPrimitive();
+        if (m.isBoolean()) {
+            return m.getAsBoolean() ? "treasure" : null;
+        }
+        return m.getAsString();
     }
 
     private static int intOr(JsonObject o, String k, int d) {
@@ -163,7 +175,11 @@ public final class TrawlLoot {
     }
 
     private static ItemStack make(Entry e, ServerLevel level, BlockPos at, RandomSource rand) {
-        if (e.map()) {
+        if ("trench".equals(e.map())) {
+            final ItemStack trench = TrenchMaps.make(level, at, rand);
+            return trench.isEmpty() ? treasureMap(level, at) : trench;
+        }
+        if (e.map() != null) {
             return treasureMap(level, at);
         }
         ItemStack stack = new ItemStack(e.item(), Mth.nextInt(rand, e.min(), Math.max(e.min(), e.max())));
@@ -186,8 +202,8 @@ public final class TrawlLoot {
         if (found == null) {
             return new ItemStack(net.minecraft.world.item.Items.PAPER, 3);
         }
+        // No biome preview: it costs about 400 ms of server thread (see TrenchMaps).
         final ItemStack map = MapItem.create(level, found.getX(), found.getZ(), (byte) 1, true, true);
-        MapItem.renderBiomePreviewMap(level, map);
         final Holder<net.minecraft.world.level.saveddata.maps.MapDecorationType> red = MapDecorationTypes.RED_X;
         MapItemSavedData.addTargetDecoration(map, found, "+", red);
         map.set(net.minecraft.core.component.DataComponents.ITEM_NAME,

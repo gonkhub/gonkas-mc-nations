@@ -48,6 +48,8 @@ final class OceanSelfTest {
         try {
             pressure(out, level, trench[0], trench[1]);
             trawl(out, level, trench[0], trench[1]);
+            monument(out, level, trench[0], trench[1]);
+            trenchMap(out, level, trench[0], trench[1]);
         } catch (RuntimeException e) {
             out.add("FAIL  ocean exception: " + e);
         }
@@ -346,6 +348,63 @@ final class OceanSelfTest {
         level.setBlockAndUpdate(netAt, Blocks.WATER.defaultBlockState());
         out.add((chitin > 0 ? "PASS  " : "INFO  ") + "Deep Chitin ore in " + chunks + " deep chunks: " + chitin
                 + " blocks");
+    }
+
+    // Ocean monuments sit on the deep floor (#65): a monument's footprint over the trench is moved
+    // down to just above its highest floor; one on the starter continent's land stays at Y 39.
+    private static void monument(List<String> out, ServerLevel level, int x, int z) {
+        final net.minecraft.world.level.levelgen.structure.BoundingBox box = new net.minecraft.world.level.levelgen
+                .structure.BoundingBox(x - 29, com.gonk.atlas.world.MonumentDepth.BASE, z - 29, x + 28, 61, z + 28);
+        final int dy = com.gonk.atlas.world.MonumentDepth.shift(box);
+        double high = Double.NEGATIVE_INFINITY;
+        for (int i = -29; i <= 28; i += 4) {
+            for (int j = -29; j <= 28; j += 4) {
+                high = Math.max(high, com.gonk.atlas.world.SeaFloor.at(x + i, z + j));
+            }
+        }
+        final int base = com.gonk.atlas.world.MonumentDepth.BASE + dy;
+        out.add(check(String.format("a monument over deep water sinks to Y %d (highest floor under it %.0f)", base, high),
+                dy < 0 && base >= high && base <= high + 6));
+        final net.minecraft.world.level.levelgen.structure.BoundingBox home = new net.minecraft.world.level.levelgen
+                .structure.BoundingBox(-29, com.gonk.atlas.world.MonumentDepth.BASE, -29, 28, 61, 28);
+        out.add(check("a monument footprint at the origin stays put",
+                com.gonk.atlas.world.MonumentDepth.shift(home) == 0));
+    }
+
+    // Trench maps (#66): a map made near the trench points at deep water, and its cache is laid
+    // at the X once the chunk there is loaded.
+    private static void trenchMap(List<String> out, ServerLevel level, int x, int z) {
+        final long t0 = System.nanoTime();
+        final net.minecraft.world.item.ItemStack map = com.gonk.atlas.content.TrenchMaps.make(level,
+                new BlockPos(x, level.getSeaLevel(), z), level.getRandom());
+        final long ms = (System.nanoTime() - t0) / 1_000_000;
+        if (map.isEmpty()) {
+            out.add("FAIL  no trench map from beside a trench (" + ms + " ms)");
+            return;
+        }
+        out.add(check("trench map made in " + ms + " ms", ms < 250));
+        final int[] before = com.gonk.atlas.content.TrenchMaps.counts(level);
+        // Load every waiting spot's chunk so its cache is laid now.
+        final var marks = com.gonk.atlas.content.TrenchMaps.waiting(level);
+        for (BlockPos spot : marks) {
+            level.getChunk(spot.getX() >> 4, spot.getZ() >> 4);
+        }
+        final int laid = com.gonk.atlas.content.TrenchMaps.lay(level);
+        int chests = 0;
+        int deepest = Integer.MAX_VALUE;
+        for (BlockPos spot : marks) {
+            final BlockPos floor = com.gonk.atlas.content.TrenchMaps.seabed(level, spot);
+            deepest = Math.min(deepest, level.getSeaLevel() - floor.getY());
+            for (BlockPos p : BlockPos.betweenClosed(floor.offset(-1, -2, -1), floor.offset(1, 1, 1))) {
+                if (level.getBlockState(p).is(Blocks.CHEST)) {
+                    chests++;
+                    break;
+                }
+            }
+        }
+        out.add(check("trench map caches laid at the X (" + laid + " of " + before[0] + " waiting, " + chests
+                + " chests, shallowest " + deepest + " deep)", laid == before[0] && chests == marks.size()
+                        && deepest >= com.gonk.atlas.content.TrenchFeature.TRENCH_WATER - 10));
     }
 
     private static int countChitin(ServerLevel level, ChunkAccess chunk) {

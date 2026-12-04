@@ -1,5 +1,5 @@
 {
-  "_comment": "Trawl net catches (#59). Copy to config/atlas-trawl.json to change them; see TrawlLoot.java. Every block a vehicle travels through water it has not trawled in freshMinutes rolls catchPerBlock for a catch. The catch's category comes from the depth tier of the water under the net (water depth = sea level minus the floor); its item from that category's pool, among entries whose 'from' tier the net has reached. A net within dredgeHeight blocks of the floor takes dredgeShare of its catches from the seabed pool. Entries: item, min, max, weight; optional from (deeps/trench), enchant [lo, hi] levels, damage [lo, hi] as a share of durability used, map (a buried treasure map). Items from mods that are not installed are skipped.",
+  "_comment": "Trawl net catches (#59). Copy to config/atlas-trawl.json to change them; see TrawlLoot.java. Every block a vehicle travels through water it has not trawled in freshMinutes rolls catchPerBlock for a catch. The catch's category comes from the depth tier of the water under the net (water depth = sea level minus the floor); its item from that category's pool, among entries whose 'from' tier the net has reached. A net within dredgeHeight blocks of the floor takes dredgeShare of its catches from the seabed pool. Entries: item, min, max, weight; optional from (deeps/trench), enchant [lo, hi] levels, damage [lo, hi] as a share of durability used, map (true for a buried treasure map, \"trench\" for a map to a nearby trench with a cache at the X). Items from mods that are not installed are skipped.",
   "catchPerBlock": 0.01,
   "freshMinutes": 30,
   "cell": 32,
@@ -48,6 +48,7 @@
       {"item": "minecraft:book", "min": 1, "max": 1, "weight": 8, "enchant": [20, 30], "from": "deeps"},
       {"item": "minecraft:golden_apple", "min": 1, "max": 1, "weight": 12},
       {"item": "minecraft:map", "min": 1, "max": 1, "weight": 8, "map": true},
+      {"item": "minecraft:map", "min": 1, "max": 1, "weight": 8, "map": "trench", "from": "deeps"},
       {"item": "minecraft:sponge", "min": 1, "max": 2, "weight": 6},
       {"item": "minecraft:trident", "min": 1, "max": 1, "weight": 4, "damage": [0.4, 0.9]},
       {"item": "minecraft:experience_bottle", "min": 4, "max": 8, "weight": 8},

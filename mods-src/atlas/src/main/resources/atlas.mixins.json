@@ -14,10 +14,12 @@
     "LevelWeatherMixin",
     "LocalMobCapCalculatorMixin",
     "MobCountsAccessor",
+    "MonumentBuildingAccessor",
     "MultiNoiseBiomeSourceAccessor",
     "MultiNoiseBiomeSourceMixin",
     "NaturalSpawnerMixin",
     "NoiseBasedChunkGeneratorMixin",
+    "OceanMonumentMixin",
     "PlacedFeatureMixin",
     "SpawnStateMixin",
     "StructureGateMixin"

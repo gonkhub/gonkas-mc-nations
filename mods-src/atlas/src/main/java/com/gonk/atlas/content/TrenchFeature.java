@@ -160,7 +160,7 @@ public final class TrenchFeature extends Feature<NoneFeatureConfiguration> {
         return true;
     }
 
-    private static boolean cache(WorldGenLevel level, BlockPos origin, RandomSource rand) {
+    static boolean cache(WorldGenLevel level, BlockPos origin, RandomSource rand) {
         final BlockPos chest = origin.below();
         chest(level, chest, rand, TREASURE);
         for (Direction d : Direction.Plane.HORIZONTAL) {

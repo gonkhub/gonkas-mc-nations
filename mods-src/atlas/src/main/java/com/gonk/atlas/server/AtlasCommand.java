@@ -113,6 +113,21 @@ public final class AtlasCommand {
                             c.getSource().sendSuccess(() -> Component.literal(text), false);
                             return nets.size();
                         }))
+                .then(Commands.literal("trenchmap").requires(s -> s.hasPermission(2))
+                        .executes(c -> {
+                            final var player = c.getSource().getPlayerOrException();
+                            final var map = com.gonk.atlas.content.TrenchMaps.make(c.getSource().getLevel(),
+                                    player.blockPosition(), player.getRandom());
+                            if (map.isEmpty()) {
+                                c.getSource().sendFailure(Component.literal("No trench within reach of here"));
+                                return 0;
+                            }
+                            player.getInventory().placeItemBackInInventory(map);
+                            final int[] n = com.gonk.atlas.content.TrenchMaps.counts(c.getSource().getLevel());
+                            c.getSource().sendSuccess(() -> Component.literal("Trench map given; " + n[0]
+                                    + " caches waiting, " + n[1] + " laid"), false);
+                            return 1;
+                        }))
                 .then(Commands.literal("ships").requires(s -> s.hasPermission(2))
                         .executes(c -> {
                             final List<String> ships = com.gonk.atlas.effects.ShipSeas.report(c.getSource().getLevel());
