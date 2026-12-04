@@ -45,7 +45,7 @@ final class WeatherSelfTest {
                 if (storm == null && fx.hasHazard("thunderheads")) {
                     storm = new int[] {x, z};
                     stormFx = fx;
-                } else if (calm == null && fx.hasBoon("calm_waters") && !fx.hasHazard("rough_seas")) {
+                } else if (calm == null && fx.hasBoon("calm_waters")) {
                     calm = new int[] {x, z};
                     calmFx = fx;
                 }

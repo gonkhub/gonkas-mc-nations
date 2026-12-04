@@ -25,14 +25,15 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 //
 //   Deep Chitin Ore        seafloor deposits where the water is deeper than a stone hull holds
 //                          (ChitinDepositFeature); drops Deep Chitin
-//   Reinforced Hull Plate  8 iron ingots around a Deep Chitin -> 4. Weighs what industrial iron
-//                          does on a Sable vehicle (data/atlas/physics_block_properties); its
-//                          point is durability: blast resistance like obsidian, Big Cannons armour
-//                          above iron (data/atlas/block_armor), and no crush depth (effects.HullTiers)
-//   Reinforced Glass       8 glass around a Deep Chitin -> 8. Windows that hold to the trench floor
-//                          and shrug off explosions; drops itself
-//   Abyssal Lamp           a full-brightness light that holds to the trench floor, for the dark
-//                          the deep water now has
+//   Reinforced Hull Plate  8 iron ingots around a Deep Chitin -> 4. Chitin is light and very hard:
+//                          a quarter of a normal block's weight on a Sable vehicle
+//                          (data/atlas/physics_block_properties), blast resistance like obsidian,
+//                          Big Cannons armour above iron (data/atlas/block_armor), and no crush
+//                          depth (effects.HullTiers)
+//   Reinforced Glass       8 glass around a Deep Chitin -> 8. Windows as tough and light as the
+//                          hull plate; drops itself
+//   Abyssal Lamp           a full-brightness light as tough and light as the hull plate, for the
+//                          dark the deep water now has
 //   Trawl Net              catches from the water a vehicle sails through (TrawlNet)
 public final class OceanContent {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Atlas.MODID);
@@ -51,9 +52,9 @@ public final class OceanContent {
     public static final DeferredBlock<Block> REINFORCED_GLASS = BLOCKS.register("reinforced_glass",
             () -> new net.minecraft.world.level.block.TransparentBlock(BlockBehaviour.Properties
                     .ofFullCopy(net.minecraft.world.level.block.Blocks.GLASS).mapColor(MapColor.COLOR_CYAN)
-                    .strength(5.0f, 1200.0f).requiresCorrectToolForDrops()));
+                    .strength(6.0f, 1200.0f).requiresCorrectToolForDrops()));
     public static final DeferredBlock<Block> ABYSSAL_LAMP = BLOCKS.register("abyssal_lamp",
-            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).strength(3.0f, 1200.0f)
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).strength(6.0f, 1200.0f)
                     .requiresCorrectToolForDrops().sound(SoundType.GLASS).lightLevel(s -> 15)));
     public static final DeferredBlock<TrawlNetBlock> TRAWL_NET = BLOCKS.register("trawl_net",
             () -> new TrawlNetBlock(BlockBehaviour.Properties.of().mapColor(MapColor.WOOL)

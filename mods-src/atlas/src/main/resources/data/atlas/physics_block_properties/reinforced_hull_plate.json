@@ -2,6 +2,6 @@
   "selector": "atlas:reinforced_hull_plate",
   "priority": 1002,
   "properties": {
-    "sable:mass": 1.0
+    "sable:mass": 0.25
   }
 }

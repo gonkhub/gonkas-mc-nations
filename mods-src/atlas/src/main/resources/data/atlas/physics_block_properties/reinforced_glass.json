@@ -1,0 +1,7 @@
+{
+  "selector": "atlas:reinforced_glass",
+  "priority": 1002,
+  "properties": {
+    "sable:mass": 0.25
+  }
+}

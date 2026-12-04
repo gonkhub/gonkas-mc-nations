@@ -388,9 +388,29 @@ final class XaeroAtlasLayer {
                     continue;
                 }
                 final RegionInfo info = ClientAtlas.info(i, j, RegionInfo.SEA);
-                if (info != null) {
-                    label(gg, font, info.name(), sx, sz, continents ? 1.5f : 1.25f, SEA_COLOUR, w, h);
+                if (info == null) {
+                    continue;
                 }
+                // One label per body of water (#70), at its root; a cell renamed apart from its
+                // body shows its own name too.
+                float size = continents ? 1.1f : 0.9f;
+                if (!sea.home()) {
+                    // Found off the render thread; the label appears once it is known.
+                    final com.gonk.atlas.geo.SeaBodies.Known body = g.bodies().soon(sea);
+                    if (body == null) {
+                        continue;
+                    }
+                    final AtlasGeometry.Sea root = body.root();
+                    if (!root.equals(sea)) {
+                        final RegionInfo rootInfo = ClientAtlas.info(root.i(), root.j(), RegionInfo.SEA);
+                        if (rootInfo == null || rootInfo.name().equals(info.name())) {
+                            continue;
+                        }
+                    } else if (body.size() >= 3) {
+                        size *= 1.25f;
+                    }
+                }
+                label(gg, font, info.name(), sx, sz, size, SEA_COLOUR, w, h);
             }
         }
     }

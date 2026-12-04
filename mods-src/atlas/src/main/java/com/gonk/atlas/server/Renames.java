@@ -68,10 +68,12 @@ public final class Renames {
     }
 
     // A sea's rename (#58), name == null resets it. The same rules as a region's, checked against
-    // every renamed sea and the generated names of the seas around this one.
-    public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea, String name,
+    // every renamed sea and the generated names of the seas around this one. The name goes on the
+    // cell the sea's name comes from (#70): its body's root, so the whole body is renamed.
+    public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea at, String name,
             String who) {
-        final String old = RegionInfoService.sea(server, sea).name();
+        final String old = RegionInfoService.sea(server, at).name();
+        final AtlasGeometry.Sea sea = RegionInfoService.named(server, g, at);
         if (name != null) {
             name = clean(name);
             String problem = basic(name);
@@ -86,15 +88,27 @@ public final class Renames {
             }
         }
         AtlasNames.get(server).setSea(sea.i(), sea.j(), name);
-        final RegionInfo after = pushSea(server, sea);
+        final RegionInfo after = pushSea(server, at);
         Atlas.LOGGER.info("{} renamed sea {} (cell {},{}) to {}", who, old, sea.i(), sea.j(), after.name());
         return new Result(true, name == null ? "The sea " + old + " is back to its generated name, " + after.name()
                 : "Renamed the sea " + old + " to " + after.name());
     }
 
+    // Sends every online player the sea's info again, and that of every cell of its body (#70),
+    // which all show the body's name and finder.
     public static RegionInfo pushSea(MinecraftServer server, AtlasGeometry.Sea sea) {
         final RegionInfo info = RegionInfoService.sea(server, sea);
-        AtlasNetwork.pushToAll(List.of(info));
+        final List<RegionInfo> changed = new ArrayList<>();
+        changed.add(info);
+        final AtlasGeometry g = com.gonk.atlas.world.WorldgenState.geometry();
+        if (g != null && !sea.home()) {
+            for (AtlasGeometry.Sea m : g.bodies().members(g.bodies().root(sea))) {
+                if (!m.equals(sea)) {
+                    changed.add(RegionInfoService.sea(server, m));
+                }
+            }
+        }
+        AtlasNetwork.pushToAll(changed);
         return info;
     }
 
@@ -107,7 +121,9 @@ public final class Renames {
         }
         for (int i = sea.i() - CLASH_PLATES; i <= sea.i() + CLASH_PLATES; i++) {
             for (int j = sea.j() - CLASH_PLATES; j <= sea.j() + CLASH_PLATES; j++) {
-                if ((i == sea.i() && j == sea.j()) || names.sea(i, j) != null) {
+                // The body's own cells all carry the name being replaced.
+                if ((i == sea.i() && j == sea.j()) || names.sea(i, j) != null
+                        || (!sea.home() && g.bodies().root(new AtlasGeometry.Sea(i, j)).equals(sea))) {
                     continue;
                 }
                 if (RegionInfoService.generatedSea(server, new AtlasGeometry.Sea(i, j)).name().equalsIgnoreCase(name)) {

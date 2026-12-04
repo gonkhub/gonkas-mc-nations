@@ -119,6 +119,7 @@ public final class AtlasGeometry {
     private final ConcurrentHashMap<Long, Body> proposals = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Plate> plates = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Body[]> tiles = new ConcurrentHashMap<>();
+    private final SeaBodies bodies;
 
     public AtlasGeometry(long seed, int spacing, double landChance) {
         this.seed = seed;
@@ -143,6 +144,7 @@ public final class AtlasGeometry {
         this.seaWarpZ = new Noise(Hash.of(seed, 210));
         this.depthNoise = new Noise(Hash.of(seed, 211));
         this.trenchNoise = new Noise(Hash.of(seed, 212));
+        this.bodies = new SeaBodies(this);
     }
 
     public double depthNoise(double x, double z) {
@@ -608,6 +610,37 @@ public final class AtlasGeometry {
 
     public Sea sea(double x, double z) {
         return sea(x, z, sample(x, z));
+    }
+
+    // The sea cell whose territory holds a point, on land and shelf as well as at sea (#70): the
+    // cell seaAt would give it if it were open water. Cell (0, 0) comes back as itself (home()).
+    public Sea seaCellAt(double x, double z) {
+        final int c = seaCell();
+        final double wx = x + 0.22 * c * seaWarpX.sample(x / (c * 0.45), z / (c * 0.45));
+        final double wz = z + 0.22 * c * seaWarpZ.sample(x / (c * 0.45), z / (c * 0.45));
+        final int ci = (int) Math.floor(wx / c);
+        final int cj = (int) Math.floor(wz / c);
+        int bi = ci;
+        int bj = cj;
+        double best = Double.MAX_VALUE;
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                final double sx = seaX(ci + di, cj + dj);
+                final double sz = seaZ(ci + di, cj + dj);
+                final double dd = (wx - sx) * (wx - sx) + (wz - sz) * (wz - sz);
+                if (dd < best) {
+                    best = dd;
+                    bi = ci + di;
+                    bj = cj + dj;
+                }
+            }
+        }
+        return new Sea(bi, bj);
+    }
+
+    // How the sea cells join into named bodies of water (#70).
+    public SeaBodies bodies() {
+        return bodies;
     }
 
     private static final Sea HOME = new Sea(0, 0);

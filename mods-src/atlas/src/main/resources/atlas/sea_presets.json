@@ -17,12 +17,12 @@
     {"id": "clear_sea", "name": "Clear Sea", "tier": "common", "weight": 5, "climate": ["notcold"],
      "nouns": ["Shallows", "Glass", "Sea"], "boons": ["clear_water", "deep_breath"]},
     {"id": "choppy", "name": "Choppy Sea", "tier": "common", "weight": 6, "nouns": ["Chop", "Swell", "Sea"],
-     "monsterCap": 0.8, "hazards": ["rough_seas"]},
+     "monsterCap": 0.8, "hazards": []},
     {"id": "cold_sea", "name": "Cold Sea", "tier": "common", "weight": 6, "climate": ["cold"],
      "nouns": ["Rime", "Icewater", "Sea"], "hazards": ["frigid_water"], "boons": ["fishing_grounds"]},
 
     {"id": "squall", "name": "Squall Sea", "tier": "uncommon", "weight": 5, "nouns": ["Squalls", "Gales", "Tempest"],
-     "champions": 1.3, "hazards": ["thunderheads", "rough_seas"],
+     "champions": 1.3, "hazards": ["thunderheads"],
      "wanderers": ["mowziesmobs:naga,1,1,air"], "wanderRate": 0.4},
     {"id": "glowing", "name": "Glowing Sea", "tier": "uncommon", "weight": 5, "climate": ["notcold"],
      "nouns": ["Glow", "Lights", "Shimmer"], "hazards": ["stingers"], "boons": ["bioluminescence"]},
@@ -35,7 +35,7 @@
      "nouns": ["Floes", "Rime", "Frost"], "danger": 1, "hazards": ["frigid_water", "sea_fog"], "boons": ["treasure_tides"]},
 
     {"id": "treasure", "name": "Treasure Sea", "tier": "rare", "weight": 4, "nouns": ["Bounty", "Hoard", "Gold"],
-     "hazards": ["rough_seas"], "boons": ["treasure_tides", "fishing_grounds"]},
+     "hazards": [], "boons": ["treasure_tides", "fishing_grounds"]},
     {"id": "witchwater", "name": "Witchwater Sea", "tier": "rare", "weight": 3, "nouns": ["Bile", "Brine", "Murk"],
      "danger": 2, "hazards": ["witchwater", "sea_fog"], "boons": ["alchemical_springs"]},
     {"id": "deeplings", "name": "Deepling Sea", "tier": "rare", "weight": 3, "requires": ["cataclysm"],
@@ -59,7 +59,7 @@
      "boons": ["calm_waters", "clear_water", "dolphin_waters", "fishing_grounds", "treasure_tides", "hallowed_ground"]},
     {"id": "maelstrom", "name": "Maelstrom", "tier": "legendary", "weight": 2, "nouns": ["Maelstrom", "Vortex", "Churn"],
      "danger": 4, "monsterCap": 2.0, "champions": 3.0,
-     "hazards": ["thunderheads", "rough_seas", "sea_fog", "stingers"], "boons": ["treasure_tides", "proving_grounds"],
+     "hazards": ["thunderheads", "sea_fog", "stingers"], "boons": ["treasure_tides", "proving_grounds"],
      "wanderers": ["minecraft:drowned,4,5,water", "cataclysm:deepling_brute,1,1,night,water"], "wanderRate": 1.5}
   ]
 }

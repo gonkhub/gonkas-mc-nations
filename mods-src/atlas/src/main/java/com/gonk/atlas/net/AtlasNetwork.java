@@ -274,7 +274,7 @@ public final class AtlasNetwork {
     }
 
     private static void renameSea(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sea sea, String name) {
-        final AtlasNames.Finder finder = AtlasNames.get(player.server).seaFinder(sea.i(), sea.j());
+        final AtlasNames.Finder finder = RegionInfoService.seaFinder(player.server, g, sea);
         if (finder == null || !finder.id().equals(player.getUUID())) {
             PacketDistributor.sendToPlayer(player, new Notice(false, "Only the first player to sail there can rename it"));
             return;

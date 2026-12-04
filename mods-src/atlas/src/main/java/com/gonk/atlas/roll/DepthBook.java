@@ -25,19 +25,36 @@ import net.minecraft.world.level.storage.LevelResource;
 // with a chunk on disk inside its trench's band when the ravine arrives keeps the valley, so a
 // trench already partly generated never meets a ravine-shaped neighbour. Recorded once, the first
 // start that has no "valleys" list, beside the explored seas.
+//
+// ICE AND SEABEDS (#70). Seas freeze less than vanilla froze them (SeaIce) and each sea has its own
+// floor (SeaBed). Every sea cell with a chunk on disk when that arrives keeps vanilla's ice and
+// floor, so no ice sheet or seabed ends at the edge of an old chunk. Recorded once, the first start
+// that has no "ice" list; a new world has none to keep.
 public final class DepthBook {
     private static final String FILE = "atlas_depth.dat";
 
     private final Set<Long> explored;
     private final Set<Long> valleys;
+    private final Set<Long> settledCells;
 
-    private DepthBook(Set<Long> explored, Set<Long> valleys) {
+    private DepthBook(Set<Long> explored, Set<Long> valleys, Set<Long> settledCells) {
         this.explored = explored;
         this.valleys = valleys;
+        this.settledCells = settledCells;
     }
 
     public static DepthBook none() {
-        return new DepthBook(Set.of(), Set.of());
+        return new DepthBook(Set.of(), Set.of(), Set.of());
+    }
+
+    // True when this sea cell had chunks when #70 arrived: its water keeps vanilla's ice (SeaIce) and
+    // its floor keeps the surface rules' blocks (SeaBed).
+    public boolean settled(int i, int j) {
+        return settledCells.contains(SeaBook.key(i, j));
+    }
+
+    public int settledCount() {
+        return settledCells.size();
     }
 
     // True when the sea's trench is a ravine, false when it keeps the old valley.
@@ -61,45 +78,74 @@ public final class DepthBook {
     public static DepthBook open(MinecraftServer server, AtlasGeometry geometry) {
         final Path root = server.getWorldPath(LevelResource.ROOT);
         final Path file = root.resolve("data").resolve(FILE);
+        final CompoundTag tag;
+        final Set<Long> set = new HashSet<>();
+        final Set<Long> valleys = new HashSet<>();
+        boolean dirty = false;
         if (Files.exists(file)) {
-            final CompoundTag tag;
             try {
                 tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
             } catch (Exception e) {
                 throw new IllegalStateException("[atlas] " + file + " could not be read - refusing to start, "
                         + "because without it explored seas would be cut deep next to their old chunks", e);
             }
-            final Set<Long> set = new HashSet<>();
             for (long k : tag.getLongArray("explored")) {
                 set.add(k);
             }
             if (tag.contains("valleys")) {
-                final Set<Long> valleys = new HashSet<>();
                 for (long k : tag.getLongArray("valleys")) {
                     valleys.add(k);
                 }
-                Atlas.LOGGER.info("[atlas] depth book: {} seas keep their old floor, {} keep valley trenches",
-                        set.size(), valleys.size());
-                return new DepthBook(Set.copyOf(set), Set.copyOf(valleys));
+            } else {
+                valleys.addAll(valleysOnDisk(root, geometry));
+                valleys.removeAll(set);
+                tag.putLongArray("valleys", valleys.stream().mapToLong(Long::longValue).toArray());
+                dirty = true;
+                Atlas.LOGGER.info("[atlas] ravine trenches arrive: {} seas with chunks keep valley trenches",
+                        valleys.size());
             }
-            final Set<Long> valleys = valleysOnDisk(root, geometry);
-            valleys.removeAll(set);
-            tag.putLongArray("valleys", valleys.stream().mapToLong(Long::longValue).toArray());
-            write(file, tag);
-            Atlas.LOGGER.info("[atlas] ravine trenches arrive: {} seas with chunks keep valley trenches",
-                    valleys.size());
-            return new DepthBook(Set.copyOf(set), Set.copyOf(valleys));
+        } else {
+            tag = new CompoundTag();
+            final int[] chunks = new int[1];
+            set.addAll(seasOnDisk(root, geometry, chunks));
+            tag.putLongArray("explored", set.stream().mapToLong(Long::longValue).toArray());
+            // Every sea with chunks is explored, so none of them is cut at all: no valleys to keep.
+            tag.putLongArray("valleys", new long[0]);
+            dirty = true;
+            Atlas.LOGGER.info("[atlas] sea depth arrives: {} chunks scanned, {} explored seas keep their old floor",
+                    chunks[0], set.size());
         }
-        final int[] chunks = new int[1];
-        final Set<Long> set = seasOnDisk(root, geometry, chunks);
-        final CompoundTag tag = new CompoundTag();
-        tag.putLongArray("explored", set.stream().mapToLong(Long::longValue).toArray());
-        // Every sea with chunks is explored, so none of them is cut at all: no valleys to keep.
-        tag.putLongArray("valleys", new long[0]);
-        write(file, tag);
-        Atlas.LOGGER.info("[atlas] sea depth arrives: {} chunks scanned, {} explored seas keep their old floor",
-                chunks[0], set.size());
-        return new DepthBook(Set.copyOf(set), Set.of());
+        final Set<Long> ice = new HashSet<>();
+        if (tag.contains("ice")) {
+            for (long k : tag.getLongArray("ice")) {
+                ice.add(k);
+            }
+        } else {
+            ice.addAll(cellsOnDisk(root, geometry));
+            tag.putLongArray("ice", ice.stream().mapToLong(Long::longValue).toArray());
+            dirty = true;
+            Atlas.LOGGER.info("[atlas] sea ice and seabeds arrive: {} sea cells with chunks keep their old ice and floor", ice.size());
+        }
+        if (dirty) {
+            write(file, tag);
+        }
+        Atlas.LOGGER.info("[atlas] depth book: {} seas keep their old floor, {} keep valley trenches, {} cells keep old ice and floor",
+                set.size(), valleys.size(), ice.size());
+        return new DepthBook(Set.copyOf(set), Set.copyOf(valleys), Set.copyOf(ice));
+    }
+
+    // Every sea cell holding part of a chunk on disk, land and shelf included (its centre and corners).
+    private static Set<Long> cellsOnDisk(Path root, AtlasGeometry geometry) {
+        final Set<Long> set = new HashSet<>();
+        RuleBook.forEachChunk(root.resolve("region"), (cx, cz) -> {
+            for (int k = 0; k < 5; k++) {
+                final double x = cx * 16 + (k == 0 ? 8 : k % 2 == 1 ? 0 : 15);
+                final double z = cz * 16 + (k == 0 ? 8 : k < 3 ? 0 : 15);
+                final AtlasGeometry.Sea cell = geometry.seaCellAt(x, z);
+                set.add(SeaBook.key(cell.i(), cell.j()));
+            }
+        });
+        return set;
     }
 
     // Every sea with a chunk on disk.

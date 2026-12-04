@@ -19,8 +19,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 // Local weather (#61). Vanilla weather is one sky for the whole world; on top of it, every stormy
 // region and sea keeps its own storms. Time is cut into 4-minute spells, and each spell a place
 // either storms or does not, by a hash of the place and the spell, so a storm lasts one spell or
-// runs on for several. Thunderheads storm often and thunder; rough seas, corrosive rain and
-// sandstorms bring rain (a sandstorm's "rain" is the blowing sand, in a desert that never shows
+// runs on for several. Thunderheads storm often and thunder; corrosive rain and sandstorms bring
+// rain (a sandstorm's "rain" is the blowing sand, in a desert that never shows
 // rain). Calm waters and hallowed ground stay fair even while it rains everywhere else.
 //
 // The server's rain (Level#isRainingAt, through LevelWeatherMixin) and what a player sees (rain
@@ -96,7 +96,7 @@ public final class LocalWeather {
         if (fx.hasHazard("thunderheads") && roll < THUNDERHEADS) {
             return THUNDER;
         }
-        if ((fx.hasHazard("rough_seas") || fx.hasHazard("corrosive_rain")) && roll < SQUALLS) {
+        if (fx.hasHazard("corrosive_rain") && roll < SQUALLS) {
             return RAIN;
         }
         if (fx.hasHazard("sandstorm") && roll < SANDSTORMS) {

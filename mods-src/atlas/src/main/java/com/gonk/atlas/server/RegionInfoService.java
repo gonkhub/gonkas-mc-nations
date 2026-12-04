@@ -117,11 +117,44 @@ public final class RegionInfoService {
 
     private static final String[] WATER = {"Frozen", "Cold", "Temperate", "Lukewarm", "Warm"};
 
+    //
+    // Bodies (#70): a cell shows the name of the body of water it belongs to (SeaBodies), and the
+    // card's sea type, water and hazards stay the cell's own, so one ocean can hold rime and
+    // squalls. A rename and the finder are kept on the body's root cell. A cell renamed before
+    // bodies existed keeps its name and stays apart from its body.
+    private static final List<String> OCEAN = List.of("Ocean");
+    private static final List<String> STRAIT = List.of("Strait", "Sound", "Narrows");
+    // An open body this many cells or more is an ocean.
+    private static final int OCEAN_CELLS = 3;
+
+    // The cell whose rename and finder a sea shows: its own if it was renamed apart, else its root.
+    public static AtlasGeometry.Sea named(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea) {
+        if (sea.home()) {
+            return sea;
+        }
+        final AtlasGeometry.Sea root = g.bodies().root(sea);
+        if (!root.equals(sea) && AtlasNames.get(server).sea(sea.i(), sea.j()) != null) {
+            return sea;
+        }
+        return root;
+    }
+
+    // Who found the sea as shown on its card: the named cell's finder, or else whoever found this
+    // cell before it joined a body.
+    public static AtlasNames.Finder seaFinder(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea) {
+        final AtlasNames names = AtlasNames.get(server);
+        final AtlasGeometry.Sea named = named(server, g, sea);
+        final AtlasNames.Finder f = names.seaFinder(named.i(), named.j());
+        return f != null ? f : names.seaFinder(sea.i(), sea.j());
+    }
+
     public static RegionInfo sea(MinecraftServer server, AtlasGeometry.Sea sea) {
         final RegionInfo generated = generatedSea(server, sea);
         final AtlasNames names = AtlasNames.get(server);
-        final String name = names.sea(sea.i(), sea.j());
-        final AtlasNames.Finder f = names.seaFinder(sea.i(), sea.j());
+        final AtlasGeometry g = WorldgenState.geometry();
+        final AtlasGeometry.Sea named = named(server, g, sea);
+        final String name = names.sea(named.i(), named.j());
+        final AtlasNames.Finder f = seaFinder(server, g, sea);
         if (name == null && f == null) {
             return generated;
         }
@@ -153,8 +186,9 @@ public final class RegionInfoService {
         }
         final LevelRange.Range range = LevelRange.ofSea(server, g, sea, roll.effects().danger());
         final SeaRolls.SeaType type = roll.type();
+        // A sea's `stone` is its seabed (#70), empty where the floor is the biome's own.
         final RegionInfo info = new RegionInfo(sea.i(), sea.j(), RegionInfo.SEA, "",
-                Names.sea(g.seed, sea.i(), sea.j(), type.nouns()), "", List.of(), List.of(), List.of(),
+                bodyName(g, sea), com.gonk.atlas.world.SeaBed.shown(g, sea), List.of(), List.of(), List.of(),
                 List.copyOf(monsters), List.copyOf(creatures), type.name(), SeaRolls.tierName(type),
                 roll.temperature() < 0 ? "" : WATER[roll.temperature()], "", "", "", "", List.of(),
                 roll.effects().hazards(), roll.effects().boons(), range == null ? -1 : range.min(),
@@ -164,6 +198,23 @@ public final class RegionInfoService {
             cache.put(key, info);
         }
         return info;
+    }
+
+    // The generated name of the body the cell belongs to: the root's proper name, and "Ocean" for a
+    // large open body, a strait's word for a strait, or the root's sea-type noun as before.
+    private static String bodyName(AtlasGeometry g, AtlasGeometry.Sea sea) {
+        if (sea.home()) {
+            return Names.sea(g.seed, sea.i(), sea.j(), WorldgenState.seas().roll(sea).type().nouns());
+        }
+        final com.gonk.atlas.geo.SeaBodies bodies = g.bodies();
+        final AtlasGeometry.Sea root = bodies.root(sea);
+        final List<String> nouns = switch (bodies.kind(root)) {
+            case OPEN -> bodies.members(root).size() >= OCEAN_CELLS ? OCEAN
+                    : WorldgenState.seas().roll(root).type().nouns();
+            case STRAIT -> STRAIT;
+            default -> WorldgenState.seas().roll(root).type().nouns();
+        };
+        return Names.sea(g.seed, root.i(), root.j(), nouns);
     }
 
     // Every biome on the region's land, by share of a fine grid over the whole region (about 3,000

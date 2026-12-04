@@ -79,8 +79,11 @@ public final class Discovery {
         if (sea == null || WorldgenState.seas() == null) {
             return false;
         }
+        // The body's finder (#70): whoever first sails into any part of it.
+        final AtlasGeometry.Sea named = RegionInfoService.named(player.server, g, sea);
         final AtlasNames names = AtlasNames.get(player.server);
-        if (!names.findSea(sea.i(), sea.j(), new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName()))) {
+        if (RegionInfoService.seaFinder(player.server, g, sea) != null
+                || !names.findSea(named.i(), named.j(), new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName()))) {
             return false;
         }
         final var info = Renames.pushSea(player.server, sea);

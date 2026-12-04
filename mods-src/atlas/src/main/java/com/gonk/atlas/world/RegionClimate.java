@@ -15,8 +15,8 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 // continent ends up with three or four biomes instead of every biome.
 //
 // The original noise is kept as a small wobble inside the band, so the band edges don't look
-// stamped. At sea (d > 1.05) the original noise is used unchanged, which keeps warm, cold and
-// frozen oceans where vanilla would put them.
+// stamped. At sea (d > 1.05) the original noise is used, which keeps warm, cold and frozen
+// oceans where vanilla would put them - except that sea freezes less (SeaIce, #70).
 public record RegionClimate(DensityFunction argument, boolean temperature) implements DensityFunction {
 
     public static final MapCodec<RegionClimate> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
@@ -34,7 +34,7 @@ public record RegionClimate(DensityFunction argument, boolean temperature) imple
         }
         final AtlasGeometry.Sample s = geometry.sample(ctx.blockX(), ctx.blockZ());
         if (s.plate() == null || s.d() > 1.05) {
-            return original;
+            return temperature ? SeaIce.temperature(geometry, ctx.blockX(), ctx.blockZ(), s, original) : original;
         }
         final var rolls = WorldgenState.rolls();
         // Through the rolls, so a region preset's climate (if it sets one) is the one generated.

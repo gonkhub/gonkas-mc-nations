@@ -15,8 +15,6 @@ import net.minecraft.world.entity.vehicle.Boat;
 public abstract class BoatMixin {
     @ModifyConstant(method = "controlBoat", constant = @Constant(floatValue = 0.04F))
     private float atlas$calmWaters(float forward) {
-        final float calm = ClientRegion.boon("calm_waters") ? forward * 1.35f : forward;
-        // Rough seas (#58) slow every boat a quarter.
-        return ClientRegion.hazard("rough_seas") ? calm * 0.75f : calm;
+        return ClientRegion.boon("calm_waters") ? forward * 1.35f : forward;
     }
 }

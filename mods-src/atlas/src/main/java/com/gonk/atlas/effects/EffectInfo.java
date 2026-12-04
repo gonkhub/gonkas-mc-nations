@@ -59,7 +59,6 @@ public final class EffectInfo {
                 "Darkness comes in waves and phantoms hunt at any hour.");
         hazard("ender_drift", Severity.PUNISHING, "Ender Drift", "Taking a hit can blink you a few blocks away.");
         // Seas (#58).
-        hazard("rough_seas", Severity.MILD, "Rough Seas", "Squalls blow up often. Choppy water slows boats and ships and rocks them, worse in storms.");
         hazard("sea_fog", Severity.MILD, "Sea Fog", "Fog lies on the water. You cannot see far.");
         hazard("stingers", Severity.MEDIUM, "Stingers",
                 "At night, jellyfish sting swimmers (poison). A boat keeps you out of reach.");

@@ -23,7 +23,7 @@ import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 // Trench maps (#66). A trawl net in deep water can bring up a map to a trench a few hundred blocks
-// off. The X is always worth the trip: a cache like the trench floor's own (TrenchFeature.cache)
+// off. The X is always worth the trip: a hoard like the trench floor's lit caches (TrenchFeature.cache)
 // is laid there the first time its chunk is loaded, whether or not the trench was generated
 // before trench spoils existed. A spot that got its cache is spent; later maps look elsewhere.
 public final class TrenchMaps {
@@ -111,7 +111,7 @@ public final class TrenchMaps {
                 continue;
             }
             final BlockPos floor = seabed(level, spot);
-            TrenchFeature.cache(level, floor, level.getRandom());
+            TrenchFeature.cache(level, floor, level.getRandom(), true);
             marks.pending.remove(i);
             marks.spent.add(spot.asLong());
             marks.setDirty();

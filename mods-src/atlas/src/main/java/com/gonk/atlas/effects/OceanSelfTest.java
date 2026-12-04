@@ -38,6 +38,14 @@ final class OceanSelfTest {
             out.add("SKIP  sea depth (atlas not running, or seaDepth off)");
             return out;
         }
+        try {
+            bodies(out, g);
+            ice(out, level, g, book);
+            seabed(out, level, g, book);
+            trenchLoot(out, level);
+        } catch (RuntimeException e) {
+            out.add("FAIL  sea bodies exception: " + e);
+        }
         final int[] trench = openTrench(level, plan(out, g, book), g, book);
         if (trench == null) {
             out.add("FAIL  no generated open trench water found near the planned trench");
@@ -52,6 +60,142 @@ final class OceanSelfTest {
             out.add("FAIL  ocean exception: " + e);
         }
         return out;
+    }
+
+    // Bodies of water (#70): every cell's body is rooted at a cell that is its own root, of the same
+    // kind, and the root's body lists the cell. Reports how the cells join, and how long it took.
+    private static void bodies(List<String> out, AtlasGeometry g) {
+        final com.gonk.atlas.geo.SeaBodies b = g.bodies();
+        final long t0 = System.nanoTime();
+        int cells = 0;
+        int bad = 0;
+        int largest = 0;
+        final java.util.Set<AtlasGeometry.Sea> roots = new java.util.HashSet<>();
+        final java.util.Map<com.gonk.atlas.geo.SeaBodies.Kind, Integer> kinds = new java.util.EnumMap<>(
+                com.gonk.atlas.geo.SeaBodies.Kind.class);
+        for (int i = -12; i <= 12; i++) {
+            for (int j = -12; j <= 12; j++) {
+                final AtlasGeometry.Sea c = new AtlasGeometry.Sea(i, j);
+                final AtlasGeometry.Sea r = b.root(c);
+                cells++;
+                if (!b.root(r).equals(r) || b.kind(r) != b.kind(c) || !b.members(r).contains(c)) {
+                    bad++;
+                }
+                if (roots.add(r)) {
+                    kinds.merge(b.kind(r), 1, Integer::sum);
+                    largest = Math.max(largest, b.members(r).size());
+                }
+            }
+        }
+        final long ms = (System.nanoTime() - t0) / 1_000_000;
+        out.add(check("sea cells join into bodies consistently (" + cells + " cells, " + bad + " wrong)", bad == 0));
+        out.add(check("the home cell is a body of its own",
+                b.members(new AtlasGeometry.Sea(0, 0)).size() == 1 && b.kind(new AtlasGeometry.Sea(0, 0))
+                        == com.gonk.atlas.geo.SeaBodies.Kind.HOME));
+        out.add("INFO  " + cells + " sea cells make " + roots.size() + " bodies " + kinds + ", largest " + largest
+                + " cells, in " + ms + " ms");
+    }
+
+    // Less ice at sea (#70): the bend keeps its ends, and how much fresh sea water is now frozen.
+    private static void ice(List<String> out, ServerLevel level, AtlasGeometry g, DepthBook book) {
+        out.add(check("sea ice bend keeps -1, moves -0.85 to -0.45 and leaves -0.15 up alone",
+                Math.abs(com.gonk.atlas.world.SeaIce.bend(-1) + 1) < 1e-9
+                        && Math.abs(com.gonk.atlas.world.SeaIce.bend(-0.85) + 0.45) < 1e-9
+                        && Math.abs(com.gonk.atlas.world.SeaIce.bend(-0.15) + 0.15) < 1e-9));
+        final var sampler = level.getChunkSource().randomState().sampler();
+        int sea = 0;
+        int frozen = 0;
+        int wasFrozen = 0;
+        for (int x = -80000; x <= 80000; x += 1600) {
+            for (int z = -80000; z <= 80000; z += 1600) {
+                final AtlasGeometry.Sample s = g.sample(x, z);
+                final AtlasGeometry.Sea cell = g.seaCellAt(x, z);
+                if (g.sea(x, z, s) == null || cell.home() || book.settled(cell.i(), cell.j())) {
+                    continue;
+                }
+                sea++;
+                final float t = net.minecraft.world.level.biome.Climate.unquantizeCoord(sampler.sample(
+                        net.minecraft.core.QuartPos.fromBlock(x), net.minecraft.core.QuartPos.fromBlock(level.getSeaLevel()),
+                        net.minecraft.core.QuartPos.fromBlock(z)).temperature());
+                frozen += t < -0.45f ? 1 : 0;
+                // What vanilla's noise was there: the bend undone.
+                wasFrozen += t < com.gonk.atlas.world.SeaIce.bend(-0.45) ? 1 : 0;
+            }
+        }
+        out.add(String.format("INFO  frozen water in fresh seas: %d of %d points (%.1f%%, %.1f%% before)", frozen, sea,
+                sea == 0 ? 0 : 100.0 * frozen / sea, sea == 0 ? 0 : 100.0 * wasFrozen / sea));
+    }
+
+    // Seabeds (#70): a fresh sea with a bed generates its floor in that block.
+    private static void seabed(List<String> out, ServerLevel level, AtlasGeometry g, DepthBook book) {
+        for (int i = 4; i <= 14; i++) {
+            for (int j = -14; j <= 14; j += 7) {
+                final var bed = com.gonk.atlas.world.SeaBed.roll(g.seed, i, j);
+                if (bed.id().isEmpty() || book.settled(i, j)) {
+                    continue;
+                }
+                final double[] a = g.seaAnchor(i, j);
+                final AtlasGeometry.Sea sea = g.sea(a[0], a[1]);
+                if (sea == null || sea.i() != i || sea.j() != j) {
+                    continue;
+                }
+                final ChunkAccess chunk = level.getChunk(((int) a[0]) >> 4, ((int) a[1]) >> 4);
+                int match = 0;
+                int columns = 0;
+                final java.util.Map<String, Integer> tops = new java.util.TreeMap<>();
+                for (int dx = 0; dx < 16; dx++) {
+                    for (int dz = 0; dz < 16; dz++) {
+                        final int x = chunk.getPos().getMinBlockX() + dx;
+                        final int z = chunk.getPos().getMinBlockZ() + dz;
+                        final int y = chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, dx, dz) - 1;
+                        final var top = chunk.getBlockState(new BlockPos(x, y, z));
+                        columns++;
+                        final String id = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(top.getBlock())
+                                .toString();
+                        match += id.equals(bed.id()) ? 1 : 0;
+                        tops.merge(id.replace("minecraft:", ""), 1, Integer::sum);
+                    }
+                }
+                out.add(check("sea " + i + "," + j + " has a " + bed.name().toLowerCase() + " seabed (" + match + " of "
+                        + columns + " columns" + (match * 2 >= columns ? "" : "; floor here " + tops) + ")",
+                        match * 2 >= columns));
+                return;
+            }
+        }
+        out.add("SKIP  seabed: no fresh sea with a bed found to test");
+    }
+
+    // Trench loot (#70): ordinary chests never hold the best gear; hoards do.
+    private static void trenchLoot(List<String> out, ServerLevel level) {
+        final int[] plain = best(level, "chests/trench_treasure", 300);
+        final int[] hoard = best(level, "chests/trench_hoard", 300);
+        out.add(check("300 ordinary trench chests: no trident, diamond gear or mending (" + plain[0] + " tridents, "
+                + plain[1] + " diamond gear, " + plain[2] + " mending)", plain[0] + plain[1] + plain[2] == 0));
+        out.add(check("300 hoards hold tridents and diamond gear (" + hoard[0] + " tridents, " + hoard[1]
+                + " diamond gear, " + hoard[2] + " mending)", hoard[0] > 0 && hoard[1] > 0));
+    }
+
+    // {tridents, diamond gear, items or books with mending} over `n` rolls of a chest table.
+    private static int[] best(ServerLevel level, String table, int n) {
+        final var key = net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.LOOT_TABLE,
+                ResourceLocation.fromNamespaceAndPath(com.gonk.atlas.Atlas.MODID, table));
+        final var loot = level.getServer().reloadableRegistries().getLootTable(key);
+        final var mending = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.MENDING);
+        final int[] found = new int[3];
+        for (int k = 0; k < n; k++) {
+            final var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                    .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, Vec3.ZERO)
+                    .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+            for (var stack : loot.getRandomItems(params)) {
+                final String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+                found[0] += id.equals("trident") ? 1 : 0;
+                found[1] += id.startsWith("diamond_") ? 1 : 0;
+                final var ench = net.minecraft.world.item.enchantment.EnchantmentHelper.getEnchantmentsForCrafting(stack);
+                found[2] += ench.getLevel(mending) > 0 ? 1 : 0;
+            }
+        }
+        return found;
     }
 
     // The shelf (#63): walking out from continents in eight directions, how far past the last land
@@ -363,7 +507,9 @@ final class OceanSelfTest {
         }
         final int base = com.gonk.atlas.world.MonumentDepth.BASE + dy;
         out.add(check(String.format("a monument over deep water sinks to Y %d (highest floor under it %.0f)", base, high),
-                dy < 0 && base >= high && base <= high + 6));
+                // The sink samples a coarser grid than this, which on a ravine wall can sit several
+                // blocks off the finer one's highest point.
+                dy < 0 && base >= high && base <= high + 12));
         final net.minecraft.world.level.levelgen.structure.BoundingBox home = new net.minecraft.world.level.levelgen
                 .structure.BoundingBox(-29, com.gonk.atlas.world.MonumentDepth.BASE, -29, 28, 61, 28);
         out.add(check("a monument footprint at the origin stays put",

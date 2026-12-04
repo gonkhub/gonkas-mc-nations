@@ -168,12 +168,12 @@ public final class SelfTest {
             p.removeAllEffects();
             // Mild sea hazards are client-side only (boat speed, fog): never any damage.
             p.setHealth(p.getMaxHealth());
-            s.effects = with(List.of("rough_seas", "sea_fog"), List.of());
+            s.effects = with(List.of("sea_fog"), List.of());
             for (int k = 0; k < 500; k++) {
                 s.hurtThisSecond = false;
                 Hazards.tick(p, level, s);
             }
-            out.add(check("rough seas and sea fog never deal damage", p.getHealth() >= p.getMaxHealth()));
+            out.add(check("sea fog never deals damage", p.getHealth() >= p.getMaxHealth()));
             level.setDayTime(6000);
 
             // Sea boons (#58). isInWater is only refreshed on an entity tick.
@@ -395,7 +395,8 @@ public final class SelfTest {
             final double[] a = g.seaAnchor(i, -i);
             final var s = g.sample(a[0], a[1]);
             final var sea = g.sea(a[0], a[1], s);
-            if (sea == null || sea.home() || names.seaFinder(sea.i(), sea.j()) != null) {
+            if (sea == null || sea.home()
+                    || com.gonk.atlas.server.RegionInfoService.seaFinder(level.getServer(), g, sea) != null) {
                 continue;
             }
             final net.neoforged.neoforge.common.util.FakePlayer p = net.neoforged.neoforge.common.util.FakePlayerFactory
@@ -409,7 +410,8 @@ public final class SelfTest {
                 out.add(check("the same sea is not found twice",
                         !com.gonk.atlas.server.Discovery.discoverSea(p, g, s)));
             } finally {
-                names.forgetSeaFinder(sea.i(), sea.j(), p.getUUID());
+                final var named = com.gonk.atlas.server.RegionInfoService.named(level.getServer(), g, sea);
+                names.forgetSeaFinder(named.i(), named.j(), p.getUUID());
                 com.gonk.atlas.server.Renames.pushSea(level.getServer(), sea);
             }
             return;

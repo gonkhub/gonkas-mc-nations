@@ -276,9 +276,14 @@ final class RegionTab {
     private static List<Section> sections(RegionInfo info) {
         final List<Section> out = new ArrayList<>();
         final List<Entry> ores = new ArrayList<>();
-        // The region's stone leads the ore row, never framed. Seas have neither.
+        // The region's stone leads the ore row, never framed. Seas have no ores; their `stone` is
+        // the seabed (#70), shown on its own row when the sea has one.
         if (!info.sea()) {
             ores.add(item(info.stone().isEmpty() ? "minecraft:stone" : info.stone(), false));
+        } else if (!info.stone().isEmpty()) {
+            final List<Entry> bed = new ArrayList<>();
+            bed.add(item(info.stone(), false));
+            add(out, "Seabed", bed, false);
         }
         info.ores().forEach(e -> ores.add(item(e.id(), e.abundant())));
         add(out, "Stone & ores", ores, false);
