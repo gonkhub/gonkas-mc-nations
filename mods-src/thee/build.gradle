@@ -144,7 +144,7 @@ var packMods = files(
 //
 // Nothing in the source references any of these. The DATAPACK does, heavily: village types
 // resolve on Biomes O' Plenty and Katter's biomes, production pools and project bills draw on
-// BOP wood, Quark stone, Farmer's Delight crops and Aquaculture's catch, and the derived price
+// BOP wood, Quark stone, Farmer's Delight crops and Tide's catch, and the derived price
 // walk can only be checked against the real recipe graph. Without them, `runServer` cannot
 // verify most of what this mod now ships.
 //
@@ -154,8 +154,8 @@ var packMods = files(
 // derived walk needs every ingredient grounded before it will value an output. Only asking a
 // live server finds that, and a live server needs the mod loaded.
 //
-// TerraBlender + GlitchCore are BOP's dependencies, Zeta is Quark's, Moonlight is
-// Supplementaries'. Delete this block and its `localRuntime` line for the old lean runtime.
+// TerraBlender + GlitchCore are BOP's dependencies, Cloth Config is Tide's,
+// Farmer's Delight is Crabber's. Delete this block and its `localRuntime` line for the old lean runtime.
 // Finds a jar in the pack's mods folder by a name that may contain *. Used for jars whose
 // four-part versions trip the repo's IP check; also survives a version bump.
 def packJar(String dir, String name) {
@@ -169,21 +169,24 @@ var contentModJars = [
         "BiomesOPlenty-neoforge-1.21.1-*.jar",
         "TerraBlender-neoforge-1.21.1-*.jar",
         "GlitchCore-neoforge-1.21.1-*.jar",
-        "katters-structures-2.1.jar",
-        "Quark-4.1-482.jar",
-        "Zeta-1.1-40.jar",
-        "FarmersDelight-1.21.1-1.3.2.jar",
-        "Aquaculture-1.21.1-2.7.21.jar",
-        "supplementaries-neoforge-1.21.1-3.8.4.jar",
-        "moonlight-neoforge-1.21.1-3.3.0.jar",
+        // Versions are wildcards: pinned names went stale with pack bumps and the exists()
+        // filter below skipped them without a word. Quark and Supplementaries are out (with
+        // Zeta and Moonlight, their libraries): the pack's builds need NeoForge 21.1.247+ and
+        // this rig runs 21.1.243, so they had not been loading here anyway.
+        "FarmersDelight-1.21.1-*.jar",
+        // Tide + Crabber's Delight replaced Aquaculture (#36); prices.json prices their catch
+        // (#67), so a content boot proves those ids resolve. Tide needs Cloth Config.
+        "tide-neoforge-1.21.1-*.jar",
+        "cloth-config-*-neoforge.jar",
+        "crabbersdelight-1.21.1-*.jar",
         "handcrafted-neoforge-1.21.1-4.0.3.jar",
         "resourcefullib-neoforge-1.21-3.0.12.jar",
         "createdeco-2.1.3.jar",
         "createaddition-1.6.0.jar"
 ]
 
-// `-Pdrop=quark,zeta` leaves those jars out, matching on any part of the filename. This set
-// is 14 third-party mods deep and it HAS broken mod loading on its own — bisecting it by
+// `-Pdrop=tide,crabbers` leaves those jars out, matching on any part of the filename. This set
+// is 11 third-party mods deep and it HAS broken mod loading on its own — bisecting it by
 // hand means editing this list and remembering to put it back, which is how a bisect ends
 // up half-reverted. Names are matched case-insensitively; a name matching nothing is called
 // out rather than ignored, since a silent typo would make the run prove the opposite of what

@@ -157,6 +157,7 @@
   "_comment_flora": "Flowers, grasses and scrub. Same reason as the wood family: none of these has a recipe, so every one of them was worth 1 spur, and the themed pools lean on them heavily - a lavender field village whose entire identity is lavender must not be producing a worthless item. The glowing ones (glowflower, glowshroom) price above the rest because only two village types in the whole pack can supply them.",
   "_comment_earth_family": "Ground and coloured earth, extending the 2026-08-21 stone family for the same reason it existed: these are what a landscape is MADE of and they must price like it. Terracotta is the one that matters - left to the derived walk it came out around 42, four times cobblestone, because its only path routes through four clay balls, and a mesa village whose entire theme is coloured earth would have been producing ten units a day of a luxury good. Every terracotta shade is the same number deliberately: dyeing one into another must never be worth money. The glazed forms stay above the raw ones but below what the raw ones cost to buy, so the terracotta -> dye -> glaze chain loses money in both directions.",
   "_comment_modded_produce": "Farmer's Delight crops and Aquaculture's catch, priced alongside their vanilla equivalents (wheat 20, cod 25, salmon 30) rather than above them - a plains village growing cabbage and an ocean village landing herring should be earning the same kind of living as one growing wheat. Tuna is the exception and is meant to be: it is the deep-water catch.",
+  "_comment_sea_catch": "THE CATCH (#67, thee 1.54.0). Aquaculture left with the Tide swap (#36) and its four fish went with it, and nothing priced what replaced them: every Tide fish, every Crabber's Delight trap catch and vanilla pufferfish and tropical fish sold at the 1-spur fallback, because a raw catch has no recipe for the derived walk to follow. Tide fish are priced by a RULE, not one by one, so a Tide update stays a regeneration rather than a hundred judgement calls: rarity from the fish file's selection_weight (40+ = 25, cod parity; 25+ = 30, salmon; 15+ = 35; 8+ = 45; 4+ = 60; rarer = 80), times where it bites (fresh and salt water 1.0, underground 1.3, the Nether's lava 2.0, the End 2.5), rounded to 5. The seven legendaries are a flat 300 - above nautilus_shell (200), well under totem_of_undying - because each is a once-in-a-while catch, not a fishery. Crabber's catches sit beside cod: a trap is passive, so nothing outranks salmon except the clawster. Cooked fish, slices and barrels are left unpriced on purpose and derive from these. The ocean's rarer loot is here too because the trawl net (atlas #59) and trench caches (#64) hand it out and it, too, sold for a spur: heart_of_the_sea at 1,000 (rarer than a diamond, and a Minecolonies research cost), turtle_scute, sponge, sea_pickle. wet_sponge sits just under sponge so drying one never profits. Deep Chitin at 250 is the deep sea's own material - a dive, not a mine shaft - and its hull plate and glass derive from it plus their iron and glass. Also removed here: four FD Bosses / Apotheosis drops, mods this pack does not ship, which logged an error on every boot.",
   "_comment_create_chain": "CURATED 2026-08-22 with the manufactured-goods pass, and it closes a live defect that predates it. 6.3c's derived pricing walks `Recipe#getIngredients`, and Create's pressing, mixing, deploying, sequenced assembly and mechanical crafting all report none - so every one of these was worth the unlisted fallback of ONE SPUR. `create:iron_sheet`, `copper_sheet`, `brass_sheet` and `golden_sheet` have been on Settlement/Town/Township manufactured bills at 16-32 units the whole time, priced at 1; `create:precision_mechanism` sat on Township bills at 4-10, also at 1. Brass is the subtle one: `create:brass_ingot` LOOKS craftable to the walk, but its only walkable recipes are the block/nugget cycle, which has no grounding outside itself, so it fell through too. Every price here is set below what its inputs cost to buy, so no crafting step is ever worth money.",
   "_comment_netherite": "NETHERITE, curated 2026-08-22 because Town and Township bills now ask for diamond and netherite equipment. Smithing is a `smithing_transform` recipe and reports no ingredients to the derived walk, and `minecraft:ancient_debris` has no recipe at all, so the whole family priced at 1 - a Township bill for netherite chestplates would have been worth less than the sand line next to it. Each piece is priced by its OWN material content times the 0.7 craft discount, which is exactly the convention a derived price would have followed if the walk could see a smithing recipe - so a netherite shovel (one diamond plus an ingot) and a netherite chestplate (eight plus an ingot) sit apart by the right amount instead of both landing on a round guess. A first pass DID use round guesses, ~35% higher across the board, and it showed: with the 2.5x project premium on top, a single pair of netherite leggings on a Township bill was worth 55,000 spurs against about 13,000 to buy its inputs. The premium is meant to reward supplying what a settlement is building, but that is a spur faucet for anyone who can buy diamonds, and it is worth watching whenever an expensive CRAFTED item goes on a bill - the no-arbitrage invariant covers a round trip in one item, not a crafting chain across two.",
   "_comment_cooked_and_crafted": "Cooking-pot dishes and the handful of mod blocks whose recipes the walk cannot follow either. Priced against their vanilla equivalents (bread 20-ish worth of grain, a cooked steak 30) rather than as luxuries - a Farmer's Delight kitchen is meant to be an automatable sink, not a goldmine.",
@@ -502,9 +503,6 @@
     "quark:ancient_log": {
       "base": 45
     },
-    "aquaculture:driftwood": {
-      "base": 12
-    },
     "biomesoplenty:fir_leaves": {
       "base": 4
     },
@@ -823,17 +821,356 @@
     "farmersdelight:straw": {
       "base": 5
     },
-    "aquaculture:atlantic_cod": {
+    "minecraft:pufferfish": {
       "base": 25
     },
-    "aquaculture:atlantic_herring": {
-      "base": 22
+    "minecraft:tropical_fish": {
+      "base": 25
     },
-    "aquaculture:pacific_halibut": {
+    "crabbersdelight:crab": {
       "base": 30
     },
-    "aquaculture:tuna": {
+    "crabbersdelight:clawster": {
+      "base": 45
+    },
+    "crabbersdelight:shrimp": {
+      "base": 15
+    },
+    "crabbersdelight:clam": {
+      "base": 20
+    },
+    "crabbersdelight:raw_squid_tentacles": {
+      "base": 15
+    },
+    "crabbersdelight:raw_glow_squid_tentacles": {
+      "base": 30
+    },
+    "crabbersdelight:raw_frog_leg": {
+      "base": 20
+    },
+    "minecraft:sea_pickle": {
+      "base": 10
+    },
+    "minecraft:turtle_scute": {
+      "base": 150
+    },
+    "minecraft:wet_sponge": {
+      "base": 140
+    },
+    "minecraft:sponge": {
+      "base": 150
+    },
+    "minecraft:heart_of_the_sea": {
+      "base": 1000
+    },
+    "atlas:deep_chitin": {
+      "base": 250
+    },
+    "tide:rainbow_trout": {
+      "base": 30
+    },
+    "tide:yellow_perch": {
+      "base": 30
+    },
+    "tide:largemouth_bass": {
+      "base": 30
+    },
+    "tide:brook_trout": {
+      "base": 30
+    },
+    "tide:guppy": {
+      "base": 30
+    },
+    "tide:black_crappie": {
+      "base": 30
+    },
+    "tide:white_crappie": {
+      "base": 30
+    },
+    "tide:carp": {
+      "base": 35
+    },
+    "tide:smallmouth_bass": {
+      "base": 35
+    },
+    "tide:pike": {
+      "base": 35
+    },
+    "tide:catfish": {
+      "base": 35
+    },
+    "tide:walleye": {
+      "base": 35
+    },
+    "tide:bluegill": {
+      "base": 45
+    },
+    "tide:blossom_bass": {
+      "base": 45
+    },
+    "tide:arapaima": {
+      "base": 45
+    },
+    "tide:frostbite_flounder": {
+      "base": 45
+    },
+    "tide:mirage_catfish": {
+      "base": 45
+    },
+    "tide:sand_tiger_shark": {
+      "base": 60
+    },
+    "tide:slimy_salmon": {
+      "base": 60
+    },
+    "tide:sturgeon": {
+      "base": 60
+    },
+    "tide:mooneye": {
+      "base": 60
+    },
+    "tide:bull_shark": {
+      "base": 80
+    },
+    "tide:mackerel": {
+      "base": 25
+    },
+    "tide:ocean_perch": {
+      "base": 25
+    },
+    "tide:red_snapper": {
+      "base": 25
+    },
+    "tide:tuna": {
+      "base": 25
+    },
+    "tide:snook": {
+      "base": 25
+    },
+    "tide:anchovy": {
+      "base": 30
+    },
+    "tide:flounder": {
+      "base": 30
+    },
+    "tide:angelfish": {
+      "base": 30
+    },
+    "tide:aquathorn": {
+      "base": 35
+    },
+    "tide:spore_stalker": {
+      "base": 45
+    },
+    "tide:mahi_mahi": {
+      "base": 45
+    },
+    "tide:manta_ray": {
+      "base": 45
+    },
+    "tide:sailfish": {
+      "base": 45
+    },
+    "tide:swordfish": {
+      "base": 45
+    },
+    "tide:neptune_koi": {
+      "base": 60
+    },
+    "tide:pluto_snail": {
+      "base": 60
+    },
+    "tide:sun_emblem": {
+      "base": 60
+    },
+    "tide:saturn_cuttlefish": {
+      "base": 60
+    },
+    "tide:marstilus": {
+      "base": 60
+    },
+    "tide:uranias_pisces": {
+      "base": 60
+    },
+    "tide:great_white_shark": {
+      "base": 80
+    },
+    "tide:shooting_starfish": {
+      "base": 300
+    },
+    "tide:coelacanth": {
+      "base": 300
+    },
+    "tide:cave_crawler": {
+      "base": 35
+    },
+    "tide:cave_eel": {
+      "base": 35
+    },
+    "tide:deep_grouper": {
+      "base": 35
+    },
+    "tide:shadow_snapper": {
+      "base": 35
+    },
+    "tide:abyss_angler": {
       "base": 40
+    },
+    "tide:anglerfish": {
+      "base": 40
+    },
+    "tide:glowfish": {
+      "base": 40
+    },
+    "tide:iron_tetra": {
+      "base": 45
+    },
+    "tide:windbass": {
+      "base": 45
+    },
+    "tide:dripstone_darter": {
+      "base": 45
+    },
+    "tide:lapis_lanternfish": {
+      "base": 45
+    },
+    "tide:crystal_shrimp": {
+      "base": 45
+    },
+    "tide:echo_snapper": {
+      "base": 45
+    },
+    "tide:crystalline_carp": {
+      "base": 45
+    },
+    "tide:luminescent_jellyfish": {
+      "base": 45
+    },
+    "tide:bedrock_tetra": {
+      "base": 60
+    },
+    "tide:gilded_minnow": {
+      "base": 60
+    },
+    "tide:midas_fish": {
+      "base": 300
+    },
+    "tide:chasm_eel": {
+      "base": 80
+    },
+    "tide:devils_hole_pupfish": {
+      "base": 300
+    },
+    "tide:magma_mackerel": {
+      "base": 50
+    },
+    "tide:ember_koi": {
+      "base": 50
+    },
+    "tide:ash_perch": {
+      "base": 50
+    },
+    "tide:obsidian_pike": {
+      "base": 60
+    },
+    "tide:volcano_tuna": {
+      "base": 60
+    },
+    "tide:crimson_fangjaw": {
+      "base": 70
+    },
+    "tide:warped_guppy": {
+      "base": 70
+    },
+    "tide:soulscale": {
+      "base": 70
+    },
+    "tide:witherfin": {
+      "base": 70
+    },
+    "tide:inferno_guppy": {
+      "base": 70
+    },
+    "tide:blazing_swordfish": {
+      "base": 120
+    },
+    "tide:amber_rockfish": {
+      "base": 65
+    },
+    "tide:pale_clubfish": {
+      "base": 65
+    },
+    "tide:enderfin": {
+      "base": 65
+    },
+    "tide:incandescent_larva": {
+      "base": 65
+    },
+    "tide:bedrock_bug": {
+      "base": 65
+    },
+    "tide:sleepy_carp": {
+      "base": 65
+    },
+    "tide:chorus_cod": {
+      "base": 75
+    },
+    "tide:blue_neonfish": {
+      "base": 75
+    },
+    "tide:ender_glider": {
+      "base": 75
+    },
+    "tide:endergazer": {
+      "base": 75
+    },
+    "tide:judgment_fish": {
+      "base": 75
+    },
+    "tide:deep_blue": {
+      "base": 75
+    },
+    "tide:violet_carp": {
+      "base": 75
+    },
+    "tide:nephrosilu": {
+      "base": 90
+    },
+    "tide:red_40": {
+      "base": 90
+    },
+    "tide:dutchman_sock": {
+      "base": 90
+    },
+    "tide:vengeance": {
+      "base": 90
+    },
+    "tide:pentapus": {
+      "base": 90
+    },
+    "tide:elytrout": {
+      "base": 115
+    },
+    "tide:mantyvern": {
+      "base": 150
+    },
+    "tide:snatcher_squid": {
+      "base": 150
+    },
+    "tide:darkness_eater": {
+      "base": 150
+    },
+    "tide:shadow_shark": {
+      "base": 150
+    },
+    "tide:voidseeker": {
+      "base": 300
+    },
+    "tide:alpha_fish": {
+      "base": 300
+    },
+    "tide:dragon_fish": {
+      "base": 300
     },
     "create:iron_sheet": {
       "base": 120
@@ -1014,18 +1351,6 @@
     },
     "cataclysm:essence_of_the_storm": {
       "base": 1000
-    },
-    "fdbosses:justice_core": {
-      "base": 1500
-    },
-    "fdbosses:lightning_core": {
-      "base": 1500
-    },
-    "fdbosses:fire_and_ice_core": {
-      "base": 1500
-    },
-    "apotheosis:luminous_crystal_shard": {
-      "base": 500
     },
     "mowziesmobs:naga_fang": {
       "base": 300
