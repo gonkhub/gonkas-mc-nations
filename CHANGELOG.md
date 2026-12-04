@@ -17,8 +17,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- Fixed a server memory leak: whoever last used a /bluemap command stayed loaded on the server
-  after logging out, until someone else used it.
+- Fixed two server memory leaks that kept players loaded on the server after they logged out:
+  one through the /bluemap command, one through Effortless Building's undo history. Effortless
+  undo history no longer survives logging out.
 
 
 ## 0.19.0 - 2026-12-04
