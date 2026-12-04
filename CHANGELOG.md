@@ -17,7 +17,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- Fixed a server memory leak: whoever last used a /bluemap command stayed loaded on the server
+  after logging out, until someone else used it.
 
 
 ## 0.19.0 - 2026-12-04
