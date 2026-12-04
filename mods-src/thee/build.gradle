@@ -154,7 +154,8 @@ var packMods = files(
 // derived walk needs every ingredient grounded before it will value an output. Only asking a
 // live server finds that, and a live server needs the mod loaded.
 //
-// TerraBlender + GlitchCore are BOP's dependencies, Cloth Config is Tide's,
+// TerraBlender + GlitchCore are BOP's dependencies, Zeta is Quark's, Moonlight is
+// Supplementaries', Cloth Config is Tide's,
 // Farmer's Delight is Crabber's. Delete this block and its `localRuntime` line for the old lean runtime.
 // Finds a jar in the pack's mods folder by a name that may contain *. Used for jars whose
 // four-part versions trip the repo's IP check; also survives a version bump.
@@ -170,9 +171,13 @@ var contentModJars = [
         "TerraBlender-neoforge-1.21.1-*.jar",
         "GlitchCore-neoforge-1.21.1-*.jar",
         // Versions are wildcards: pinned names went stale with pack bumps and the exists()
-        // filter below skipped them without a word. Quark and Supplementaries are out (with
-        // Zeta and Moonlight, their libraries): the pack's builds need NeoForge 21.1.247+ and
-        // this rig runs 21.1.243, so they had not been loading here anyway.
+        // filter below skipped them without a word. Quark and Supplementaries need NeoForge
+        // 21.1.247+, which is why neo_version tracks the pack's 21.1.265; their conversion
+        // recipes are the cycles that once priced planks at 1.6 spurs.
+        "Quark-*.jar",
+        "Zeta-*.jar",
+        "supplementaries-1.21.1-*-neoforge.jar",
+        "moonlight-1.21.1-*-neoforge.jar",
         "FarmersDelight-1.21.1-*.jar",
         // Tide + Crabber's Delight replaced Aquaculture (#36); prices.json prices their catch
         // (#67), so a content boot proves those ids resolve. Tide needs Cloth Config.
@@ -186,7 +191,7 @@ var contentModJars = [
 ]
 
 // `-Pdrop=tide,crabbers` leaves those jars out, matching on any part of the filename. This set
-// is 11 third-party mods deep and it HAS broken mod loading on its own — bisecting it by
+// is 15 third-party mods deep and it HAS broken mod loading on its own — bisecting it by
 // hand means editing this list and remembering to put it back, which is how a bisect ends
 // up half-reverted. Names are matched case-insensitively; a name matching nothing is called
 // out rather than ignored, since a silent typo would make the run prove the opposite of what
