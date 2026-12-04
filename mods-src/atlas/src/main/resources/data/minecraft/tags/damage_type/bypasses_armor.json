@@ -1,5 +1,4 @@
 {
-  "values": [
-    "atlas:chitin_arrow"
-  ]
+  "replace": false,
+  "values": ["atlas:corrosion", "atlas:thorns", "atlas:rockfall", "atlas:mosquitoes", "atlas:pressure", "atlas:chitin_arrow"]
 }
