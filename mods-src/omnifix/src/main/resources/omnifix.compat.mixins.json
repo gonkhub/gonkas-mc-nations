@@ -22,7 +22,8 @@
     "MobChampionsRollMixin",
     "FarFromHomeRareBuffOnceMixin",
     "FarFromHomeOresMixin",
-    "BlueCommandsValidationLeakMixin"
+    "BlueCommandsValidationLeakMixin",
+    "EffortlessUndoLeakMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",

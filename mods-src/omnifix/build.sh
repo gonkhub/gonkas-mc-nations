@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds omnifix-1.15.0.jar. No Gradle: everything on the classpath is already on disk.
+# Rebuilds omnifix-1.15.1.jar. No Gradle: everything on the classpath is already on disk.
 # Run from Git Bash:  sh build.sh
 set -e
 
@@ -30,6 +30,7 @@ MCOL="$NATIONS_MODS/minecolonies-1.1.1420-1.21.1.jar"
 CITADEL="$NATIONS_MODS/citadel-1.21.1-2.7.6.jar"
 FFH="$NATIONS_MODS/farfromhome-1.0.0.jar"
 THAUM="$NATIONS_MODS/thaumaturge-1.21.1-NeoForge-1.1.0.jar"
+EFFORTLESS="$(ls "$NATIONS_MODS"/effortless-1.21.1-*.jar | head -n 1)"
 ATLAS="${ATLAS:-$(ls "$NATIONS_MODS"/atlas-*.jar | head -n 1)}"
 
 # Create ships ponder/flywheel/registrate as nested jars; javac needs them to resolve
@@ -47,7 +48,7 @@ CP="$CP;$MIXINEXTRAS"
 CP="$CP;$LIB/net/neoforged/bus/8.0.5/bus-8.0.5.jar"
 CP="$CP;$LIB/com/mojang/datafixerupper/8.0.16/datafixerupper-8.0.16.jar"
 CP="$CP;$LIB/com/mojang/brigadier/1.3.10/brigadier-1.3.10.jar"
-CP="$CP;$CREATE;$DND;$TB;$MC;$MCOL;$CITADEL;$FFH;$THAUM;$ATLAS"
+CP="$CP;$CREATE;$DND;$TB;$MC;$MCOL;$CITADEL;$FFH;$THAUM;$ATLAS;$EFFORTLESS"
 CP="$CP;$JIJ/ponder-neoforge-1.0.82+mc1.21.1.jar"
 CP="$CP;$JIJ/flywheel-neoforge-1.21.1-1.0.6.jar"
 CP="$CP;$JIJ/Registrate-MC1.21-1.3.0+67.jar"
@@ -60,6 +61,6 @@ mkdir -p "$HERE/build/classes" "$HERE/build/jar" "$HERE/build/libs"
 
 cp -r "$HERE/build/classes/." "$HERE/build/jar/"
 cp -r "$HERE/src/main/resources/." "$HERE/build/jar/"
-( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.15.0.jar" . )
+( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.15.1.jar" . )
 
-echo "built: $HERE/build/libs/omnifix-1.15.0.jar"
+echo "built: $HERE/build/libs/omnifix-1.15.1.jar"
