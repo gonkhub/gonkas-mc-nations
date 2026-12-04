@@ -305,6 +305,12 @@ public final class SelfTest {
                         + picked.size() + " entries)", picked.containsAll(biome.unwrap())
                         && picked.stream().allMatch(again::contains)));
             }
+            // The pack-wide monster cap scale (#72) applies in the overworld on top of the region's.
+            final net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(ground);
+            final double region = com.gonk.atlas.spawn.RegionSpawning.at(level, ground.getX(), ground.getZ()).monsterCap();
+            final double scaled = com.gonk.atlas.spawn.RegionSpawning.monsterCap(level, chunk);
+            out.add(check("monster cap scaled pack-wide (x" + scaled + " of region x" + region + ")",
+                    Math.abs(scaled - region * com.gonk.atlas.AtlasConfig.MONSTER_CAP_SCALE.get()) < 1e-9));
         } catch (RuntimeException e) {
             out.add("FAIL  exception: " + e);
         } finally {

@@ -55,6 +55,7 @@ public final class AtlasConfig {
     public static final ModConfigSpec.IntValue CREATURES_MAX;
     public static final ModConfigSpec.DoubleValue MOB_ABUNDANT_CHANCE;
     public static final ModConfigSpec.IntValue MOB_ABUNDANT_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue MONSTER_CAP_SCALE;
 
     static {
         final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -313,6 +314,11 @@ public final class AtlasConfig {
                 .defineInRange("abundantChance", 0.12, 0.0, 1.0);
         MOB_ABUNDANT_MULTIPLIER = b.comment("Spawn weight multiplier for an abundant mob.")
                 .defineInRange("abundantMultiplier", 4, 1, 20);
+        MONSTER_CAP_SCALE = b.comment(
+                "Scales the overworld's natural monster cap everywhere, on top of a region's own",
+                "spawn rate. 1 = vanilla. By day the whole cap fills the caves around a miner, so",
+                "this is how many monsters a cave holds at once. Mob farms scale with it too.")
+                .defineInRange("monsterCapScale", 0.5, 0.05, 1.0);
         b.pop();
 
         SPEC = b.build();

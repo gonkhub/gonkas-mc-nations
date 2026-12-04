@@ -1,5 +1,6 @@
 package com.gonk.atlas.spawn;
 
+import com.gonk.atlas.AtlasConfig;
 import com.gonk.atlas.geo.AtlasGeometry;
 import com.gonk.atlas.roll.Effects;
 import com.gonk.atlas.roll.RegionRolls;
@@ -47,8 +48,11 @@ public final class RegionSpawning {
         return sea == null || seas == null ? Effects.NONE : seas.roll(sea).effects();
     }
 
+    // The region's multiplier times the pack-wide monsterCapScale (#72). Overworld only, so Nether
+    // and End farms keep vanilla caps.
     public static double monsterCap(ServerLevel level, ChunkPos pos) {
-        return at(level, pos.getMiddleBlockX(), pos.getMiddleBlockZ()).monsterCap();
+        final double region = at(level, pos.getMiddleBlockX(), pos.getMiddleBlockZ()).monsterCap();
+        return level.dimension() == Level.OVERWORLD ? region * AtlasConfig.MONSTER_CAP_SCALE.get() : region;
     }
 
     public static void onJoin(EntityJoinLevelEvent event) {
