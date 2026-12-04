@@ -21,7 +21,8 @@
     "ThaumChampionRollMixin",
     "MobChampionsRollMixin",
     "FarFromHomeRareBuffOnceMixin",
-    "FarFromHomeOresMixin"
+    "FarFromHomeOresMixin",
+    "BlueCommandsValidationLeakMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",

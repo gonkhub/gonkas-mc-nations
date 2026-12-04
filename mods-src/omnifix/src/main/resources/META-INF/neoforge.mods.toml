@@ -5,7 +5,7 @@ issueTrackerURL="https://github.com/LopyLuna/Create-Dreams-and-Desires/issues"
 
 [[mods]]
 modId="omnifix"
-version="1.14.0"
+version="1.15.0"
 displayName="OmniFix"
 authors="gonk"
 description='''
@@ -33,6 +33,8 @@ Compatibility patches for the gonk server pack.
 - Gives Far From Home's distance ore bonus to every ore in c:ores (Create zinc and other mods'
   ores), with the ore's own XP; no bonus with Silk Touch (it duplicated ore blocks); bonus ores
   wear the tool like any other block (1.14.0, config: farfromhomeOres in omnifix-common.toml).
+- Stops BlueMap's command library keeping the last player who used /bluemap in memory after
+  they log out (1.15.0).
 
 The Apokinetics Kinetic Pylon patches and the "is fully charged" gem filter were cut in 1.3.0,
 when the nations pack dropped Apokinetics. See cut/apokinetics/ in the source.

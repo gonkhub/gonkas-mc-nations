@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds omnifix-1.14.0.jar. No Gradle: everything on the classpath is already on disk.
+# Rebuilds omnifix-1.15.0.jar. No Gradle: everything on the classpath is already on disk.
 # Run from Git Bash:  sh build.sh
 set -e
 
@@ -17,7 +17,7 @@ JDK="${JDK:-$PRISM/java/java-runtime-delta/bin}"
 LIB="${LIB:-$PRISM/libraries}"
 NATIONS_MODS="${NATIONS_MODS:-$REPO/minecraft/mods}"
 MODS="${MODS:-$NATIONS_MODS}"
-NEOFORGE_JAR="${NEOFORGE_JAR:-$REPO/mods-src/thee/build/moddev/artifacts/neoforge-21.1.243.jar}"
+NEOFORGE_JAR="${NEOFORGE_JAR:-$REPO/mods-src/thee/build/moddev/artifacts/neoforge-21.1.265.jar}"
 MIXINEXTRAS="${MIXINEXTRAS:-$HOME_M/.gradle/caches/modules-2/files-2.1/io.github.llamalad7/mixinextras-neoforge/0.5.3/a0919957808de97707c5fb4ce073e66aeef3e187/mixinextras-neoforge-0.5.3.jar}"
 
 
@@ -30,7 +30,7 @@ MCOL="$NATIONS_MODS/minecolonies-1.1.1420-1.21.1.jar"
 CITADEL="$NATIONS_MODS/citadel-1.21.1-2.7.6.jar"
 FFH="$NATIONS_MODS/farfromhome-1.0.0.jar"
 THAUM="$NATIONS_MODS/thaumaturge-1.21.1-NeoForge-1.1.0.jar"
-ATLAS="${ATLAS:-$NATIONS_MODS/atlas-1.6.1.jar}"
+ATLAS="${ATLAS:-$(ls "$NATIONS_MODS"/atlas-*.jar | head -n 1)}"
 
 # Create ships ponder/flywheel/registrate as nested jars; javac needs them to resolve
 # the Create class hierarchy, so unpack them into build/deps first.
@@ -60,6 +60,6 @@ mkdir -p "$HERE/build/classes" "$HERE/build/jar" "$HERE/build/libs"
 
 cp -r "$HERE/build/classes/." "$HERE/build/jar/"
 cp -r "$HERE/src/main/resources/." "$HERE/build/jar/"
-( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.14.0.jar" . )
+( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.15.0.jar" . )
 
-echo "built: $HERE/build/libs/omnifix-1.14.0.jar"
+echo "built: $HERE/build/libs/omnifix-1.15.0.jar"
