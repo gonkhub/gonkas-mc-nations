@@ -20,6 +20,16 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - _nothing yet_
 
 
+## 0.17.0 - 2026-12-03
+
+- Ocean monuments in the deep seas now rest on the sea floor instead of floating high above
+  it. Monuments that had already started generating keep their place.
+- **Trench maps.** A trawl net in deep water can bring up a Trench Map, marking a trench a few
+  hundred blocks away. A buried cache of trench treasure is always waiting at the X.
+- Treasure maps from trawl nets no longer cause a moment of server lag. They now start
+  blank and fill in as you sail into the area they cover.
+
+
 ## 0.16.0 - 2026-12-03
 
 - Seas now begin a couple of hundred blocks off every coast, instead of up to 1,500 blocks
