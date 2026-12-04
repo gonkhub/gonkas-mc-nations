@@ -20,6 +20,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Fixed two server memory leaks that kept players loaded on the server after they logged out:
   one through the /bluemap command, one through Effortless Building's undo history. Effortless
   undo history no longer survives logging out.
+- Fewer monsters at once in the overworld: the natural monster cap is halved everywhere, so
+  caves no longer fill back up with a crowd while you mine. Mob farms produce less too.
 
 
 ## 0.19.0 - 2026-12-04
