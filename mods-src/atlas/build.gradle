@@ -125,7 +125,7 @@ dependencies {
             "${nations_mods_dir}/tide-neoforge-1.21.1-2.1.1.jar")
     // Ocean depth (#59): Deep Seas' hull strength (HullStrengthMixin) and Sable vehicles (the trawl
     // net). Optional at runtime.
-    compileOnly files("${nations_mods_dir}/create_submarine-2.2.4.jar",
+    compileOnly files("${nations_mods_dir}/create_submarine-3.4.8.jar",
             "${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar")
     // Deep Chitin gear (#71): the backpack air tank upgrade. Optional at runtime; -Pbackpack runs it.
     compileOnly files("${nations_mods_dir}/travelersbackpack-neoforge-1.21.1-10.1.38.jar")
@@ -141,7 +141,7 @@ dependencies {
         localRuntime files("${nations_mods_dir}/create-1.21.1-6.0.10.jar",
                 "${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar",
                 "${nations_mods_dir}/create-aeronautics-bundled-1.21.1-1.3.2.jar",
-                "${nations_mods_dir}/create_submarine-2.2.4.jar")
+                "${nations_mods_dir}/create_submarine-3.4.8.jar")
     }
     if (project.hasProperty("backpack")) {
         localRuntime files("${nations_mods_dir}/travelersbackpack-neoforge-1.21.1-10.1.38.jar")
