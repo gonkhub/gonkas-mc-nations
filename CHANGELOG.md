@@ -20,6 +20,12 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - _nothing yet_
 
 
+## 0.17.1 - 2026-12-03
+
+- The pack's own ocean monument, the Trident Trial monument, now also rests on the floor of
+  the deep seas instead of floating high above it.
+
+
 ## 0.17.0 - 2026-12-03
 
 - Ocean monuments in the deep seas now rest on the sea floor instead of floating high above
