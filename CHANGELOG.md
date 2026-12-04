@@ -20,6 +20,12 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - _nothing yet_
 
 
+## 0.20.0 - 2026-12-04
+
+- Create Deep Seas updated to 3.4.8: floaters no longer make boats bounce, 2x2 and 3x3 submarine propeller clusters, pump controller, onboard computer, sonar, and High Seas sails, boat engine, anchor and buoy
+- Added Create: Radars, Create: Aeroworks, Vista, VS / Sable Hose Connectors and Create Cardan Shafts
+
+
 ## 0.19.1 - 2026-12-04
 
 - Fixed two server memory leaks that kept players loaded on the server after they logged out:
