@@ -17,7 +17,16 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- Caves no longer fill up with a single kind of monster. Underground, a region's monsters now
+  join the usual cave mix instead of replacing it, so a zombie-heavy region still has more
+  zombies below ground, alongside skeletons, creepers and spiders.
+- Colonies now pay for fish and sea catch. Every Tide fish, Crabber's Delight catch,
+  pufferfish and tropical fish used to sell for 1 spur; they are now priced like cod and
+  salmon, with rarer, deeper, Nether and End fish worth more and legendary fish 300. Heart of
+  the Sea, Deep Chitin, turtle scutes, sponges and sea pickles have proper prices too.
+- Storage blocks, crates and barrels now sell for what their contents are worth, so buying
+  one from a colony and crafting it back into ingots or crops no longer turns a profit.
+- Added spark, a performance profiler, so server lag and memory use can be investigated.
 
 
 ## 0.17.1 - 2026-12-03
