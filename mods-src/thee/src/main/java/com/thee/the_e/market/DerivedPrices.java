@@ -2,10 +2,12 @@ package com.thee.the_e.market;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
+import java.util.Set;
 
 import com.thee.the_e.theE;
 
@@ -17,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 // Prices for goods the curated table says nothing about (ECONOMY_DESIGN.md §6.3c).
@@ -56,6 +59,7 @@ public final class DerivedPrices {
     private static final int MAX_PASSES = 10;
 
     private static volatile Map<Item, Double> values = Map.of();
+    private static volatile Map<Item, Double> uncraftFloors = Map.of();
     private static volatile boolean stale = true;
 
     private DerivedPrices() {
@@ -74,6 +78,15 @@ public final class DerivedPrices {
         }
         Double value = values.get(item);
         return value == null ? OptionalDouble.empty() : OptionalDouble.of(value);
+    }
+
+    // The least a settlement may base this item at so that uncrafting it does not pay (#68),
+    // already in sale terms (discount applied). Zero when the item has no such floor.
+    public static double uncraftFloorOf(Item item) {
+        if (stale) {
+            rebuild();
+        }
+        return uncraftFloors.getOrDefault(item, 0.0D);
     }
 
     private static synchronized void rebuild() {
@@ -149,10 +162,130 @@ public final class DerivedPrices {
         }
 
         explicit.keySet().forEach(resolved::remove);
+        Map<Item, Double> floors = uncraftFloors(server, registries, explicit, resolved);
         values = Map.copyOf(resolved);
+        uncraftFloors = Map.copyOf(floors);
         stale = false;
-        theE.LOGGER.info("[{}] derived prices: {} item(s) valued from {} recipe output(s)",
-                theE.MODID, values.size(), byOutput.size());
+        theE.LOGGER.info("[{}] derived prices: {} item(s) valued from {} recipe output(s), {} floored by their uncraft",
+                theE.MODID, values.size(), byOutput.size(), uncraftFloors.size());
+    }
+
+    // UNCRAFT FLOORS (#68). The craft discount makes crafting UP a loss, but nothing guarded
+    // the way back down: iron_block derives to 9 x 170 x 0.7 = 1071 while its nine ingots
+    // are based at 1530, so buying a block, uncrafting it and selling the ingots paid out at any
+    // stock level. Every storage block and Crabber's Delight barrel had the same shape.
+    //
+    // The fix prices a derived item at no less than what one crafting-table uncraft of it
+    // sells for. Parity, not a margin above: a block and its parts each sit somewhere in the
+    // floor..ceiling scarcity band independently, so no single price makes BOTH directions
+    // lose in every state (crafting up needs block <= 0.773x parts, uncrafting needs >=
+    // 1.29x). At parity the spread absorbs any scarcity gap under ~1.35x either way, which
+    // is the same protection a plain buy-and-sell-back gets.
+    //
+    // Only crafting recipes with exactly one ingredient count. Create's crushing and
+    // milling also take one ingredient, but report only their first output and none of its
+    // chance, so they would floor items at a yield the machine does not reliably give.
+    // Curated prices are never raised: a curated item that sells below its parts is a
+    // pricing decision someone made, and is fixed in prices.json, not here.
+    private static Map<Item, Double> uncraftFloors(MinecraftServer server, HolderLookup.Provider registries,
+            Map<Item, ItemPriceSource> explicit, Map<Item, Double> resolved) {
+        MarketConfig.Unlisted unlisted = MarketData.config().unlisted();
+        double discount = Math.max(0.0D, unlisted.craftDiscount());
+        double cap = Math.max(0.0D, unlisted.maxBase());
+
+        List<Uncraft> uncrafts = new ArrayList<>();
+        for (RecipeHolder<?> holder : server.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            Recipe<?> recipe = holder.value();
+            if (recipe.isSpecial()) {
+                continue;
+            }
+            ItemStack result;
+            List<Ingredient> ingredients;
+            try {
+                result = recipe.getResultItem(registries);
+                ingredients = recipe.getIngredients();
+            } catch (RuntimeException failure) {
+                continue;
+            }
+            if (result == null || result.isEmpty() || ingredients == null) {
+                continue;
+            }
+            Ingredient only = null;
+            int filled = 0;
+            for (Ingredient ingredient : ingredients) {
+                if (ingredient != null && !ingredient.isEmpty()) {
+                    only = ingredient;
+                    filled++;
+                }
+            }
+            if (filled != 1) {
+                continue;
+            }
+            List<Item> inputs = new ArrayList<>();
+            for (ItemStack candidate : only.getItems()) {
+                Item input = candidate.getItem();
+                if (input != Items.AIR && input != result.getItem() && !explicit.containsKey(input)) {
+                    inputs.add(input);
+                }
+            }
+            if (!inputs.isEmpty()) {
+                uncrafts.add(new Uncraft(inputs, result.getItem(), result.getCount()));
+            }
+        }
+
+        // Floors chain (a compressed block of blocks floors at nine floored blocks), so this
+        // iterates like the main walk, and values only ever rise. A floor is NOT capped at
+        // max_base: that cap is for recipe-derived guesses, and a floor is grounded in what
+        // the parts are already worth. Capping it is exactly the hole - diamond_block derives
+        // to 8100 x 0.7, max_base clips it to 4000, and its nine diamonds are based at 8100.
+        // What a cap would guard against here is a single-ingredient conversion loop whose
+        // counts multiply (A -> 2 B -> 2 A); that never settles, so anything still rising on
+        // the last pass is dropped rather than trusted.
+        Map<Item, Double> floors = new IdentityHashMap<>();
+        Set<Item> rising = new HashSet<>();
+        for (int pass = 0; pass < MAX_PASSES; pass++) {
+            rising.clear();
+            for (Uncraft uncraft : uncrafts) {
+                double yield = saleValue(uncraft.output(), explicit, resolved, floors, discount, cap) * uncraft.count();
+                if (yield <= 0.0D) {
+                    continue;
+                }
+                for (Item input : uncraft.inputs()) {
+                    double derived = resolved.containsKey(input) ? Math.min(cap, resolved.get(input) * discount) : 0.0D;
+                    if (yield > Math.max(derived, floors.getOrDefault(input, 0.0D)) + 1.0e-6D) {
+                        floors.put(input, yield);
+                        rising.add(input);
+                    }
+                }
+            }
+            if (rising.isEmpty()) {
+                break;
+            }
+        }
+        if (!rising.isEmpty()) {
+            theE.LOGGER.warn("[{}] uncraft floors did not settle for {} item(s), left unfloored (a conversion loop?): {}",
+                    theE.MODID, rising.size(), rising);
+            rising.forEach(floors::remove);
+        }
+        return floors;
+    }
+
+    // What a settlement's base for this item will be, mirroring MarketData.baseFor without the
+    // fallback: an unpriced output is worth nothing to floor against.
+    private static double saleValue(Item item, Map<Item, ItemPriceSource> explicit, Map<Item, Double> resolved,
+            Map<Item, Double> floors, double discount, double cap) {
+        if (CoinPurse.isCoin(item) || item.builtInRegistryHolder().is(MarketData.NEVER_TRADED)) {
+            return 0.0D;
+        }
+        ItemPriceSource curated = explicit.get(item);
+        if (curated != null) {
+            return curated.base();
+        }
+        double derived = resolved.containsKey(item) ? Math.min(cap, resolved.get(item) * discount) : 0.0D;
+        return Math.max(derived, floors.getOrDefault(item, 0.0D));
+    }
+
+    private record Uncraft(List<Item> inputs, Item output, int count) {
     }
 
     // Total material value of one craft, per unit of output. Negative when any ingredient

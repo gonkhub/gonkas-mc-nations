@@ -74,7 +74,11 @@ public class MarketData extends SimpleJsonResourceReloadListener {
         double base = material.isPresent()
                 ? material.getAsDouble() * Math.max(0.0D, unlisted.craftDiscount())
                 : Math.max(0.0D, unlisted.fallbackBase());
-        return Math.min(base, Math.max(0.0D, unlisted.maxBase()));
+        // Never below what uncrafting it sells for, or buying it to take apart pays (#68).
+        // Applied after max_base on purpose: the floor rests on prices already set, and
+        // clipping it reopened the hole for anything worth more than the cap.
+        base = Math.min(base, Math.max(0.0D, unlisted.maxBase()));
+        return Math.max(base, DerivedPrices.uncraftFloorOf(item));
     }
 
     @Override
