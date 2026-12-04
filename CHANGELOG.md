@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.18.0 - 2026-12-04
+
 - Caves no longer fill up with a single kind of monster. Underground, a region's monsters now
   join the usual cave mix instead of replacing it, so a zombie-heavy region still has more
   zombies below ground, alongside skeletons, creepers and spiders.
