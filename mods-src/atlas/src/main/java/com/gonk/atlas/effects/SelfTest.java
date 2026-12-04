@@ -292,6 +292,18 @@ public final class SelfTest {
                 out.add(check(cat.getName() + " spawn picks pass the re-check (" + picked.size() + " entries"
                         + (picked.equals(biome.unwrap()) ? ", region not applied" : "") + ")", kept));
             }
+            // Underground the region's monsters are added to the biome's, not swapped in (#69), and
+            // that list must pass the same re-check.
+            final BlockPos cave = ground.below(30);
+            if (!level.canSeeSky(cave)) {
+                final var cat = net.minecraft.world.entity.MobCategory.MONSTER;
+                final var biome = level.getBiome(cave).value().getMobSettings().getMobs(cat);
+                final var picked = net.neoforged.neoforge.event.EventHooks.getPotentialSpawns(level, cat, cave, biome).unwrap();
+                final var again = net.neoforged.neoforge.event.EventHooks.getPotentialSpawns(level, cat, cave, biome).unwrap();
+                out.add(check("underground monsters keep the biome's own mix (" + biome.unwrap().size() + " of "
+                        + picked.size() + " entries)", picked.containsAll(biome.unwrap())
+                        && picked.stream().allMatch(again::contains)));
+            }
         } catch (RuntimeException e) {
             out.add("FAIL  exception: " + e);
         } finally {

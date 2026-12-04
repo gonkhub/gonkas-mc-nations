@@ -35,6 +35,14 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 // and anything a mod spawns itself. And a biome with no monsters at all (mushroom fields, the
 // deep dark) still gets none.
 //
+// UNDERGROUND (#69). Below open sky a region's monsters are ADDED to the biome's own instead of
+// replacing them. A roll is a handful of mobs, and some of them can only spawn under the sky
+// (stray, husk), so in a cave the roll could shrink to one mob: the starter continent's East
+// Sandwich rolled zombie (abundant), stray and enderman, which made its caves ~90% zombies at
+// vanilla's full monster cap, and on Hard every zombie hit can call more. The surface, where a
+// region's character shows, is unchanged; underground keeps the roll's lean (an abundant mob is
+// still the most common) on top of the usual cave mix. A preset with onlyMobs stays exclusive.
+//
 // SAME OBJECTS EVERY TIME (#46). NaturalSpawner picks a mob from the list, then re-checks the
 // pick against a second lookup with List#contains - and SpawnerData has no equals, so that is an
 // identity check. A list rebuilt per call never contains the pick, and every region-rolled mob
@@ -55,25 +63,28 @@ public final class SpawnHooks {
         final List<MobSpawnSettings.SpawnerData> source;
         final int plateI, plateJ, region;
         final MobCategory category;
+        final boolean underground;
 
-        Key(List<MobSpawnSettings.SpawnerData> source, AtlasGeometry.Plate plate, int region, MobCategory category) {
+        Key(List<MobSpawnSettings.SpawnerData> source, AtlasGeometry.Plate plate, int region, MobCategory category,
+                boolean underground) {
             this.source = source;
             this.plateI = plate.i();
             this.plateJ = plate.j();
             this.region = region;
             this.category = category;
+            this.underground = underground;
         }
 
         @Override
         public boolean equals(Object o) {
             return o instanceof Key k && k.source == source && k.plateI == plateI && k.plateJ == plateJ
-                    && k.region == region && k.category == category;
+                    && k.region == region && k.category == category && k.underground == underground;
         }
 
         @Override
         public int hashCode() {
-            return ((System.identityHashCode(source) * 31 + plateI) * 31 + plateJ) * 31 + region * 7
-                    + category.ordinal();
+            return (((System.identityHashCode(source) * 31 + plateI) * 31 + plateJ) * 31 + region * 7
+                    + category.ordinal()) * 2 + (underground ? 1 : 0);
         }
     }
 
@@ -92,7 +103,8 @@ public final class SpawnHooks {
         if (!current.equals(biomeList)) {
             return;
         }
-        final List<MobSpawnSettings.SpawnerData> replaced = replace(biomeList, category, pos.getX(), pos.getZ());
+        final boolean underground = category == MobCategory.MONSTER && !level.canSeeSky(pos);
+        final List<MobSpawnSettings.SpawnerData> replaced = replace(biomeList, category, pos.getX(), pos.getZ(), underground);
         if (replaced == null) {
             return;
         }
@@ -105,13 +117,13 @@ public final class SpawnHooks {
     // For chunk generation. Returns the list unchanged when the region does not apply.
     public static WeightedRandomList<MobSpawnSettings.SpawnerData> filter(
             WeightedRandomList<MobSpawnSettings.SpawnerData> list, MobCategory category, int x, int z) {
-        final List<MobSpawnSettings.SpawnerData> replaced = replace(list.unwrap(), category, x, z);
+        final List<MobSpawnSettings.SpawnerData> replaced = replace(list.unwrap(), category, x, z, false);
         return replaced == null ? list : WeightedRandomList.create(replaced);
     }
 
     // The region's version of a biome spawn list, or null to leave it alone.
     private static List<MobSpawnSettings.SpawnerData> replace(List<MobSpawnSettings.SpawnerData> list,
-            MobCategory category, int x, int z) {
+            MobCategory category, int x, int z, boolean underground) {
         final AtlasGeometry geometry = WorldgenState.geometry();
         final RegionRolls all = WorldgenState.rolls();
         if (geometry == null || all == null || list.isEmpty()) {
@@ -125,12 +137,12 @@ public final class SpawnHooks {
             CACHE.clear();
             cachedFor = all;
         }
-        return CACHE.computeIfAbsent(new Key(list, s.plate(), s.region(), category),
-                k -> build(all, s, list, category));
+        return CACHE.computeIfAbsent(new Key(list, s.plate(), s.region(), category, underground),
+                k -> build(all, s, list, category, underground));
     }
 
     private static List<MobSpawnSettings.SpawnerData> build(RegionRolls all, AtlasGeometry.Sample s,
-            List<MobSpawnSettings.SpawnerData> list, MobCategory category) {
+            List<MobSpawnSettings.SpawnerData> list, MobCategory category, boolean underground) {
         // A frozen continent's own rules version, for its pools and multiplier as well as its roll.
         final RegionRolls rolls = all.forPlate(s.plate());
         final boolean monsters = category == MobCategory.MONSTER;
@@ -141,7 +153,7 @@ public final class SpawnHooks {
         final List<MobSpawnSettings.SpawnerData> out = new ArrayList<>();
         for (MobSpawnSettings.SpawnerData d : list) {
             final ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(d.type);
-            if (!only && !(monsters ? rolls.managesMonster(id) : rolls.managesCreature(id))) {
+            if (!only && (underground || !(monsters ? rolls.managesMonster(id) : rolls.managesCreature(id)))) {
                 out.add(d);
             }
         }
