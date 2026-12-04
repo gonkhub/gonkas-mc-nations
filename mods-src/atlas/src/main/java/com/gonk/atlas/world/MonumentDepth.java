@@ -16,28 +16,66 @@ import net.minecraft.world.level.levelgen.structure.structures.OceanMonumentPiec
 // Vanilla also rebuilds a monument's rooms each time it is loaded, at Y 39 again; the saved base
 // says how far this one was moved, so the rebuilt one is moved the same. A monument that started
 // before this keeps Y 39, so nothing already half built changes height.
+//
+// Structures in the atlas:sinks_to_sea_floor tag (jigsaw structures such as the Dungeons and
+// Taverns monument that replaces vanilla's) are moved the same way when their start is made. A
+// jigsaw start saves where its pieces are, so nothing has to be redone on load.
 public final class MonumentDepth {
+    public static final net.minecraft.tags.TagKey<net.minecraft.world.level.levelgen.structure.Structure> SINKS =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(com.gonk.atlas.Atlas.MODID,
+                            "sinks_to_sea_floor"));
     public static final int BASE = 39;
     static final int LIFT = 2;
-    static final int SAMPLES = 5;
+    // The floor is sampled at least this often across a footprint.
+    static final int SPACING = 16;
 
     private MonumentDepth() {
     }
 
-    // How far down to move a monument with this footprint: 0 unless all of it is cut deep.
+    // How far down to move a vanilla monument with this footprint.
     public static int shift(BoundingBox box) {
+        return shift(box, box.minY());
+    }
+
+    // How far down to move a structure whose base is at Y `base`: 0 unless all of its footprint
+    // is cut deep, below the base.
+    public static int shift(BoundingBox box, int base) {
+        final int nx = Math.max(5, box.getXSpan() / SPACING + 1);
+        final int nz = Math.max(5, box.getZSpan() / SPACING + 1);
         double high = Double.NEGATIVE_INFINITY;
-        for (int i = 0; i < SAMPLES; i++) {
-            for (int j = 0; j < SAMPLES; j++) {
-                final double x = box.minX() + (box.maxX() - box.minX()) * i / (SAMPLES - 1.0);
-                final double z = box.minZ() + (box.maxZ() - box.minZ()) * j / (SAMPLES - 1.0);
+        for (int i = 0; i < nx; i++) {
+            for (int j = 0; j < nz; j++) {
+                final double x = box.minX() + (box.maxX() - box.minX()) * i / (nx - 1.0);
+                final double z = box.minZ() + (box.maxZ() - box.minZ()) * j / (nz - 1.0);
                 high = Math.max(high, SeaFloor.at(x, z));
             }
         }
-        if (high >= BASE - LIFT) {
+        if (high >= base - LIFT) {
             return 0;
         }
-        return (int) Math.ceil(high) + LIFT - box.minY();
+        return (int) Math.ceil(high) + LIFT - base;
+    }
+
+    // A tagged structure's new start: its pieces move down together, base on the first piece.
+    public static void sink(net.minecraft.world.level.levelgen.structure.StructureStart start) {
+        final List<StructurePiece> pieces = start.getPieces();
+        if (pieces.isEmpty()) {
+            return;
+        }
+        final BoundingBox box = BoundingBox.encapsulatingBoxes(
+                pieces.stream().map(StructurePiece::getBoundingBox)::iterator).orElse(null);
+        if (box == null) {
+            return;
+        }
+        final int dy = shift(box, pieces.get(0).getBoundingBox().minY());
+        if (dy == 0) {
+            return;
+        }
+        for (StructurePiece piece : pieces) {
+            piece.move(0, dy, 0);
+        }
+        com.gonk.atlas.Atlas.LOGGER.debug("[atlas] structure at {} sunk {} blocks to the sea floor", start.getChunkPos(), -dy);
     }
 
     // Moves the monument and the rooms it keeps inside itself, which StructurePiece.move leaves.

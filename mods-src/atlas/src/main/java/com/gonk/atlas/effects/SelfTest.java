@@ -223,7 +223,12 @@ public final class SelfTest {
             for (int k = 0; k < 10; k++) {
                 Hazards.tick(p, level, s);
             }
-            out.add(check("scorching ignites after 10s in the sun", p.getRemainingFireTicks() > 0));
+            // Local weather (#61) may have a rain spell over the test spot right now; rain shades.
+            if (p.isInWaterOrRain()) {
+                out.add("SKIP  scorching ignites after 10s in the sun (a local rain spell is over the test spot)");
+            } else {
+                out.add(check("scorching ignites after 10s in the sun", p.getRemainingFireTicks() > 0));
+            }
             p.clearFire();
             s.scorch = 0;
             p.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));

@@ -22,7 +22,8 @@
     "OceanMonumentMixin",
     "PlacedFeatureMixin",
     "SpawnStateMixin",
-    "StructureGateMixin"
+    "StructureGateMixin",
+    "StructureSinkMixin"
   ],
   "client": [
     "ClientLevelMixin"
