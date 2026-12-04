@@ -15,6 +15,11 @@ public final class AtlasClient {
 
     public static void init(IEventBus modBus) {
         modBus.addListener(AtlasClient::onSetup);
+        // Deep Chitin gear (#71): the chitin arrow's renderer and the backpack air tank's dive meter.
+        modBus.addListener((net.neoforged.neoforge.client.event.EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerEntityRenderer(com.gonk.atlas.content.ChitinGear.CHITIN_ARROW_ENTITY.get(),
+                        ChitinArrowRenderer::new));
+        modBus.addListener(AirHud::register);
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             ClientAtlas.clear();
             com.gonk.atlas.effects.ClientRegion.clear();
@@ -27,6 +32,9 @@ public final class AtlasClient {
     }
 
     private static void onSetup(FMLClientSetupEvent event) {
+        if (ModList.get().isLoaded("travelersbackpack")) {
+            com.gonk.atlas.backpack.AirTankWidget.install();
+        }
         if (ModList.get().isLoaded("xaeroworldmap")) {
             XaeroAtlasLayer.init();
         } else {

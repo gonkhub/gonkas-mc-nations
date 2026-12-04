@@ -207,6 +207,19 @@ public final class AtlasNetwork {
         }
     }
 
+    // server -> client (#71): the air left in the player's backpack air tank, in ticks, or -1 when
+    // they wear none.
+    public record Air(int ticks) implements CustomPacketPayload {
+        public static final Type<Air> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "air"));
+        public static final StreamCodec<FriendlyByteBuf, Air> CODEC = StreamCodec.of(
+                (buf, p) -> buf.writeVarInt(p.ticks + 1), buf -> new Air(buf.readVarInt() - 1));
+
+        @Override
+        public Type<Air> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(RegisterPayloadHandlersEvent event) {
         // optional(): a client without Atlas can still join; it just has no region map.
         // "3" since 1.4.0 added the finders and region kind to Infos and the card packets (#18);
@@ -214,7 +227,8 @@ public final class AtlasNetwork {
         // "4" since 1.6.0 (#40-#42): Here, and region effects and level ranges on the cards.
         // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
         // "6" since 1.9.0 (#61): Sky, the local weather.
-        final PayloadRegistrar r = event.registrar("6").optional();
+        // "7" since 1.13.0 (#71): Air, the backpack air tank.
+        final PayloadRegistrar r = event.registrar("7").optional();
         r.playToClient(Params.TYPE, Params.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance)));
         r.playToClient(Infos.TYPE, Infos.CODEC,
@@ -225,6 +239,8 @@ public final class AtlasNetwork {
                 (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.effects.ClientRegion.set(p.hazards, p.boons)));
         r.playToClient(Sky.TYPE, Sky.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.effects.ClientSky.set(p.sky)));
+        r.playToClient(Air.TYPE, Air.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.backpack.ClientAir.set(p.ticks)));
         r.playToServer(Request.TYPE, Request.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> answer((ServerPlayer) ctx.player(), p.triples)));
         r.playToServer(StatsRequest.TYPE, StatsRequest.CODEC,

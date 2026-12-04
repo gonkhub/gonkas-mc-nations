@@ -47,6 +47,8 @@ public final class Atlas {
         DENSITY_TYPES.register(modBus);
         // The deep ocean's blocks and items (#59).
         com.gonk.atlas.content.OceanContent.register(modBus);
+        // What Deep Chitin makes besides hull blocks (#71).
+        com.gonk.atlas.content.ChitinGear.register(modBus);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onLevelTick);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrenchMaps::onLevelTick);

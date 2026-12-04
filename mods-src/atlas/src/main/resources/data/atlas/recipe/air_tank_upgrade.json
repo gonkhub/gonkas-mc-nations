@@ -1,0 +1,33 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "travelersbackpack"
+    }
+  ],
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "atlas:reinforced_glass"
+    },
+    "C": {
+      "item": "atlas:deep_chitin"
+    },
+    "U": {
+      "item": "travelersbackpack:blank_upgrade"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    }
+  },
+  "pattern": [
+    "IGI",
+    "CUC",
+    "ICI"
+  ],
+  "result": {
+    "id": "atlas:air_tank_upgrade",
+    "count": 1
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "tide"
+    }
+  ],
+  "item": "atlas:chitin_bait",
+  "luck_bonus": 4,
+  "speed_bonus": 1
+}

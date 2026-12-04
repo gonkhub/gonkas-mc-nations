@@ -127,6 +127,8 @@ dependencies {
     // net). Optional at runtime.
     compileOnly files("${nations_mods_dir}/create_submarine-2.2.4.jar",
             "${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar")
+    // Deep Chitin gear (#71): the backpack air tank upgrade. Optional at runtime; -Pbackpack runs it.
+    compileOnly files("${nations_mods_dir}/travelersbackpack-neoforge-1.21.1-10.1.38.jar")
     compileOnly files(layout.buildDirectory.file("packlibs/sable-companion-common-1.21.1-1.6.0.jar"))
             .builtBy("unpackPackLibs")
     // `-Pcreate`: Create alone, to boot-test the region boon mixins on its boilers, windmills,
@@ -140,6 +142,9 @@ dependencies {
                 "${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar",
                 "${nations_mods_dir}/create-aeronautics-bundled-1.21.1-1.3.2.jar",
                 "${nations_mods_dir}/create_submarine-2.2.4.jar")
+    }
+    if (project.hasProperty("backpack")) {
+        localRuntime files("${nations_mods_dir}/travelersbackpack-neoforge-1.21.1-10.1.38.jar")
     }
     if (project.hasProperty("create")) {
         localRuntime files("${nations_mods_dir}/create-1.21.1-6.0.10.jar")

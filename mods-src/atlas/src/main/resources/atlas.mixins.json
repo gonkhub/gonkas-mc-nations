@@ -4,6 +4,8 @@
   "package": "com.gonk.atlas.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "AbstractArrowAccessor",
+    "ArrowDamageMixin",
     "BiomeFilterMixin",
     "BoatMixin",
     "BrewingStandMixin",
@@ -23,9 +25,11 @@
     "PlacedFeatureMixin",
     "SpawnStateMixin",
     "StructureGateMixin",
-    "StructureSinkMixin"
+    "StructureSinkMixin",
+    "ThrownTridentMixin"
   ],
   "client": [
+    "ChitinTridentRenderMixin",
     "ClientLevelMixin"
   ],
   "injectors": {

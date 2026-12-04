@@ -1,0 +1,41 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": {
+    "item": "atlas:chitin_upgrade_smithing_template"
+  },
+  "base": {
+    "item": "minecraft:trident"
+  },
+  "addition": {
+    "item": "atlas:deep_chitin"
+  },
+  "result": {
+    "id": "minecraft:trident",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": "{atlas_chitin:1b}",
+      "minecraft:max_damage": 1000,
+      "minecraft:rarity": "rare",
+      "minecraft:custom_model_data": 71001,
+      "minecraft:item_name": "{\"translate\":\"item.atlas.chitin_trident\"}",
+      "minecraft:attribute_modifiers": {
+        "modifiers": [
+          {
+            "type": "minecraft:generic.attack_damage",
+            "id": "minecraft:base_attack_damage",
+            "amount": 11.0,
+            "operation": "add_value",
+            "slot": "mainhand"
+          },
+          {
+            "type": "minecraft:generic.attack_speed",
+            "id": "minecraft:base_attack_speed",
+            "amount": -2.9,
+            "operation": "add_value",
+            "slot": "mainhand"
+          }
+        ]
+      }
+    }
+  }
+}

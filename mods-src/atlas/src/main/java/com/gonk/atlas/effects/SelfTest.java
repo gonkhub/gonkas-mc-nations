@@ -213,6 +213,7 @@ public final class SelfTest {
             out.addAll(seas(level));
             out.addAll(OceanSelfTest.run(level));
             out.addAll(WeatherSelfTest.run(level));
+            out.addAll(ChitinSelfTest.run(level));
 
             // Scorching: catches fire after 10 exposed seconds, never with a helmet. Noon, so the test
             // does not depend on the hour the server happens to be at.

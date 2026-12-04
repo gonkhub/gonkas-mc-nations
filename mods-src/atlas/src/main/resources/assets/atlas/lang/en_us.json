@@ -6,5 +6,19 @@
   "item.atlas.trench_map": "Trench Map",
   "death.attack.atlas.pressure": "%1$s was crushed by the deep",
   "block.atlas.reinforced_glass": "Reinforced Glass",
-  "block.atlas.abyssal_lamp": "Abyssal Lamp"
+  "block.atlas.abyssal_lamp": "Abyssal Lamp",
+  "item.atlas.chitin_upgrade_smithing_template": "Smithing Template",
+  "upgrade.atlas.chitin_upgrade": "Chitin Upgrade",
+  "item.atlas.chitin_upgrade.applies_to": "Tridents",
+  "item.atlas.chitin_upgrade.ingredients": "Deep Chitin",
+  "item.atlas.chitin_upgrade.base_slot": "Add a trident",
+  "item.atlas.chitin_upgrade.additions_slot": "Add Deep Chitin",
+  "item.atlas.chitin_trident": "Chitin Trident",
+  "item.atlas.chitin_arrow": "Chitin Arrow",
+  "item.atlas.chitin_bait": "Chitin Bait",
+  "item.atlas.air_tank_upgrade": "Air Tank Upgrade",
+  "item.travelersbackpack.atlas_air_tank_upgrade_tooltip": "About 45 seconds of air under water while the backpack is worn; refills out of the water",
+  "screen.atlas.air_tank": "Air tank: %s s",
+  "death.attack.atlas.chitin_arrow": "%1$s was skewered by %2$s",
+  "death.attack.atlas.chitin_arrow.item": "%1$s was skewered by %2$s using %3$s"
 }
