@@ -11,7 +11,6 @@ import com.gonk.atlas.geo.AtlasGeometry;
 import com.gonk.atlas.geo.SeaDepth;
 import com.gonk.atlas.roll.DepthBook;
 import com.gonk.atlas.world.WorldgenState;
-import com.mojang.authlib.GameProfile;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -22,7 +21,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
 
 // The deep ocean's part of /atlas selftest (#59): the depth plan, hull families, trench pressure,
 // the trawl net and Deep Chitin deposits. Generates a strip of chunks across a trench.
@@ -279,7 +277,7 @@ final class OceanSelfTest {
         final int floor = level.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
         out.add(check("trench generated with water to Y " + floor + " (" + (level.getSeaLevel() - floor)
                 + " deep)", level.getSeaLevel() - floor > Pressure.CRUSH_DEPTH + 3));
-        final FakePlayer p = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "atlas_selftest_deep"));
+        final FakePlayer p = SelfTest.fakePlayer(level, "atlas_selftest_deep");
         final RegionTicker.State s = new RegionTicker.State();
         p.setHealth(p.getMaxHealth());
         p.moveTo(x + 0.5, floor + 1, z + 0.5, 0, 0);
@@ -307,7 +305,8 @@ final class OceanSelfTest {
             out.add(check("no pressure inside a sunken hull at " + hull.toShortString() + " ("
                     + Pressure.waterAbove(level, hull) + " water above)", s.pressure == 0));
         }
-        p.discard();
+        // Not discarded: the factory hands this same player to the next run (SelfTest.fakePlayer),
+        // and a discarded one stays dead. It was never added to the level, so there is nothing to remove.
     }
 
     private static void trawl(List<String> out, ServerLevel level, int x, int z) {

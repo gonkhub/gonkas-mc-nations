@@ -58,7 +58,7 @@ public final class SelfTest {
                 out.add("FAIL  " + cls + ": " + t);
             }
         }
-        final FakePlayer p = FakePlayerFactory.get(level, new GameProfile(UUID.randomUUID(), "atlas_selftest"));
+        final FakePlayer p = fakePlayer(level, "atlas_selftest");
         final BlockPos at = new BlockPos(level.getSharedSpawnPos().getX(), level.getMaxBuildHeight() - 6,
                 level.getSharedSpawnPos().getZ());
         final long time = level.getDayTime();
@@ -366,6 +366,25 @@ public final class SelfTest {
         out.add((missing.isEmpty() ? "PASS  " : "INFO  ") + "sea types rolled across 120k x 120k: " + rolled.size()
                 + (missing.isEmpty() ? "" : ", not seen: " + String.join(", ", missing)));
         return out;
+    }
+
+    // The selftest's stand-in player, the same one every run. FakePlayerFactory keeps every fake
+    // player it makes until the level unloads, so a random UUID per run stranded a ServerPlayer
+    // each time an operator ran this - the very leak #28 is hunting. Reused, it is reset to a
+    // fresh player's state first, since the hazards and boons it ran last time leave marks.
+    static FakePlayer fakePlayer(ServerLevel level, String name) {
+        final FakePlayer p = FakePlayerFactory.get(level,
+                new GameProfile(UUID.nameUUIDFromBytes(("atlas:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
+        p.removeAllEffects();
+        p.clearFire();
+        p.setTicksFrozen(0);
+        p.setAirSupply(p.getMaxAirSupply());
+        p.getInventory().clearContent();
+        for (String key : List.copyOf(p.getPersistentData().getAllKeys())) {
+            p.getPersistentData().remove(key);
+        }
+        p.setHealth(p.getMaxHealth());
+        return p;
     }
 
     // A sea is found by the first player afloat in it, and its card then names them, so they can
