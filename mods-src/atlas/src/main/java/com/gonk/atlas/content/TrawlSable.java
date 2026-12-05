@@ -23,8 +23,13 @@ import net.minecraft.world.phys.Vec3;
 // there, and the pose maps its plot position to where it really is in the world.
 // API checked with javap against sable-neoforge-1.21.1-2.0.6 (and thee's VesselBridge).
 final class TrawlSable {
-    record Net(UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity entity) {
+    // `faces`: where in the world each OPEN face of the net looks out (TrawlNet tests those for
+    // water). Empty when every face is covered.
+    record Net(UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity entity, List<Vec3> faces) {
     }
+
+    // How far a face must see through the vehicle's own blocks to count as looking outside.
+    private static final int OPEN_RUN = 32;
 
     private record Scan(long at, List<BlockPos> nets) {
     }
@@ -55,8 +60,14 @@ final class TrawlSable {
                 // Only a plot chunk that is already loaded: never load one to read a net.
                 final LevelChunk chunk = level.getChunkSource().getChunkNow(plot.getX() >> 4, plot.getZ() >> 4);
                 if (chunk != null && chunk.getBlockEntity(plot) instanceof TrawlNetBlockEntity be && !be.isRemoved()) {
+                    final List<Vec3> faces = new ArrayList<>();
+                    for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                        if (open(level, plot, side)) {
+                            faces.add(vehicle.logicalPose().transformPosition(Vec3.atCenterOf(plot.relative(side))));
+                        }
+                    }
                     out.add(new Net(vehicle.getUniqueId(), plot,
-                            vehicle.logicalPose().transformPosition(Vec3.atCenterOf(plot)), be));
+                            vehicle.logicalPose().transformPosition(Vec3.atCenterOf(plot)), be, faces));
                 }
             }
         }
@@ -64,6 +75,28 @@ final class TrawlSable {
             SCANS.clear();
         }
         return out;
+    }
+
+    // Does this face of the net look out of the vehicle? Sable keeps the sea in place under a
+    // hull, so the world has "water" inside a dry cabin below the waterline too. A face counts
+    // only when nothing of the vehicle stands in front of it: a net in the side or bottom of the
+    // hull, or hung outside it, sees out; one in the hold faces the far wall and does not.
+    private static boolean open(ServerLevel level, BlockPos plot, net.minecraft.core.Direction side) {
+        final BlockPos.MutableBlockPos at = plot.mutable();
+        for (int i = 0; i < OPEN_RUN; i++) {
+            at.move(side);
+            if (level.isOutsideBuildHeight(at)) {
+                return true;
+            }
+            final LevelChunk chunk = level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4);
+            if (chunk == null) {
+                return true;
+            }
+            if (chunk.getBlockState(at).blocksMotion()) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static List<BlockPos> find(ServerSubLevel vehicle) {

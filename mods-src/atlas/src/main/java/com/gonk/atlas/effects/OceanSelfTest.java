@@ -487,6 +487,15 @@ final class OceanSelfTest {
             again += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be,
                     level.getGameTime() + (121 - i) * 20L);
         }
+        // A net whose only open faces look at air (on deck, #84) catches nothing in fresh water.
+        int dry = 0;
+        final UUID deck = UUID.randomUUID();
+        for (int i = 0; i <= 20; i++) {
+            final Vec3 at = new Vec3(x - 900 + i * 30 + 0.5, level.getSeaLevel() - 3, z + 40.5);
+            dry += TrawlNet.step(level, deck, netAt, at, be, level.getGameTime() + i * 20L,
+                    List.of(new Vec3(at.x, level.getSeaLevel() + 4, at.z)));
+        }
+        out.add(check("trawl net with no face in the water catches nothing (" + dry + ")", dry == 0));
         out.add(check("trawl net catches nothing in water it just trawled (" + again + ")", again == 0));
         for (int k = 0; k < be.getContainerSize(); k++) {
             be.setItem(k, net.minecraft.world.item.ItemStack.EMPTY);

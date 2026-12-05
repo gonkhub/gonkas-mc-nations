@@ -26,8 +26,10 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
 // Trawl net catches (#59). Once a second, every net aboard a loaded Sable vehicle (TrawlSable):
 //
-//   in water        the net's block, or the one under it, is world water (read from the chunk
-//                   itself; Sable leaves the sea in place under a hull and only hides it)
+//   in water        a face of the net must touch water (#84): one of its six sides is open, with
+//                   none of the vehicle in front of it (TrawlSable.open), and the block it looks
+//                   into is world water. A net in the side or bottom of a hull below the
+//                   waterline works; one on deck or in the hold does not
 //   distance        how far the net moved sideways since last second; jumps over 60 are teleports
 //   fresh water     the world is cut into `cell`-block squares. Entering a square this vehicle
 //                   trawled within freshMinutes catches nothing while in it, and one visit
@@ -82,7 +84,7 @@ public final class TrawlNet {
         }
         final java.util.List<TrawlSable.Net> nets = TrawlSable.nets(level);
         for (TrawlSable.Net net : nets) {
-            step(level, net.vehicle(), net.plot(), net.world(), net.entity());
+            step(level, net.vehicle(), net.plot(), net.world(), net.entity(), level.getGameTime(), net.faces());
         }
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
             seen = nets.stream().map(n -> String.format("vehicle %s at %.0f %.0f %.0f: %d stacks caught",
@@ -96,13 +98,19 @@ public final class TrawlNet {
     }
 
     // One second of one net; public so the selftest can drive a net without a vehicle.
-    public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be) {
-        return step(level, vehicle, plot, world, be, level.getGameTime());
-    }
-
-    // `now` is the game time this second belongs to; the selftest passes its own clock.
+    // `now` is the game time this second belongs to; the selftest passes its own clock. Without
+    // a vehicle every side of the net is an open face.
     public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be,
             long now) {
+        final java.util.List<Vec3> faces = new java.util.ArrayList<>();
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+            faces.add(world.add(side.getStepX(), side.getStepY(), side.getStepZ()));
+        }
+        return step(level, vehicle, plot, world, be, now, faces);
+    }
+
+    public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be,
+            long now, java.util.List<Vec3> faces) {
         final TrawlLoot l = loot;
         final Track t = TRACKS.computeIfAbsent(vehicle + "@" + plot.asLong(), k -> new Track());
         final Vec3 before = t.last;
@@ -122,7 +130,7 @@ public final class TrawlNet {
         final double dz = world.z - before.z;
         final double dist = Math.sqrt(dx * dx + dz * dz);
         final BlockPos at = BlockPos.containing(world);
-        if (dist < 0.5 || dist > 60 || be.full() || !(water(level, at) || water(level, at.below()))) {
+        if (dist < 0.5 || dist > 60 || be.full() || !touchesWater(level, faces)) {
             return 0;
         }
         final long cell = cellKey(at, l.cell);
@@ -190,6 +198,15 @@ public final class TrawlNet {
         }
         final AtlasGeometry.Sea sea = g.sea(at.getX(), at.getZ());
         return sea != null && "maelstrom".equals(seas.roll(sea).type().id());
+    }
+
+    private static boolean touchesWater(ServerLevel level, java.util.List<Vec3> faces) {
+        for (Vec3 face : faces) {
+            if (water(level, BlockPos.containing(face))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static boolean water(ServerLevel level, BlockPos pos) {

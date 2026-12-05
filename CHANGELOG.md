@@ -36,6 +36,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
   to that limit.
 - Trawl nets now bring up plenty of fish (cod, salmon and Tide's sea fish, with bigger fish in deeper
   water) and some driftwood: logs, planks and sticks. The rest of the catch is unchanged.
+- A trawl net now needs one of its faces touching water, with nothing of the ship in front of that
+  face. Build it into the side or bottom of the hull below the waterline, or hang it outside; a net
+  on deck or inside the hold catches nothing.
 
 
 ## 0.20.0 - 2026-12-04
