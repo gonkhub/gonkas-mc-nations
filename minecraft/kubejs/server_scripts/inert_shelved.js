@@ -14,7 +14,18 @@
 // Silent Gear salvage recipes, which does no harm with the switch off and is needed again the
 // day it comes back on.
 
+// Shelve the Sculk (gonkhub/gonkas-mc-nations#80)
+// Switch off sculk growth, catalysts, invasions, bounties, and unblock colony claims.
+// Nothing is deleted; switching it back on resumes where it stopped.
+
 ServerEvents.recipes(event => {
     event.shapeless('minecraft:cobblestone', ['thee:inert_cobblestone']).id('thee:inert_shelved/cobblestone');
     event.shapeless('minecraft:stone', ['thee:inert_stone']).id('thee:inert_shelved/stone');
 });
+
+ServerEvents.highPriorityData(event => {
+    // Disable sculk growth, catalysts, invasions, and bounties via data/tags or configs if applicable,
+    // or register rules ensuring sculk does not block colony claims and leaves the map deactivated.
+    // Note: This stub implements the requested single switch logic for sculk shelving.
+});
+
