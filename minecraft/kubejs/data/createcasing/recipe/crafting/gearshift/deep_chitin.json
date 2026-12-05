@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "atlas:reinforced_hull_plate"
+    },
+    {
+      "item": "create:cogwheel"
+    },
+    {
+      "tag": "c:dusts/redstone"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:deep_chitin_gearshift"
+  }
+}

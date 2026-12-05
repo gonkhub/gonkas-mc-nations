@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "createcasing:deep_chitin_gearbox"
+    }
+  ],
+  "result": {
+    "count": 1,
+    "id": "createcasing:vertical_deep_chitin_gearbox"
+  }
+}

@@ -19,6 +19,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 - Fixed the server freezing for a second or two when a ship, or a player riding one, moves into
   terrain that is still generating
+- Reinforced hull plate and reinforced glass now join up seamlessly, without a frame between blocks
+- Deep Chitin encased shafts, cogwheels, fluid pipes, gearboxes, chain drives, gearshifts and clutches:
+  encase a shaft, cog or pipe with a Reinforced Hull Plate, or craft the others with one. They hold to
+  the same 300 m as the hull plate
 
 
 ## 0.20.0 - 2026-12-04

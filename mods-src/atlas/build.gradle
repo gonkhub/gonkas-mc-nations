@@ -71,6 +71,13 @@ tasks.register("unpackPackLibs", Sync) {
         include "META-INF/jarjar/xaerolib-neoforge-1.21.1-1.7.3.jar"
         eachFile { it.path = it.name }
     }
+    // Connected textures on the Deep Chitin hull plate and glass (#78) use Create's CT model, whose
+    // sprite-shift and model-wrapper types live in Create's nested Ponder (catnip) and Registrate jars.
+    from(zipTree("${nations_mods_dir}/create-1.21.1-6.0.10.jar")) {
+        include "META-INF/jarjar/ponder-neoforge-1.0.82+mc1.21.1.jar"
+        include "META-INF/jarjar/Registrate-MC1.21-1.3.0+67.jar"
+        eachFile { it.path = it.name }
+    }
     // Sable's pose and sub-level interfaces live in its nested companion jar (#59, trawl net).
     from(zipTree("${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar")) {
         include "META-INF/jarjar/sable-companion-common-1.21.1-1.6.0.jar"
@@ -130,6 +137,9 @@ dependencies {
     // Deep Chitin gear (#71): the backpack air tank upgrade. Optional at runtime; -Pbackpack runs it.
     compileOnly files("${nations_mods_dir}/travelersbackpack-neoforge-1.21.1-10.1.38.jar")
     compileOnly files(layout.buildDirectory.file("packlibs/sable-companion-common-1.21.1-1.6.0.jar"))
+            .builtBy("unpackPackLibs")
+    compileOnly files(layout.buildDirectory.file("packlibs/ponder-neoforge-1.0.82+mc1.21.1.jar"),
+            layout.buildDirectory.file("packlibs/Registrate-MC1.21-1.3.0+67.jar"))
             .builtBy("unpackPackLibs")
     // `-Pcreate`: Create alone, to boot-test the region boon mixins on its boilers, windmills,
     // water wheels and basins (#40).

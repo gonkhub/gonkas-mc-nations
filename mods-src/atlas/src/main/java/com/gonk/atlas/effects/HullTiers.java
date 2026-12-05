@@ -20,6 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 //                 pressurized glass do too
 //   abyssal 300   anything: obsidian, netherite, reinforced deepslate, and atlas's own Deep Chitin
 //                 blocks (hull plate, reinforced glass, abyssal lamp)
+//                 and the Deep Chitin casing set (encased shafts, gearboxes, ...)
 //
 // Trenches are 100-115 deep, so only the abyssal family goes all the way down. A block in no
 // family keeps Deep Seas' own rating (machinery, Deep Seas' own parts, plain glass).
@@ -54,6 +55,11 @@ public final class HullTiers {
     static Tier classify(ResourceLocation id, SoundType sound) {
         final String ns = id.getNamespace();
         final String p = id.getPath();
+        // Drivetrain encased in hull plate (#78): Create Encased's deep_chitin_* set, registered in
+        // kubejs/startup_scripts/deep_chitin_casing.js, rates as the plate it is cased in.
+        if (p.startsWith("deep_chitin_")) {
+            return Tier.ABYSSAL;
+        }
         if ("atlas".equals(ns) && !p.equals("trawl_net")) {
             return Tier.ABYSSAL;
         }

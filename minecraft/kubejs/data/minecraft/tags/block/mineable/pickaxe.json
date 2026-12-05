@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    "createcasing:deep_chitin_encased_shaft",
+    "createcasing:deep_chitin_encased_cogwheel",
+    "createcasing:deep_chitin_encased_large_cogwheel",
+    "createcasing:deep_chitin_gearbox",
+    "createcasing:deep_chitin_encased_fluid_pipe",
+    "createcasing:deep_chitin_encased_chain_drive",
+    "createcasing:deep_chitin_gearshift",
+    "createcasing:deep_chitin_clutch"
+  ]
+}

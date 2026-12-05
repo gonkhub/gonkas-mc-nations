@@ -20,6 +20,10 @@ public final class AtlasClient {
                 e.registerEntityRenderer(com.gonk.atlas.content.ChitinGear.CHITIN_ARROW_ENTITY.get(),
                         ChitinArrowRenderer::new));
         modBus.addListener(AirHud::register);
+        // Connected textures on the hull plate and reinforced glass (#78): Create's CT model.
+        if (ModList.get().isLoaded("create")) {
+            HullConnectedTextures.init();
+        }
         NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut e) -> {
             ClientAtlas.clear();
             com.gonk.atlas.effects.ClientRegion.clear();
@@ -32,6 +36,9 @@ public final class AtlasClient {
     }
 
     private static void onSetup(FMLClientSetupEvent event) {
+        if (ModList.get().isLoaded("create")) {
+            event.enqueueWork(HullConnectedTextures::setup);
+        }
         if (ModList.get().isLoaded("travelersbackpack")) {
             com.gonk.atlas.backpack.AirTankWidget.install();
         }

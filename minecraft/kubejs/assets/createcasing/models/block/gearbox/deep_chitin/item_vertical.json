@@ -1,0 +1,8 @@
+{
+  "parent": "create:block/gearbox/item_vertical",
+  "textures": {
+    "gearbox": "createcasing:block/gearbox/deep_chitin",
+    "gearbox_top": "atlas:block/reinforced_hull_plate",
+    "particle": "atlas:block/reinforced_hull_plate"
+  }
+}

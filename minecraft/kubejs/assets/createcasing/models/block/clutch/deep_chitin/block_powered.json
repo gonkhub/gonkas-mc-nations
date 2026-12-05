@@ -1,0 +1,9 @@
+{
+  "parent": "create:block/clutch/block_powered",
+  "textures": {
+    "0": "createcasing:block/clutch_on/deep_chitin",
+    "1": "createcasing:block/gearbox/deep_chitin",
+    "2": "createcasing:block/funnel_frame/deep_chitin",
+    "particle": "createcasing:block/clutch_on/deep_chitin"
+  }
+}
