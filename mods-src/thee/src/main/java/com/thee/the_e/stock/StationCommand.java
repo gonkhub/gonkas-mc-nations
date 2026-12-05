@@ -58,11 +58,36 @@ public final class StationCommand {
                 // for a train and every waybill aboard one. The only window onto freight besides
                 // the station screen, and the first thing to run when goods "never left".
                 .then(Commands.literal("freight").executes(StationCommand::freight))
+                // Could a colony boat sail between two points? (#79; freight/SurveyProbe.)
+                .then(Commands.literal("survey")
+                        .executes(ctx -> {
+                            ctx.getSource().sendSuccess(() -> Component.literal(
+                                    com.thee.the_e.freight.SurveyProbe.describe()), false);
+                            return 1;
+                        })
+                        .then(Commands.argument("x1", IntegerArgumentType.integer())
+                        .then(Commands.argument("z1", IntegerArgumentType.integer())
+                        .then(Commands.argument("x2", IntegerArgumentType.integer())
+                        .then(Commands.argument("z2", IntegerArgumentType.integer())
+                                .executes(ctx -> survey(ctx, 24))
+                                .then(Commands.argument("reach", IntegerArgumentType.integer(1, 512))
+                                        .executes(ctx -> survey(ctx, IntegerArgumentType.getInteger(ctx, "reach")))))))))
                 .then(Commands.literal("quota")
                         .then(Commands.argument("settlement", StringArgumentType.string())
                                 .then(Commands.argument("item", ItemArgument.item(buildContext))
                                         .then(Commands.argument("target", IntegerArgumentType.integer(0, 1 << 20))
                                                 .executes(StationCommand::quota))))));
+    }
+
+    private static int survey(CommandContext<CommandSourceStack> ctx, int reach) {
+        final net.minecraft.core.BlockPos a = new net.minecraft.core.BlockPos(
+                IntegerArgumentType.getInteger(ctx, "x1"), 0, IntegerArgumentType.getInteger(ctx, "z1"));
+        final net.minecraft.core.BlockPos b = new net.minecraft.core.BlockPos(
+                IntegerArgumentType.getInteger(ctx, "x2"), 0, IntegerArgumentType.getInteger(ctx, "z2"));
+        com.thee.the_e.freight.SurveyProbe.start(ctx.getSource().getServer().overworld(), a, b, reach);
+        ctx.getSource().sendSuccess(() -> Component.literal(
+                "Survey started; /station survey reports on it."), false);
+        return 1;
     }
 
     private static int freight(CommandContext<CommandSourceStack> ctx) {

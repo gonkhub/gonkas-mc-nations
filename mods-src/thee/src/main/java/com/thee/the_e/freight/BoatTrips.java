@@ -91,6 +91,12 @@ public final class BoatTrips extends SavedData {
         return List.copyOf(trips.values());
     }
 
+    // When this boat is due, or -1 when it is not one of ours under way.
+    public long arrivalOf(UUID boat) {
+        Trip trip = trips.get(boat);
+        return trip == null ? -1L : trip.arrives();
+    }
+
     // ---- departures ----------------------------------------------------------------------
 
     // Called from FreightService.expire for every waiting consignment. Provisions its boat, and

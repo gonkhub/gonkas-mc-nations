@@ -52,7 +52,7 @@ final class TestScenarios {
     // (#9) suites, to show neither leans on money.
     static void registerAll(BiConsumer<String, TheeTest.Scenario> raw) {
         final BiConsumer<String, TheeTest.Scenario> register =
-                (name, scenario) -> raw.accept(name, withEconomy(true, scenario));
+                (name, scenario) -> raw.accept(name, withSculk(true, withEconomy(true, scenario)));
         // ---- the five flagged risks, highest first --------------------------------
         register.accept("membership", TestScenarios::membership);
         register.accept("territory", TestScenarios::territory);
@@ -82,9 +82,28 @@ final class TestScenarios {
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
         register.accept("config", TestScenarios::config);
 
+        raw.accept("sculk-shelved", withSculk(false, TestScenarios::sculkShelved));
         raw.accept("free-trade", FreeTradeScenario::run);
         raw.accept("caravan-transit-free", withEconomy(false, TestScenarios::caravanTransit));
         raw.accept("freight-free", withEconomy(false, com.thee.the_e.freight.FreightScenario::run));
+    }
+
+    // The same for the Sculk switch (#80): every scenario written while the Sculk ran keeps
+    // running with it on, and `sculk-shelved` runs with it off whatever config says.
+    private static TheeTest.Scenario withSculk(boolean enabled, TheeTest.Scenario scenario) {
+        return (source, report) -> {
+            final Exception[] thrown = new Exception[1];
+            com.thee.the_e.sculk.SculkSwitch.with(enabled, () -> {
+                try {
+                    scenario.run(source, report);
+                } catch (Exception ex) {
+                    thrown[0] = ex;
+                }
+            });
+            if (thrown[0] != null) {
+                throw thrown[0];
+            }
+        };
     }
 
     // Runs a scenario with the economy forced on or off (Economy.withEconomy), passing any
@@ -710,6 +729,25 @@ final class TestScenarios {
                 new BlockPos(config.frontierRadiusBlocks() + 6000, 0, 0), 0, config.massFor(4));
         SculkService.feed(server, dormant, 0L);
         report.equal("a live node reads its stage", 4, SculkService.stage(dormant));
+    }
+
+    // SHELVED (#80): with the switch off a grown node blocks no claim and does not grow, and
+    // nothing about it is lost.
+    private static void sculkShelved(CommandSourceStack source, TheeTest.Report report)
+            throws Exception {
+        final MinecraftServer server = source.getServer();
+        final MarketConfig.Sculk config = MarketData.config().sculk();
+        final var dimension = server.overworld().dimension();
+        final SculkNode node = TestFixtures.node(server, dimension,
+                new BlockPos(config.frontierRadiusBlocks() + 9000, 0, 0), 0, config.massFor(4));
+        final ChunkPos centre = new ChunkPos(node.pos());
+        report.check("the switch reads off", !com.thee.the_e.sculk.SculkSwitch.enabled());
+        report.check("ground inside a stage-4 field can be claimed while shelved",
+                SculkService.claimable(server, dimension, centre));
+        report.equal("and the node keeps its stage", 4, SculkService.stage(node));
+        com.thee.the_e.sculk.SculkSwitch.with(true, () ->
+                report.check("switched back on, the same ground is refused again",
+                        !SculkService.claimable(server, dimension, centre)));
     }
 
     // =============================================================================

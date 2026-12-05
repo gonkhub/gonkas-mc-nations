@@ -360,9 +360,36 @@ final class ColonyBridge {
         }
 
         final java.util.Map<net.minecraft.world.item.Item, Integer> wanted = new java.util.HashMap<>();
-        collect(manager, manager.getPlayerResolver(), wanted, ignoreRequestersAt);
-        collect(manager, manager.getRetryingRequestResolver(), wanted, ignoreRequestersAt);
+        final java.util.Set<BlockPos> ignore = withRestaurants(colony, ignoreRequestersAt);
+        collect(manager, manager.getPlayerResolver(), wanted, ignore);
+        collect(manager, manager.getRetryingRequestResolver(), wanted, ignore);
         return wanted;
+    }
+
+    // RESTAURANT MENUS ARE NOT TRADE DEMAND (#81). A restaurant keeps a MinimumStack request open
+    // for every dish on its menu (RestaurantMenuModule.createRequest), whether or not the colony
+    // is short of food, so the station asked the network for cooked mutton and potatoes for
+    // ever. Requests raised at a restaurant hut ("cook", ModBuildings.COOK_ID) are left out the
+    // way the station's own are. The kitchen's ingredient requests still count: they are a
+    // crafter's shortage like any other.
+    private static final String RESTAURANT_SCHEMATIC = "cook";
+
+    private static java.util.Set<BlockPos> withRestaurants(IColony colony, java.util.Set<BlockPos> ignore) {
+        try {
+            java.util.Set<BlockPos> out = null;
+            for (com.minecolonies.api.colony.buildings.IBuilding building
+                    : colony.getServerBuildingManager().getBuildings().values()) {
+                if (building != null && RESTAURANT_SCHEMATIC.equals(building.getSchematicName())) {
+                    if (out == null) {
+                        out = new java.util.HashSet<>(ignore);
+                    }
+                    out.add(building.getID().immutable());
+                }
+            }
+            return out == null ? ignore : out;
+        } catch (RuntimeException e) {
+            return ignore;
+        }
     }
 
     // True when this request was raised by a building at one of the given positions. Fails
@@ -442,8 +469,9 @@ final class ColonyBridge {
         final com.minecolonies.api.colony.requestsystem.manager.IRequestManager manager =
                 colony.getRequestManager();
         if (manager != null) {
-            collectWants(manager, manager.getPlayerResolver(), wants, ignoreRequestersAt);
-            collectWants(manager, manager.getRetryingRequestResolver(), wants, ignoreRequestersAt);
+            final java.util.Set<BlockPos> ignore = withRestaurants(colony, ignoreRequestersAt);
+            collectWants(manager, manager.getPlayerResolver(), wants, ignore);
+            collectWants(manager, manager.getRetryingRequestResolver(), wants, ignore);
         }
         collectQuestWants(colony, wants);
         return wants;

@@ -201,7 +201,9 @@ public final class MapIntegration {
                 com.thee.the_e.sculk.SculkData.get(running);
         final java.util.Map<ResourceKey<Level>, List<SculkShape>> byDimension = new HashMap<>();
         for (com.thee.the_e.sculk.SculkNode node : sculk.all()) {
-            final int stage = com.thee.the_e.sculk.SculkService.stage(node);
+            // Shelved (#80): draw nothing, which also clears the layer already on the web map.
+            final int stage = com.thee.the_e.sculk.SculkSwitch.enabled()
+                    ? com.thee.the_e.sculk.SculkService.stage(node) : 0;
             if (stage <= 0) {
                 // Stage 0 is "Ancient City as vanilla" — nothing to warn anyone about, and
                 // drawing it would mark every city a player has ever walked past.

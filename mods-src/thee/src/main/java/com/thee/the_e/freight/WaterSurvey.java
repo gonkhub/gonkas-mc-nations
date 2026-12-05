@@ -42,7 +42,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 // generated is treated as dry land: a survey never generates terrain, so a route across
 // unexplored ocean appears once somebody has sailed or flown over it. Every chunk read is
 // boiled down to 256 bits at once, so each is read at most once per survey.
-final class WaterSurvey {
+final class WaterSurvey implements RouteSurvey {
     enum Result { RUNNING, CONNECTED, DISCONNECTED }
 
     // Solid blocks allowed over the water: a bridge deck or a pier.
@@ -116,24 +116,29 @@ final class WaterSurvey {
 
     // The route from A's side to B's side as waypoints (y = 0; the presence layer finds the
     // water surface itself), and its length in blocks. Empty / 0 unless CONNECTED.
-    List<BlockPos> path() {
+    @Override
+    public List<BlockPos> path() {
         return path;
     }
 
-    int length() {
+    @Override
+    public int length() {
         return length;
     }
 
-    int expanded() {
+    @Override
+    public int expanded() {
         return expanded;
     }
 
-    int chunksLoaded() {
+    @Override
+    public int chunksLoaded() {
         return chunksLoaded;
     }
 
     // Spend up to `nodes` expansions and `loads` disk loads. Returns the result so far.
-    Result step(int nodes, int loads) {
+    @Override
+    public Result step(int nodes, int loads) {
         if (result != Result.RUNNING) {
             return result;
         }
@@ -199,9 +204,9 @@ final class WaterSurvey {
         return result;
     }
 
-    // Water entry points: for each dock, the navigable columns nearest it within entryRange.
-    // Only the nearest ring that has any water is used, so a dock on a lake shore does not also
-    // claim a river 20 blocks the other way. Returns false when it ran out of load budget.
+    // Water entry points: for each dock, every navigable column within entryRange of it. Every
+    // one, not only the nearest (#79): the nearest water to a real fisherman's hut was its own
+    // fishing pool, which led nowhere. Returns false when it ran out of load budget.
     private boolean seed(Budget budget) {
         LongOpenHashSet starts = new LongOpenHashSet();
         for (BlockPos dock : docksA) {
@@ -224,25 +229,15 @@ final class WaterSurvey {
     }
 
     private boolean entries(BlockPos dock, LongOpenHashSet out, Budget budget) {
-        for (int ring = 0; ring <= entryRange; ring++) {
-            boolean found = false;
-            for (int dx = -ring; dx <= ring; dx++) {
-                for (int dz = -ring; dz <= ring; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != ring) {
-                        continue;
-                    }
-                    int n = navigable(dock.getX() + dx, dock.getZ() + dz, budget);
-                    if (n < 0) {
-                        return false;
-                    }
-                    if (n == 1) {
-                        out.add(BlockPos.asLong(dock.getX() + dx, 0, dock.getZ() + dz));
-                        found = true;
-                    }
+        for (int dx = -entryRange; dx <= entryRange; dx++) {
+            for (int dz = -entryRange; dz <= entryRange; dz++) {
+                int n = navigable(dock.getX() + dx, dock.getZ() + dz, budget);
+                if (n < 0) {
+                    return false;
                 }
-            }
-            if (found) {
-                return true;
+                if (n == 1) {
+                    out.add(BlockPos.asLong(dock.getX() + dx, 0, dock.getZ() + dz));
+                }
             }
         }
         return true;
@@ -343,13 +338,24 @@ final class WaterSurvey {
         }
     }
 
+    // A column's blocks by position, so the same rule reads a loaded chunk and a saved one
+    // (WaterChunks.decode).
+    interface States {
+        BlockState at(int x, int y, int z);
+    }
+
     static boolean column(ChunkAccess chunk, int x, int z, BlockPos.MutableBlockPos pos) {
-        int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
-        int bottom = Math.max(chunk.getMinBuildHeight(), top - SCAN_DEPTH);
+        return column((bx, by, bz) -> chunk.getBlockState(pos.set(bx, by, bz)), x, z,
+                chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15), chunk.getMinBuildHeight());
+    }
+
+    // `top` is the y of the column's highest motion-blocking block.
+    static boolean column(States states, int x, int z, int top, int minY) {
+        int bottom = Math.max(minY, top - SCAN_DEPTH);
         int deck = 0;
         boolean open = false;
         for (int y = top; y >= bottom; y--) {
-            BlockState state = chunk.getBlockState(pos.set(x, y, z));
+            BlockState state = states.at(x, y, z);
             if (state.getFluidState().is(FluidTags.WATER)) {
                 return true;
             }

@@ -46,9 +46,13 @@ import net.minecraft.world.level.saveddata.SavedData;
 // A pair is surveyed again when either side builds or loses a dock (the signature changes) and
 // otherwise once a game day, so a canal dug or a dam built is noticed within a day.
 //
-// One survey runs at a time, a slice per freight check (WaterSurvey.step); the queue is
+// One survey runs at a time, a slice per freight check (RouteSurvey.step); the queue is
 // refreshed every REFRESH_TICKS. Pairs further apart than `water_route_max_blocks` are never
 // surveyed and never linked.
+//
+// TWO SURVEYS (#79). Docks within FINE_SURVEY_BLOCKS of each other are searched column by column
+// (WaterSurvey: rivers, lakes, a strait). Docks further apart are searched chunk by chunk from
+// saved chunk data (SeaSurvey), which is what lets colonies on different continents link.
 public final class WaterRoutes extends SavedData {
     public static final String ID = "thee_water_routes";
 
@@ -56,6 +60,11 @@ public final class WaterRoutes extends SavedData {
     private static final long REFRESH_TICKS = 200L;
     // Survey slice per freight check. Disk loads come from config (water_survey_chunks).
     private static final int NODES_PER_STEP = 20_000;
+    // Docks further apart than this get the long survey; it reads saved chunk data without
+    // loading the chunk, so it is given more reads a check and fewer, larger nodes.
+    static final int FINE_SURVEY_BLOCKS = 1500;
+    private static final int SEA_NODES_PER_STEP = 4_000;
+    private static final int SEA_READS_FACTOR = 4;
 
     // One surveyed pair, `a` < `b` by UUID order. `path` runs from a's dock to b's dock.
     public record Route(UUID a, UUID b, boolean connected, int length, List<BlockPos> path, long surveyed,
@@ -96,7 +105,10 @@ public final class WaterRoutes extends SavedData {
     private final List<Pending> queue = new ArrayList<>();
 
     private record Pending(UUID a, UUID b, ResourceKey<Level> dimension, List<BlockPos> docksA,
-            List<BlockPos> docksB, long signature, WaterSurvey[] survey) {
+            List<BlockPos> docksB, long signature, RouteSurvey[] survey) {
+        boolean far() {
+            return nearest(docksA, docksB) > (long) FINE_SURVEY_BLOCKS * FINE_SURVEY_BLOCKS;
+        }
     }
 
     public static WaterRoutes get(MinecraftServer server) {
@@ -229,7 +241,7 @@ public final class WaterRoutes extends SavedData {
                 if (!stale || queued(a, b)) {
                     continue;
                 }
-                queue.add(new Pending(a, b, dimensions.get(a), da, db, signature, new WaterSurvey[1]));
+                queue.add(new Pending(a, b, dimensions.get(a), da, db, signature, new RouteSurvey[1]));
             }
         }
     }
@@ -324,13 +336,16 @@ public final class WaterRoutes extends SavedData {
             running = null;
             return;
         }
+        boolean far = running.far();
         if (running.survey()[0] == null) {
-            running.survey()[0] = new WaterSurvey(level, running.docksA(), running.docksB(), config.vesselDockRange());
+            running.survey()[0] = far
+                    ? new SeaSurvey(level, running.docksA(), running.docksB(), config.vesselDockRange())
+                    : new WaterSurvey(level, running.docksA(), running.docksB(), config.vesselDockRange());
         }
-        WaterSurvey survey = running.survey()[0];
+        RouteSurvey survey = running.survey()[0];
         WaterSurvey.Result result;
         try {
-            result = survey.step(NODES_PER_STEP, Math.max(1, config.waterSurveyChunks()));
+            result = stepSurvey(survey, far, config);
         } catch (RuntimeException e) {
             theE.LOGGER.error("[{}] water survey failed; the pair is marked unconnected until the next one",
                     theE.MODID, e);
@@ -354,6 +369,12 @@ public final class WaterRoutes extends SavedData {
                     connected ? "connected, " + survey.length() + " blocks of water" : "no water route",
                     survey.expanded(), survey.chunksLoaded()));
         }
+    }
+
+    // One slice of a survey on the per-check budget (also what SurveyProbe spends).
+    static WaterSurvey.Result stepSurvey(RouteSurvey survey, boolean far, MarketConfig.Freight config) {
+        int reads = Math.max(1, config.waterSurveyChunks());
+        return far ? survey.step(SEA_NODES_PER_STEP, reads * SEA_READS_FACTOR) : survey.step(NODES_PER_STEP, reads);
     }
 
     // Forget every answer and survey again from scratch (operator command).
@@ -387,7 +408,7 @@ public final class WaterRoutes extends SavedData {
                     (now - route.surveyed()) / (double) TICKS_PER_DAY));
         }
         if (self.running != null) {
-            WaterSurvey survey = self.running.survey()[0];
+            RouteSurvey survey = self.running.survey()[0];
             out.add("surveying " + name(data, self.running.a()) + " <-> " + name(data, self.running.b())
                     + (survey == null ? "" : " (" + survey.expanded() + " nodes, " + survey.chunksLoaded() + " chunks)"));
         }

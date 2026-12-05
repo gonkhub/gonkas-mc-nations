@@ -37,6 +37,9 @@ public final class SculkEvents {
         if (!(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
+        if (!SculkSwitch.enabled()) {
+            return;
+        }
         final ChunkAccess chunk = event.getChunk();
         if (!(chunk instanceof LevelChunk)) {
             // A proto-chunk is still being generated; its starts are not final and writing a
@@ -92,7 +95,8 @@ public final class SculkEvents {
                 || !(event.getEntity() instanceof ServerPlayer player)) {
             return;
         }
-        if (!level.getBlockState(event.getPos()).is(SculkBlocks.SCULK_HEART.get())) {
+        if (!SculkSwitch.enabled()
+                || !level.getBlockState(event.getPos()).is(SculkBlocks.SCULK_HEART.get())) {
             return;
         }
         event.setCanceled(true);
@@ -109,7 +113,8 @@ public final class SculkEvents {
     @SubscribeEvent
     public static void onDeath(final LivingDeathEvent event) {
         final LivingEntity dead = event.getEntity();
-        if (dead.level().isClientSide() || !(dead.level() instanceof ServerLevel level)) {
+        if (!SculkSwitch.enabled() || dead.level().isClientSide()
+                || !(dead.level() instanceof ServerLevel level)) {
             return;
         }
         SculkService.onDeath(level, dead);
@@ -118,7 +123,7 @@ public final class SculkEvents {
     // ---- being cut back: one lookup per sculk block broken --------------------------
     @SubscribeEvent
     public static void onBreak(final BlockEvent.BreakEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
+        if (!SculkSwitch.enabled() || !(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         SculkService.onSculkBroken(level, event.getPos(), event.getState());
@@ -127,6 +132,9 @@ public final class SculkEvents {
     // ---- growth: O(nodes) every few minutes ----------------------------------------
     @SubscribeEvent
     public static void onServerTick(final ServerTickEvent.Post event) {
+        if (!SculkSwitch.enabled()) {
+            return;
+        }
         SculkService.tick(event.getServer());
         // ---- invasions: one pass per in-game day over nodes x settlements -----------
         //

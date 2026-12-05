@@ -261,7 +261,7 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
             double aboardExpiryDays, boolean vessels, int vesselDockRange, double vesselMaxSpeed,
             double vesselRouteDays, int waterRouteMaxBlocks, int waterSurveyChunks, double boatTicksPerBlock) {
         public static final Freight FALLBACK = new Freight(true, 20, 3.0D, 5.0D, true, 24, 0.5D, 7.0D,
-                1500, 8, 4.0D);
+                25000, 8, 4.0D);
 
         public static final Codec<Freight> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled).forGetter(Freight::enabled),
@@ -1271,7 +1271,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
             long massPerMobDeath, long massPerCitizenDeath, long massPerPlayerDeath,
             long massPerStrike, double bountyPerMass, Map<String, Long> killBounty,
             int coreRadiusBlocks, int frontierRadiusBlocks,
-            Map<String, Double> bandGrowth, Map<String, Integer> bandStageCeiling) {
+            Map<String, Double> bandGrowth, Map<String, Integer> bandStageCeiling,
+            boolean enabled) {
 
         public static final Sculk FALLBACK = new Sculk(
                 // Every five in-game minutes. Growth is described in per-cycle terms and a
@@ -1323,7 +1324,10 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Map.of("core", 0.5D, "middle", 1.0D, "frontier", 2.0D),
                 // STAGE CEILINGS BY BAND: a core node is a starter threat that can never become
                 // a regional power, and only the frontier reaches stage 4.
-                Map.of("core", 2, "middle", 3, "frontier", 4));
+                Map.of("core", 2, "middle", 3, "frontier", 4),
+                // SHELVED (#80): off until the Sculk gets its own update. See sculk/SculkSwitch
+                // for what stands down. Nodes, mass and Hearts stay saved as they are.
+                false);
 
         private static final Codec<Map<String, Long>> MASSES =
                 Codec.unboundedMap(Codec.STRING, Codec.LONG);
@@ -1359,7 +1363,9 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                         .optionalFieldOf("band_growth", FALLBACK.bandGrowth)
                         .forGetter(Sculk::bandGrowth),
                 COUNTS.optionalFieldOf("band_stage_ceiling", FALLBACK.bandStageCeiling)
-                        .forGetter(Sculk::bandStageCeiling)
+                        .forGetter(Sculk::bandStageCeiling),
+                Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled)
+                        .forGetter(Sculk::enabled)
         ).apply(instance, Sculk::new));
 
         // Mass needed for a stage. Long.MAX_VALUE for an unconfigured stage, so a missing

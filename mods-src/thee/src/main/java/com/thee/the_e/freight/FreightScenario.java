@@ -278,8 +278,9 @@ public final class FreightScenario {
             WaterSurvey open = runSurvey(level, docksA, docksB);
             report.equal("pools joined by a channel are one body of water", WaterSurvey.Result.CONNECTED,
                     open.result());
+            // Measured between the water each dock reaches, so nearer 30 (the channel) than 40.
             report.check("the surveyed route is about as long as the channel",
-                    open.length() >= 35 && open.length() <= 45, "length=" + open.length());
+                    open.length() >= 25 && open.length() <= 45, "length=" + open.length());
 
             level.setBlock(gap, glass, flags);
             report.equal("a channel filled in at one block cuts the route", WaterSurvey.Result.DISCONNECTED,
@@ -289,6 +290,43 @@ public final class FreightScenario {
             level.setBlock(gap.above(2), glass, flags);
             report.equal("a bridge deck over the channel does not cut it", WaterSurvey.Result.CONNECTED,
                     runSurvey(level, docksA, docksB).result());
+
+            // THE LONG SURVEY (#79) over the same water: chunk by chunk, same answers.
+            SeaSurvey sea = runSea(level, docksA, docksB);
+            report.equal("the sea survey finds the same route", WaterSurvey.Result.CONNECTED, sea.result());
+            report.check("and measures it about as long", sea.length() >= 25 && sea.length() <= 60,
+                    "length=" + sea.length());
+            report.check("with waypoints from one pool to the other", sea.path().size() >= 2,
+                    "waypoints=" + sea.path().size());
+            // A saved chunk must read exactly as the loaded one does, deck and all.
+            int compared = 0;
+            boolean same = true;
+            List<ChunkPos> toCompare = new java.util.ArrayList<>(forced);
+            toCompare.add(new ChunkPos(spawn));
+            toCompare.add(new ChunkPos(x0 >> 4, z0 >> 4));
+            for (ChunkPos chunk : toCompare) {
+                net.minecraft.world.level.chunk.LevelChunk live = level.getChunkSource().getChunkNow(chunk.x, chunk.z);
+                if (live == null) {
+                    continue;
+                }
+                long[] fromSave = WaterChunks.decode(level,
+                        net.minecraft.world.level.chunk.storage.ChunkSerializer.write(level, live));
+                same &= fromSave != null && java.util.Arrays.equals(fromSave, WaterChunks.scan(live, chunk.x, chunk.z));
+                compared++;
+            }
+            report.check("a saved chunk reads the same as the loaded one", same && compared > 0,
+                    "compared=" + compared);
+            long[] twoPools = new long[4];
+            for (int i = 0; i < 16; i++) {
+                twoPools[(i * 16) >> 6] |= 1L << ((i * 16) & 63);
+                twoPools[(i * 16 + 2) >> 6] |= 1L << ((i * 16 + 2) & 63);
+            }
+            report.equal("two strips of water a block apart are two pools", 2, SeaSurvey.poolCount(twoPools));
+
+            level.setBlock(gap, glass, flags);
+            report.equal("the sea survey is cut by one block too", WaterSurvey.Result.DISCONNECTED,
+                    runSea(level, docksA, docksB).result());
+            level.setBlock(gap, water, flags);
 
             level.setBlock(gap.above(2), air, flags);
             level.setBlock(gap, Blocks.ICE.defaultBlockState(), flags);
@@ -302,8 +340,17 @@ public final class FreightScenario {
         }
     }
 
+    private static SeaSurvey runSea(ServerLevel level, List<BlockPos> docksA, List<BlockPos> docksB) {
+        // Reach 4: each dock claims its own pool only, so the channel between them is the test.
+        SeaSurvey survey = new SeaSurvey(level, docksA, docksB, 4);
+        for (int i = 0; i < 100 && survey.step(50_000, 64) == WaterSurvey.Result.RUNNING; i++) {
+            // keep stepping
+        }
+        return survey;
+    }
+
     private static WaterSurvey runSurvey(ServerLevel level, List<BlockPos> docksA, List<BlockPos> docksB) {
-        WaterSurvey survey = new WaterSurvey(level, docksA, docksB, 24);
+        WaterSurvey survey = new WaterSurvey(level, docksA, docksB, 4);
         for (int i = 0; i < 100 && survey.step(50_000, 16) == WaterSurvey.Result.RUNNING; i++) {
             // keep stepping
         }

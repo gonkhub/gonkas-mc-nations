@@ -89,6 +89,9 @@ public final class SculkTerrain {
     // Plants at most `catalysts_per_tick` seeds, then stops. Cheap by construction: most
     // queued chunks are not candidates at all and cost one modulo.
     public static void tick(MinecraftServer server) {
+        if (!SculkSwitch.enabled()) {
+            return;
+        }
         final MarketConfig.SculkTerrain config = MarketData.config().sculkTerrain();
         final long now = server.overworld().getGameTime();
         if (now - lastSweep >= Math.max(20, config.sweepIntervalTicks())) {

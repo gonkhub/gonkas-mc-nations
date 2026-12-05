@@ -60,6 +60,19 @@ public final class FreightService {
     private FreightService() {
     }
 
+    // A chunk that was loaded may have changed: the sea survey reads it again (WaterChunks).
+    public static void onChunkUnload(net.neoforged.neoforge.event.level.ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) {
+            WaterChunks.forget(level, event.getChunk().getPos());
+        }
+    }
+
+    // On server stop: what was read belongs to that world.
+    public static void reset() {
+        WaterChunks.clear();
+        SurveyProbe.reset();
+    }
+
     public static boolean enabled() {
         return MarketData.config().freight().enabled() && (RailLinks.isAvailable() || Vessels.waterEnabled());
     }
@@ -169,6 +182,7 @@ public final class FreightService {
                 theE.LOGGER.error("[{}] water routes: refresh failed", theE.MODID, e);
             }
             BoatTrips.tick(server, data, freight, gameTime);
+            SurveyProbe.tick();
         }
         int range = MarketData.config().caravans().railStationRange();
 
@@ -394,7 +408,10 @@ public final class FreightService {
             // by Sable and looks exactly like one that was taken apart, so vessels go by time.
             boolean trainGone = Waybill.TRAIN.equals(waybill.carrier()) && RailLinks.isAvailable()
                     && !FreightBridge.trainExists(server, waybill.trainId());
-            boolean tooLong = gameTime - waybill.loadedTick() >= aboardLimit;
+            // A colony's own boat is on a clock (BoatTrips): its time aboard counts from when it
+            // is due, so an ocean crossing longer than aboard_expiry_days is not written off at sea (#79).
+            long due = BoatTrips.BOAT.equals(waybill.carrier()) ? BoatTrips.get(server).arrivalOf(waybill.trainId()) : -1L;
+            boolean tooLong = gameTime - Math.max(waybill.loadedTick(), due) >= aboardLimit;
             if (!trainGone && !tooLong) {
                 continue;
             }

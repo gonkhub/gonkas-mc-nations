@@ -552,6 +552,9 @@ public final class SculkService {
     // reaches — *"that would punish absence, which the pack refuses to do."*
     public static boolean claimable(MinecraftServer server, ResourceKey<Level> dimension,
             ChunkPos chunk) {
+        if (!SculkSwitch.enabled()) {
+            return true;
+        }
         final SculkData data = SculkData.get(server);
         if (data.all().isEmpty()) {
             return true;

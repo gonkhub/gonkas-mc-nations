@@ -114,6 +114,9 @@ public class theE {
         // not there and a township ring is 1089 chunks. A chunk arriving here is already
         // in memory, so claiming it is free. See ClaimService for what that costs.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.settlement.ClaimService::onChunkLoad);
+        // The sea survey remembers what it read from an unloaded chunk until that chunk has been
+        // loaded and unloaded again (#79). One map removal per unload.
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.freight.FreightService::onChunkUnload);
 
         // THE BLIGHT (SCULK.md). The pack's antagonist, and since 1.24.0 removed every
         // spur faucet, the only thing that mints money: spurs are the reward for beating
@@ -294,6 +297,7 @@ public class theE {
         // Colony ids and dimensions do not survive a world change; a cached ring would.
         com.thee.the_e.settlement.ClaimService.clear();
         com.thee.the_e.sculk.SculkInvasion.clear();
+        com.thee.the_e.freight.FreightService.reset();
         // Road graph and on-view horses belong to this world only (#7).
         com.thee.the_e.caravan.RoadRoute.reset();
         com.thee.the_e.caravan.Mounts.reset();
