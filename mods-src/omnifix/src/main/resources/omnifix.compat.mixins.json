@@ -23,7 +23,10 @@
     "FarFromHomeRareBuffOnceMixin",
     "FarFromHomeOresMixin",
     "BlueCommandsValidationLeakMixin",
-    "EffortlessUndoLeakMixin"
+    "EffortlessUndoLeakMixin",
+    "SablePhysicsChunkWaitMixin",
+    "CrabbersFishingSpotChunkWaitMixin",
+    "TideInfoScanChunkWaitMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",

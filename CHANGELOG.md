@@ -17,7 +17,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- Fixed the server freezing for a second or two when a ship, or a player riding one, moves into
+  terrain that is still generating
 
 
 ## 0.20.0 - 2026-12-04

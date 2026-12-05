@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds omnifix-1.15.1.jar. No Gradle: everything on the classpath is already on disk.
+# Rebuilds omnifix-1.16.0.jar. No Gradle: everything on the classpath is already on disk.
 # Run from Git Bash:  sh build.sh
 set -e
 
@@ -31,12 +31,15 @@ CITADEL="$NATIONS_MODS/citadel-1.21.1-2.7.6.jar"
 FFH="$NATIONS_MODS/farfromhome-1.0.0.jar"
 THAUM="$NATIONS_MODS/thaumaturge-1.21.1-NeoForge-1.1.0.jar"
 EFFORTLESS="$(ls "$NATIONS_MODS"/effortless-1.21.1-*.jar | head -n 1)"
+SABLE="$(ls "$NATIONS_MODS"/sable-neoforge-*.jar | head -n 1)"
 ATLAS="${ATLAS:-$(ls "$NATIONS_MODS"/atlas-*.jar | head -n 1)}"
 
 # Create ships ponder/flywheel/registrate as nested jars; javac needs them to resolve
 # the Create class hierarchy, so unpack them into build/deps first.
 rm -rf "$HERE/build/deps" && mkdir -p "$HERE/build/deps"
 ( cd "$HERE/build/deps" && unzip -o -q "$CREATE" "META-INF/jarjar/*.jar" )
+# Sable keeps its companion API (the math types its ship classes use) in a nested jar too.
+( cd "$HERE/build/deps" && unzip -o -q "$SABLE" "META-INF/jarjar/sable-companion-*.jar" )
 JIJ="$HERE/build/deps/META-INF/jarjar"
 
 CP="$NEOFORGE_JAR"
@@ -52,6 +55,7 @@ CP="$CP;$CREATE;$DND;$TB;$MC;$MCOL;$CITADEL;$FFH;$THAUM;$ATLAS;$EFFORTLESS"
 CP="$CP;$JIJ/ponder-neoforge-1.0.82+mc1.21.1.jar"
 CP="$CP;$JIJ/flywheel-neoforge-1.21.1-1.0.6.jar"
 CP="$CP;$JIJ/Registrate-MC1.21-1.3.0+67.jar"
+CP="$CP;$SABLE;$(ls "$JIJ"/sable-companion-*.jar | head -n 1)"
 
 rm -rf "$HERE/build/classes" "$HERE/build/jar"
 mkdir -p "$HERE/build/classes" "$HERE/build/jar" "$HERE/build/libs"
@@ -61,6 +65,6 @@ mkdir -p "$HERE/build/classes" "$HERE/build/jar" "$HERE/build/libs"
 
 cp -r "$HERE/build/classes/." "$HERE/build/jar/"
 cp -r "$HERE/src/main/resources/." "$HERE/build/jar/"
-( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.15.1.jar" . )
+( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.16.0.jar" . )
 
-echo "built: $HERE/build/libs/omnifix-1.15.1.jar"
+echo "built: $HERE/build/libs/omnifix-1.16.0.jar"
