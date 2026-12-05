@@ -49,14 +49,15 @@ public final class TrawlLoot {
             float damageLo, float damageHi, String map) {
     }
 
-    record TierDef(int maxWater, int common, int useful, int treasure, int rare) {
+    record TierDef(int maxWater, int fish, int common, int useful, int treasure, int rare) {
     }
 
     private static final String DEFAULTS = "/atlas/trawl_loot.json";
     private static final String FILE = "atlas-trawl.json";
-    static final String[] CATEGORIES = {"common", "useful", "treasure", "rare"};
+    static final String[] CATEGORIES = {"fish", "common", "useful", "treasure", "rare"};
 
     public final double catchPerBlock;
+    public final int cooldownTicks;
     public final int freshTicks;
     public final int cell;
     public final int dredgeHeight;
@@ -65,7 +66,8 @@ public final class TrawlLoot {
     private final Map<String, List<Entry>> pools;
 
     private TrawlLoot(JsonObject o) {
-        catchPerBlock = o.has("catchPerBlock") ? o.get("catchPerBlock").getAsDouble() : 0.01;
+        catchPerBlock = o.has("catchPerBlock") ? o.get("catchPerBlock").getAsDouble() : 0.004;
+        cooldownTicks = (o.has("catchCooldownSeconds") ? o.get("catchCooldownSeconds").getAsInt() : 8) * 20;
         freshTicks = (o.has("freshMinutes") ? o.get("freshMinutes").getAsInt() : 30) * 1200;
         cell = o.has("cell") ? Math.max(8, o.get("cell").getAsInt()) : 32;
         dredgeHeight = o.has("dredgeHeight") ? o.get("dredgeHeight").getAsInt() : 4;
@@ -75,7 +77,8 @@ public final class TrawlLoot {
         for (Tier tier : Tier.values()) {
             final String name = tier.name().toLowerCase(java.util.Locale.ROOT);
             final JsonObject d = t.has(name) ? t.getAsJsonObject(name) : new JsonObject();
-            tiers.put(tier, new TierDef(intOr(d, "maxWater", 999), intOr(d, "common", 1), intOr(d, "useful", 0),
+            tiers.put(tier, new TierDef(intOr(d, "maxWater", 999), intOr(d, "fish", 0), intOr(d, "common", 1),
+                    intOr(d, "useful", 0),
                     intOr(d, "treasure", 0), intOr(d, "rare", 0)));
         }
         pools = new LinkedHashMap<>();
@@ -131,10 +134,10 @@ public final class TrawlLoot {
         return Tier.TRENCH;
     }
 
-    // The category of one catch: 0 common .. 3 rare. `treasureBoost` multiplies treasure and rare.
+    // The category of one catch, an index into CATEGORIES. `treasureBoost` multiplies treasure and rare.
     public int category(Tier tier, double treasureBoost, RandomSource rand) {
         final TierDef d = tiers.get(tier);
-        final double[] w = {d.common(), d.useful(), d.treasure() * treasureBoost, d.rare() * treasureBoost};
+        final double[] w = {d.fish(), d.common(), d.useful(), d.treasure() * treasureBoost, d.rare() * treasureBoost};
         double total = 0;
         for (double v : w) {
             total += v;

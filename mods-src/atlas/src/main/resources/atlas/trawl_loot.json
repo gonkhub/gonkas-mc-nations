@@ -1,16 +1,37 @@
 {
-  "_comment": "Trawl net catches (#59). Copy to config/atlas-trawl.json to change them; see TrawlLoot.java. Every block a vehicle travels through water it has not trawled in freshMinutes rolls catchPerBlock for a catch. The catch's category comes from the depth tier of the water under the net (water depth = sea level minus the floor); its item from that category's pool, among entries whose 'from' tier the net has reached. A net within dredgeHeight blocks of the floor takes dredgeShare of its catches from the seabed pool. Entries: item, min, max, weight; optional from (deeps/trench), enchant [lo, hi] levels, damage [lo, hi] as a share of durability used, map (true for a buried treasure map, \"trench\" for a map to a nearby trench with a cache at the X). Items from mods that are not installed are skipped.",
-  "catchPerBlock": 0.01,
+  "_comment": "Trawl net catches (#59). Copy to config/atlas-trawl.json to change them; see TrawlLoot.java. Every block a vehicle travels through water it has not trawled in freshMinutes rolls catchPerBlock for a catch, and a net lands at most one catch every catchCooldownSeconds (0 for no wait), so speed helps up to one catch per wait and no further. The catch's category comes from the depth tier of the water under the net (water depth = sea level minus the floor); its item from that category's pool, among entries whose 'from' tier the net has reached. A net within dredgeHeight blocks of the floor takes dredgeShare of its catches from the seabed pool. Entries: item, min, max, weight; optional from (deeps/trench), enchant [lo, hi] levels, damage [lo, hi] as a share of durability used, map (true for a buried treasure map, \"trench\" for a map to a nearby trench with a cache at the X). Items from mods that are not installed are skipped.",
+  "catchPerBlock": 0.004,
+  "catchCooldownSeconds": 8,
   "freshMinutes": 30,
   "cell": 32,
   "dredgeHeight": 4,
   "dredgeShare": 0.3,
   "tiers": {
-    "shallows": {"maxWater": 45, "common": 72, "useful": 24, "treasure": 4, "rare": 0},
-    "deeps": {"maxWater": 95, "common": 55, "useful": 33, "treasure": 10, "rare": 2},
-    "trench": {"maxWater": 999, "common": 40, "useful": 35, "treasure": 20, "rare": 5}
+    "shallows": {"maxWater": 45, "fish": 40, "common": 42, "useful": 15, "treasure": 3, "rare": 0},
+    "deeps": {"maxWater": 95, "fish": 35, "common": 35, "useful": 22, "treasure": 7, "rare": 1},
+    "trench": {"maxWater": 999, "fish": 25, "common": 30, "useful": 26, "treasure": 15, "rare": 4}
   },
   "pools": {
+    "fish": [
+      {"item": "minecraft:cod", "min": 1, "max": 3, "weight": 16},
+      {"item": "minecraft:salmon", "min": 1, "max": 2, "weight": 8},
+      {"item": "minecraft:tropical_fish", "min": 1, "max": 2, "weight": 4},
+      {"item": "minecraft:pufferfish", "min": 1, "max": 1, "weight": 3},
+      {"item": "tide:anchovy", "min": 1, "max": 3, "weight": 10},
+      {"item": "tide:mackerel", "min": 1, "max": 2, "weight": 10},
+      {"item": "tide:tuna", "min": 1, "max": 2, "weight": 9},
+      {"item": "tide:ocean_perch", "min": 1, "max": 2, "weight": 8},
+      {"item": "tide:red_snapper", "min": 1, "max": 2, "weight": 7},
+      {"item": "tide:flounder", "min": 1, "max": 2, "weight": 7},
+      {"item": "tide:snook", "min": 1, "max": 2, "weight": 6},
+      {"item": "tide:mahi_mahi", "min": 1, "max": 1, "weight": 5},
+      {"item": "tide:angelfish", "min": 1, "max": 1, "weight": 4},
+      {"item": "tide:swordfish", "min": 1, "max": 1, "weight": 3, "from": "deeps"},
+      {"item": "tide:sailfish", "min": 1, "max": 1, "weight": 3, "from": "deeps"},
+      {"item": "tide:manta_ray", "min": 1, "max": 1, "weight": 2, "from": "deeps"},
+      {"item": "tide:great_white_shark", "min": 1, "max": 1, "weight": 1, "from": "deeps"},
+      {"item": "tide:coelacanth", "min": 1, "max": 1, "weight": 1, "from": "trench"}
+    ],
     "common": [
       {"item": "minecraft:iron_nugget", "min": 3, "max": 8, "weight": 14},
       {"item": "minecraft:gold_nugget", "min": 2, "max": 5, "weight": 9},
@@ -25,7 +46,11 @@
       {"item": "minecraft:copper_ingot", "min": 1, "max": 3, "weight": 5},
       {"item": "minecraft:sand", "min": 2, "max": 6, "weight": 3},
       {"item": "minecraft:gravel", "min": 2, "max": 6, "weight": 3},
-      {"item": "minecraft:leather", "min": 1, "max": 2, "weight": 4}
+      {"item": "minecraft:leather", "min": 1, "max": 2, "weight": 4},
+      {"item": "minecraft:oak_log", "min": 1, "max": 3, "weight": 6},
+      {"item": "minecraft:spruce_log", "min": 1, "max": 3, "weight": 4},
+      {"item": "minecraft:oak_planks", "min": 2, "max": 4, "weight": 4},
+      {"item": "minecraft:stick", "min": 2, "max": 5, "weight": 5}
     ],
     "useful": [
       {"item": "minecraft:experience_bottle", "min": 1, "max": 3, "weight": 16},

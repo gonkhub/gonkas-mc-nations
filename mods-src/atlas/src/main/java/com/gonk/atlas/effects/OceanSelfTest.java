@@ -468,7 +468,8 @@ final class OceanSelfTest {
         for (int i = 0; i <= 60; i++) {
             final int px = x - 900 + i * 30;
             final ChunkAccess chunk = level.getChunk(px >> 4, z >> 4);
-            caught += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be);
+            caught += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be,
+                    level.getGameTime() + i * 20L);
             chunks++;
             chitin += countChitin(level, chunk);
             if (be.full()) {
@@ -477,12 +478,14 @@ final class OceanSelfTest {
                 }
             }
         }
-        out.add(check("trawl net catches over 1,800 fresh blocks (" + caught + ", about 18 expected)",
-                caught >= 6 && caught <= 40));
+        // 0.004 a block is about 7, and at 30 blocks a second the 8-second wait allows 7 or 8.
+        out.add(check("trawl net catches over 1,800 fresh blocks (" + caught + ", about 7 expected)",
+                caught >= 2 && caught <= 9));
         int again = 0;
         for (int i = 60; i >= 0; i--) {
             final int px = x - 900 + i * 30;
-            again += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be);
+            again += TrawlNet.step(level, vehicle, netAt, new Vec3(px + 0.5, level.getSeaLevel() - 3, z + 0.5), be,
+                    level.getGameTime() + (121 - i) * 20L);
         }
         out.add(check("trawl net catches nothing in water it just trawled (" + again + ")", again == 0));
         for (int k = 0; k < be.getContainerSize(); k++) {

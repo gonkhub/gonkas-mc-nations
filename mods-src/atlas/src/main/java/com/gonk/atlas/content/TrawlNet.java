@@ -35,6 +35,9 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 //   catches         catchPerBlock per fresh block (x1.5 in a sea with fishing grounds), carried
 //                   over between seconds; each one rolls its category from the depth of the water
 //                   under the net (TrawlLoot), x2 treasure with treasure tides, x3 in a Maelstrom
+//   one at a time   a net lands one catch, then nothing for catchCooldownSeconds (#82). What it
+//                   would have caught meanwhile is kept, up to one catch, so a faster boat
+//                   catches more often until it reaches one catch per cooldown and no further
 //   dredging        a net within dredgeHeight of the floor takes some catches from the seabed
 //
 // A full net catches nothing until emptied.
@@ -53,6 +56,7 @@ public final class TrawlNet {
         long cell = Long.MIN_VALUE;
         boolean fresh;
         double inCell;
+        long lastCatch = -1_000_000L;
     }
 
     private static final Map<String, Track> TRACKS = new ConcurrentHashMap<>();
@@ -93,6 +97,12 @@ public final class TrawlNet {
 
     // One second of one net; public so the selftest can drive a net without a vehicle.
     public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be) {
+        return step(level, vehicle, plot, world, be, level.getGameTime());
+    }
+
+    // `now` is the game time this second belongs to; the selftest passes its own clock.
+    public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be,
+            long now) {
         final TrawlLoot l = loot;
         final Track t = TRACKS.computeIfAbsent(vehicle + "@" + plot.asLong(), k -> new Track());
         final Vec3 before = t.last;
@@ -103,7 +113,7 @@ public final class TrawlNet {
         if (before == null) {
             // First sight of this net: the square it starts in counts as being trawled now.
             final long cell = cellKey(BlockPos.containing(world), l.cell);
-            TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>()).put(cell, level.getGameTime());
+            TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>()).put(cell, now);
             t.cell = cell;
             t.fresh = true;
             return 0;
@@ -116,7 +126,6 @@ public final class TrawlNet {
             return 0;
         }
         final long cell = cellKey(at, l.cell);
-        final long now = level.getGameTime();
         if (cell != t.cell) {
             final Map<Long, Long> seen = TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>());
             final Long when = seen.get(cell);
@@ -139,7 +148,15 @@ public final class TrawlNet {
             treasure = 3.0;
         }
         t.carry += counted * rate;
-        final int catches = (int) t.carry;
+        int catches = (int) t.carry;
+        if (l.cooldownTicks > 0) {
+            t.carry = Math.min(t.carry, 1.0);
+            if (catches == 0 || now - t.lastCatch < l.cooldownTicks) {
+                return 0;
+            }
+            catches = 1;
+            t.lastCatch = now;
+        }
         t.carry -= catches;
         if (catches == 0) {
             return 0;

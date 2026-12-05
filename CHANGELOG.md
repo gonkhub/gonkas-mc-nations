@@ -31,6 +31,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Caravan stations no longer ask other colonies for the dishes on a restaurant's menu.
 - The Sculk is shelved until it gets its own update: it no longer grows, spreads, invades, pays
   bounties, blocks colony claims or shows on the web map. Nothing is deleted.
+- Trawl nets catch far less: about one catch every 250 blocks of fresh water instead of every 100,
+  and each net lands at most one catch every 8 seconds. A faster boat still catches more often, up
+  to that limit.
+- Trawl nets now bring up plenty of fish (cod, salmon and Tide's sea fish, with bigger fish in deeper
+  water) and some driftwood: logs, planks and sticks. The rest of the catch is unchanged.
 
 
 ## 0.20.0 - 2026-12-04
