@@ -23,6 +23,14 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Deep Chitin encased shafts, cogwheels, fluid pipes, gearboxes, chain drives, gearshifts and clutches:
   encase a shaft, cog or pipe with a Reinforced Hull Plate, or craft the others with one. They hold to
   the same 300 m as the hull plate
+- **Sea trade between continents.** Colony boats now link any two colonies with a dock (a built
+  fisherman's hut) joined by explored water, up to 25,000 blocks apart instead of 1,500. A route
+  appears once someone has sailed the water between the two docks; unexplored sea still counts as land.
+- A dock now uses any water within reach of it, so a fishing pool beside the hut no longer hides the sea.
+- A colony boat on a crossing longer than five days is no longer written off before it arrives.
+- Caravan stations no longer ask other colonies for the dishes on a restaurant's menu.
+- The Sculk is shelved until it gets its own update: it no longer grows, spreads, invades, pays
+  bounties, blocks colony claims or shows on the web map. Nothing is deleted.
 
 
 ## 0.20.0 - 2026-12-04
