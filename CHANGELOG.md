@@ -31,16 +31,18 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Caravan stations no longer ask other colonies for the dishes on a restaurant's menu.
 - The Sculk is shelved until it gets its own update: it no longer grows, spreads, invades, pays
   bounties, blocks colony claims or shows on the web map. Nothing is deleted.
-- Trawl nets catch far less: about one catch every 250 blocks of fresh water instead of every 100,
-  and each net lands at most one catch every 8 seconds. A faster boat still catches more often, up
-  to that limit.
+- **Trawl nets reworked.** A net now catches by how many of its faces touch water. A face counts
+  when it opens onto the outside of the ship and looks into water, so nets go in the hull's side or
+  bottom below the waterline, or hang outside it; a net on deck or in a sealed hold catches nothing.
+  One wet face is very slow (about one catch per 1,000 blocks sailed). Each further face adds the
+  same again, up to five times that with five faces. Nets packed side by side cover each other.
+- Every net on a ship now makes its own catches, so a ship with many well-placed nets brings in many
+  times more. Each net lands at most one catch every 8 seconds, and water a net has just trawled
+  gives that net nothing for 30 minutes.
 - Most of what a trawl net brings up is now basic: fish (cod, salmon and Tide's sea fish, with bigger
   fish in deeper water), driftwood logs of several kinds, nuggets, sea junk, and sand, gravel, clay
   and cobblestone. Ores, ingots, bottles of enchanting and gems are much rarer, and copper ingots are
   no longer a common catch.
-- A trawl net now needs one of its faces touching water, with nothing of the ship in front of that
-  face. Build it into the side or bottom of the hull below the waterline, or hang it outside; a net
-  on deck or inside the hold catches nothing.
 
 
 ## 0.20.0 - 2026-12-04

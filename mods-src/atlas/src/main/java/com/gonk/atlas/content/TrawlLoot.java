@@ -58,6 +58,7 @@ public final class TrawlLoot {
 
     public final double catchPerBlock;
     public final int cooldownTicks;
+    public final int maxFaces;
     public final int freshTicks;
     public final int cell;
     public final int dredgeHeight;
@@ -66,7 +67,8 @@ public final class TrawlLoot {
     private final Map<String, List<Entry>> pools;
 
     private TrawlLoot(JsonObject o) {
-        catchPerBlock = o.has("catchPerBlock") ? o.get("catchPerBlock").getAsDouble() : 0.004;
+        catchPerBlock = o.has("catchPerBlock") ? o.get("catchPerBlock").getAsDouble() : 0.001;
+        maxFaces = o.has("maxFaces") ? Math.max(1, o.get("maxFaces").getAsInt()) : 5;
         cooldownTicks = (o.has("catchCooldownSeconds") ? o.get("catchCooldownSeconds").getAsInt() : 8) * 20;
         freshTicks = (o.has("freshMinutes") ? o.get("freshMinutes").getAsInt() : 30) * 1200;
         cell = o.has("cell") ? Math.max(8, o.get("cell").getAsInt()) : 32;

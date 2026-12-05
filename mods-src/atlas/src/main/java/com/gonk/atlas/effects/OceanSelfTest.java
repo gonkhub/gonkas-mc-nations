@@ -478,7 +478,7 @@ final class OceanSelfTest {
                 }
             }
         }
-        // 0.004 a block is about 7, and at 30 blocks a second the 8-second wait allows 7 or 8.
+        // Five faces at 0.001 a block is about 9, and at 30 blocks a second the 8-second wait allows 7 or 8.
         out.add(check("trawl net catches over 1,800 fresh blocks (" + caught + ", about 7 expected)",
                 caught >= 2 && caught <= 9));
         int again = 0;
@@ -496,6 +496,42 @@ final class OceanSelfTest {
                     List.of(new Vec3(at.x, level.getSeaLevel() + 4, at.z)));
         }
         out.add(check("trawl net with no face in the water catches nothing (" + dry + ")", dry == 0));
+        // One wet face against six over the same length of fresh water, slow enough (5 blocks a
+        // second) that the wait between catches never binds: six faces count as five, five times one face.
+        final int[] byFaces = new int[2];
+        for (int run = 0; run < 2; run++) {
+            final UUID boat = UUID.randomUUID();
+            for (int i = 0; i <= 2000; i++) {
+                final Vec3 at = new Vec3(x - 900 + i * 5 % 1800 + 0.5, level.getSeaLevel() - 3, z + 80.5 + 40 * run + 33 * (i * 5 / 1800));
+                final List<Vec3> faces = new java.util.ArrayList<>();
+                for (int f = 0; f < (run == 0 ? 1 : 6); f++) {
+                    faces.add(at);
+                }
+                level.getChunk(((int) at.x) >> 4, ((int) at.z) >> 4);
+                byFaces[run] += TrawlNet.step(level, boat, netAt, at, be, level.getGameTime() + i * 20L, faces);
+                for (int k = 0; k < be.getContainerSize(); k++) {
+                    be.setItem(k, net.minecraft.world.item.ItemStack.EMPTY);
+                }
+            }
+        }
+        // Two nets aboard one vehicle are each their own catch (#84): the second net, over the
+        // same water as the first, lands its own.
+        final UUID pair = UUID.randomUUID();
+        final int[] each = new int[2];
+        for (int i = 0; i <= 60; i++) {
+            final Vec3 at = new Vec3(x - 900 + i * 30 + 0.5, level.getSeaLevel() - 3, z - 40.5);
+            level.getChunk(((int) at.x) >> 4, ((int) at.z) >> 4);
+            for (int n = 0; n < 2; n++) {
+                each[n] += TrawlNet.step(level, pair, netAt.above(n * 8), at, be, level.getGameTime() + i * 20L);
+            }
+            for (int k = 0; k < be.getContainerSize(); k++) {
+                be.setItem(k, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
+        out.add(check("two nets on one vehicle both catch (" + each[0] + " and " + each[1] + ")",
+                each[0] >= 2 && each[1] >= 2));
+        out.add(check("six wet faces catch more than one (" + byFaces[0] + " against " + byFaces[1] + ")",
+                byFaces[0] >= 4 && byFaces[0] <= 14 && byFaces[1] > byFaces[0] * 3));
         out.add(check("trawl net catches nothing in water it just trawled (" + again + ")", again == 0));
         for (int k = 0; k < be.getContainerSize(); k++) {
             be.setItem(k, net.minecraft.world.item.ItemStack.EMPTY);

@@ -29,12 +29,16 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 //   in water        a face of the net must touch water (#84): one of its six sides is open, with
 //                   none of the vehicle in front of it (TrawlSable.open), and the block it looks
 //                   into is world water. A net in the side or bottom of a hull below the
-//                   waterline works; one on deck or in the hold does not
+//                   waterline works; one on deck or in the hold does not. The catch rate is
+//                   catchPerBlock for EACH wet face, up to maxFaces: one face is very slow, five
+//                   is five times that, a sixth adds nothing
 //   distance        how far the net moved sideways since last second; jumps over 60 are teleports
-//   fresh water     the world is cut into `cell`-block squares. Entering a square this vehicle
+//   fresh water     the world is cut into `cell`-block squares. Entering a square this NET
 //                   trawled within freshMinutes catches nothing while in it, and one visit
-//                   counts at most two squares' width of travel, so circling earns nothing
-//   catches         catchPerBlock per fresh block (x1.5 in a sea with fishing grounds), carried
+//                   counts at most two squares' width of travel, so circling earns nothing.
+//                   Each net keeps its own record (#84): every net aboard is its own catch, so
+//                   a ship with many well-placed nets catches many times over
+//   catches         catchPerBlock per wet face per fresh block (x1.5 in a sea with fishing grounds), carried
 //                   over between seconds; each one rolls its category from the depth of the water
 //                   under the net (TrawlLoot), x2 treasure with treasure tides, x3 in a Maelstrom
 //   one at a time   a net lands one catch, then nothing for catchCooldownSeconds (#82). What it
@@ -62,7 +66,7 @@ public final class TrawlNet {
     }
 
     private static final Map<String, Track> TRACKS = new ConcurrentHashMap<>();
-    private static final Map<UUID, Map<Long, Long>> TRAWLED = new ConcurrentHashMap<>();
+    private static final Map<String, Map<Long, Long>> TRAWLED = new ConcurrentHashMap<>();
 
     private TrawlNet() {
     }
@@ -112,7 +116,8 @@ public final class TrawlNet {
     public static int step(ServerLevel level, UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity be,
             long now, java.util.List<Vec3> faces) {
         final TrawlLoot l = loot;
-        final Track t = TRACKS.computeIfAbsent(vehicle + "@" + plot.asLong(), k -> new Track());
+        final String net = vehicle + "@" + plot.asLong();
+        final Track t = TRACKS.computeIfAbsent(net, k -> new Track());
         final Vec3 before = t.last;
         t.last = world;
         if (l == null) {
@@ -121,7 +126,7 @@ public final class TrawlNet {
         if (before == null) {
             // First sight of this net: the square it starts in counts as being trawled now.
             final long cell = cellKey(BlockPos.containing(world), l.cell);
-            TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>()).put(cell, now);
+            TRAWLED.computeIfAbsent(net, k -> new HashMap<>()).put(cell, now);
             t.cell = cell;
             t.fresh = true;
             return 0;
@@ -130,12 +135,13 @@ public final class TrawlNet {
         final double dz = world.z - before.z;
         final double dist = Math.sqrt(dx * dx + dz * dz);
         final BlockPos at = BlockPos.containing(world);
-        if (dist < 0.5 || dist > 60 || be.full() || !touchesWater(level, faces)) {
+        final int wet = wetFaces(level, faces);
+        if (dist < 0.5 || dist > 60 || be.full() || wet == 0) {
             return 0;
         }
         final long cell = cellKey(at, l.cell);
         if (cell != t.cell) {
-            final Map<Long, Long> seen = TRAWLED.computeIfAbsent(vehicle, k -> new HashMap<>());
+            final Map<Long, Long> seen = TRAWLED.computeIfAbsent(net, k -> new HashMap<>());
             final Long when = seen.get(cell);
             t.cell = cell;
             t.inCell = 0;
@@ -150,7 +156,8 @@ public final class TrawlNet {
         final double counted = Math.max(0, Math.min(dist, 2.0 * l.cell - t.inCell));
         t.inCell += dist;
         final Effects fx = RegionSpawning.at(level, at.getX(), at.getZ());
-        double rate = l.catchPerBlock * (fx.hasBoon("fishing_grounds") ? 1.5 : 1.0);
+        double rate = l.catchPerBlock * (fx.hasBoon("fishing_grounds") ? 1.5 : 1.0)
+                * Math.min(wet, l.maxFaces);
         double treasure = fx.hasBoon("treasure_tides") ? 2.0 : 1.0;
         if (maelstrom(at)) {
             treasure = 3.0;
@@ -200,13 +207,14 @@ public final class TrawlNet {
         return sea != null && "maelstrom".equals(seas.roll(sea).type().id());
     }
 
-    private static boolean touchesWater(ServerLevel level, java.util.List<Vec3> faces) {
+    private static int wetFaces(ServerLevel level, java.util.List<Vec3> faces) {
+        int wet = 0;
         for (Vec3 face : faces) {
             if (water(level, BlockPos.containing(face))) {
-                return true;
+                wet++;
             }
         }
-        return false;
+        return wet;
     }
 
     static boolean water(ServerLevel level, BlockPos pos) {

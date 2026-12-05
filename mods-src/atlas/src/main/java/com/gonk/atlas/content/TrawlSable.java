@@ -28,10 +28,15 @@ final class TrawlSable {
     record Net(UUID vehicle, BlockPos plot, Vec3 world, TrawlNetBlockEntity entity, List<Vec3> faces) {
     }
 
-    // How far a face must see through the vehicle's own blocks to count as looking outside.
-    private static final int OPEN_RUN = 32;
+    // A face is open when the space in front of it leads out of the vehicle: this far from the
+    // net, or through this many blocks of open space, counts as outside.
+    private static final int OUTSIDE = 24;
+    private static final int OPEN_CELLS = 2000;
 
-    private record Scan(long at, List<BlockPos> nets) {
+    private record Spot(BlockPos pos, List<net.minecraft.core.Direction> open) {
+    }
+
+    private record Scan(long at, List<Spot> nets) {
     }
 
     private static final Map<UUID, Scan> SCANS = new ConcurrentHashMap<>();
@@ -53,16 +58,17 @@ final class TrawlSable {
             }
             Scan scan = SCANS.get(vehicle.getUniqueId());
             if (scan == null || now - scan.at() > RESCAN) {
-                scan = new Scan(now, find(vehicle));
+                scan = new Scan(now, find(level, vehicle));
                 SCANS.put(vehicle.getUniqueId(), scan);
             }
-            for (BlockPos plot : scan.nets()) {
+            for (Spot spot : scan.nets()) {
+                final BlockPos plot = spot.pos();
                 // Only a plot chunk that is already loaded: never load one to read a net.
                 final LevelChunk chunk = level.getChunkSource().getChunkNow(plot.getX() >> 4, plot.getZ() >> 4);
                 if (chunk != null && chunk.getBlockEntity(plot) instanceof TrawlNetBlockEntity be && !be.isRemoved()) {
                     final List<Vec3> faces = new ArrayList<>();
-                    for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
-                        if (open(level, plot, side)) {
+                    for (net.minecraft.core.Direction side : spot.open()) {
+                        {
                             faces.add(vehicle.logicalPose().transformPosition(Vec3.atCenterOf(plot.relative(side))));
                         }
                     }
@@ -77,30 +83,59 @@ final class TrawlSable {
         return out;
     }
 
-    // Does this face of the net look out of the vehicle? Sable keeps the sea in place under a
-    // hull, so the world has "water" inside a dry cabin below the waterline too. A face counts
-    // only when nothing of the vehicle stands in front of it: a net in the side or bottom of the
-    // hull, or hung outside it, sees out; one in the hold faces the far wall and does not.
+    // Does this face of the net open onto the outside of the vehicle? Sable keeps the sea in
+    // place under a hull, so the world has "water" inside a dry cabin below the waterline too. A
+    // face counts only when the space in front of it is not shut in: flood through the vehicle's
+    // open blocks from the face; getting OUTSIDE blocks away, or through OPEN_CELLS blocks, is
+    // out. A sealed hold is shut in; a net in the hull's skin, in an open well or hung outside is
+    // not. Another net is a solid block, so nets packed side by side cover each other's faces.
+    // Worked out on the rescan (every RESCAN ticks), not every second.
     private static boolean open(ServerLevel level, BlockPos plot, net.minecraft.core.Direction side) {
-        final BlockPos.MutableBlockPos at = plot.mutable();
-        for (int i = 0; i < OPEN_RUN; i++) {
-            at.move(side);
-            if (level.isOutsideBuildHeight(at)) {
+        final BlockPos first = plot.relative(side);
+        final java.util.ArrayDeque<BlockPos> queue = new java.util.ArrayDeque<>();
+        final java.util.Set<Long> seen = new java.util.HashSet<>();
+        if (solid(level, first) != 0) {
+            return false;
+        }
+        queue.add(first);
+        seen.add(first.asLong());
+        while (!queue.isEmpty()) {
+            final BlockPos at = queue.poll();
+            if (seen.size() > OPEN_CELLS || Math.abs(at.getX() - plot.getX()) > OUTSIDE
+                    || Math.abs(at.getY() - plot.getY()) > OUTSIDE || Math.abs(at.getZ() - plot.getZ()) > OUTSIDE) {
                 return true;
             }
-            final LevelChunk chunk = level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4);
-            if (chunk == null) {
-                return true;
-            }
-            if (chunk.getBlockState(at).blocksMotion()) {
-                return false;
+            for (net.minecraft.core.Direction step : net.minecraft.core.Direction.values()) {
+                final BlockPos next = at.relative(step);
+                if (next.equals(plot) || !seen.add(next.asLong())) {
+                    continue;
+                }
+                final int there = solid(level, next);
+                if (there < 0) {
+                    return true;
+                }
+                if (there == 0) {
+                    queue.add(next);
+                }
             }
         }
-        return true;
+        return false;
     }
 
-    private static List<BlockPos> find(ServerSubLevel vehicle) {
-        final List<BlockPos> out = new ArrayList<>();
+    // 1 a block of the vehicle stands here, 0 open space, -1 off the edge of the vehicle's plot.
+    private static int solid(ServerLevel level, BlockPos at) {
+        if (level.isOutsideBuildHeight(at)) {
+            return -1;
+        }
+        final LevelChunk chunk = level.getChunkSource().getChunkNow(at.getX() >> 4, at.getZ() >> 4);
+        if (chunk == null) {
+            return -1;
+        }
+        return chunk.getBlockState(at).blocksMotion() ? 1 : 0;
+    }
+
+    private static List<Spot> find(ServerLevel level, ServerSubLevel vehicle) {
+        final List<Spot> out = new ArrayList<>();
         for (PlotChunkHolder holder : vehicle.getPlot().getLoadedChunks()) {
             final LevelChunk chunk = holder.getChunk();
             if (chunk == null) {
@@ -108,7 +143,14 @@ final class TrawlSable {
             }
             for (BlockEntity be : new ArrayList<>(chunk.getBlockEntities().values())) {
                 if (be instanceof TrawlNetBlockEntity && !be.isRemoved()) {
-                    out.add(be.getBlockPos().immutable());
+                    final BlockPos pos = be.getBlockPos().immutable();
+                    final List<net.minecraft.core.Direction> open = new ArrayList<>();
+                    for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                        if (open(level, pos, side)) {
+                            open.add(side);
+                        }
+                    }
+                    out.add(new Spot(pos, open));
                 }
             }
         }
