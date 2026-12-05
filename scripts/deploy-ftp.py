@@ -5,7 +5,8 @@
     python scripts/deploy-ftp.py upload ../gonkas-server-upload-delta
     python scripts/deploy-ftp.py verify ../gonkas-server-upload
     python scripts/deploy-ftp.py delete ../gonkas-server-upload-delta
-    python scripts/deploy-ftp.py backup-world
+    python scripts/deploy-ftp.py backup-world --presync   # while the server is up
+    python scripts/deploy-ftp.py backup-world             # after the stop
 
 WHERE THE PASSWORD LIVES
 ------------------------
@@ -605,16 +606,230 @@ def cmd_backup_state(args):
     return 0
 
 
+def listdir_timed(session, remote_dir):
+    """[(name, is_dir, size, modify)] for one remote directory, via MLSD only.
+
+    The two-pass backup needs the modify fact, and only MLSD carries it. This host
+    advertises MLST type*;size*;modify*, so there is no fallback: without modify
+    times there is no way to tell a changed file from an unchanged one short of
+    downloading it, which is the full copy this exists to avoid.
+    """
+    out = []
+    for name, facts in session.mlsd(remote_dir, facts=["type", "size", "modify"]):
+        if name in (".", ".."):
+            continue
+        kind = facts.get("type")
+        if kind == "dir":
+            out.append((name, True, None, None))
+        elif kind == "file":
+            out.append((name, False, int(facts.get("size", -1)),
+                        facts.get("modify", "")))
+    return out
+
+
+# THE TWO-PASS WORLD BACKUP (#75)
+#
+# Copying the whole world after the server is stopped took ~35 minutes for 9 GB, and
+# all of it was downtime. Most of that world does not change between deploys.
+#
+# So the world is kept as a MIRROR on the backup disk, next to an index recording the
+# size and modify time each file had on the server when it was fetched:
+#
+#   1. `backup-world --presync`, while the server is still up: bring the mirror up to
+#      date. Slow the first time, quick after that, and no one is waiting on it. Files
+#      the server rewrites mid-copy are fetched anyway; the copy may be torn, but the
+#      index then records a modify time the server will have moved past by the stop.
+#   2. `backup-world`, after the stop: the same sync again, which now only fetches what
+#      changed since step 1, then a dated snapshot made of HARD LINKS to the mirror.
+#
+# Why the snapshot is consistent: the final listing happens with the server stopped, and
+# every file that differs from it by size or modify time is fetched again. A file torn in
+# step 1 was being written at that moment, so its modify time is at or after the moment
+# it was listed; those are re-fetched unconditionally (LISTED_SLACK below covers the
+# one-second resolution of the modify fact).
+#
+# Why hard links are safe: the mirror never writes into a file in place. Every fetch
+# goes to a .part file that then REPLACES the mirror's entry, which leaves the old data
+# where every earlier snapshot's link still points. And they make each dated backup cost
+# only the files that changed, instead of another 9 GB.
+
+LISTED_SLACK = 2    # seconds; modify is reported to the second
+
+
+def mirror_paths(base, world):
+    return base / (world + "_mirror"), base / (world + "_mirror.json")
+
+
+def load_index(path):
+    import json
+    if not path.is_file():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def save_index(path, index):
+    import json
+    tmp = path.with_suffix(".json.part")
+    with open(tmp, "w", encoding="utf-8", newline="") as fh:
+        json.dump(index, fh, indent=0, sort_keys=True)
+    tmp.replace(path)
+
+
+def modify_seconds(stamp):
+    """Seconds since the epoch for an MLSD modify fact (UTC YYYYMMDDHHMMSS[.sss])."""
+    import calendar
+    try:
+        return calendar.timegm(time.strptime(stamp[:14], "%Y%m%d%H%M%S"))
+    except (ValueError, TypeError):
+        return None
+
+
+def sync_mirror(cfg, world, mirror, index_path, live):
+    """Bring `mirror` in line with the server's world. Returns (fetched, kept, removed, MB).
+
+    live=True tolerates files changing under the copy; live=False is the
+    authoritative pass and treats a file that will not hold still as an error.
+    """
+    index = load_index(index_path)
+    seen = set()
+    fetched = kept = 0
+    fetched_bytes = 0
+    session = connect(cfg)
+    try:
+        session.voidcmd("TYPE I")
+
+        def fetch(remote, local, size):
+            local.parent.mkdir(parents=True, exist_ok=True)
+            part = local.with_name(local.name + ".part")
+            got = -1
+            for _ in range(3):
+                with part.open("wb") as fh:
+                    session.retrbinary("RETR " + remote, fh.write, blocksize=1 << 18)
+                got = part.stat().st_size
+                if got == size:
+                    break
+                try:
+                    size = session.size(remote)
+                except ftplib.all_errors:
+                    pass
+            else:
+                if not live:
+                    part.unlink(missing_ok=True)
+                    raise packmeta.PackError(
+                        "%s keeps changing size while being copied (server says %d,"
+                        " got %d).\n"
+                        "    Three attempts with the server supposedly stopped."
+                        " Something is\n    still writing to the world - check the"
+                        " panel says Offline, then re-run." % (remote, size, got))
+            part.replace(local)
+            return got
+
+        def walk(remote_dir, rel_dir, is_root=False):
+            nonlocal fetched, kept, fetched_bytes
+            listed_at = time.time()
+            try:
+                entries = listdir_timed(session, remote_dir)
+            except ftplib.all_errors as exc:
+                if is_root:
+                    raise packmeta.PackError(
+                        "cannot list %s on the server: %s\n"
+                        "    Is the world folder named %r? Check the panel's file"
+                        " manager." % (remote_dir, exc, world))
+                raise packmeta.PackError(
+                    "cannot list %s on the server: %s" % (remote_dir, exc))
+            for name, is_dir, size, modify in entries:
+                remote = remote_dir + "/" + name
+                rel = (rel_dir + "/" + name) if rel_dir else name
+                if is_dir:
+                    walk(remote, rel)
+                    continue
+                seen.add(rel)
+                local = mirror / rel
+                old = index.get(rel)
+                fresh = (old is not None
+                         and old.get("size") == size
+                         and old.get("modify") == modify
+                         and local.is_file()
+                         and local.stat().st_size == size)
+                # A file whose modify time is at or after the moment it was listed may
+                # have been mid-write when it was fetched. Never trust it.
+                if fresh and old.get("listed") is not None:
+                    m = modify_seconds(modify)
+                    if m is None or m >= old["listed"] - LISTED_SLACK:
+                        fresh = False
+                if fresh:
+                    kept += 1
+                    continue
+                got = fetch(remote, local, size)
+                index[rel] = {"size": size, "modify": modify, "listed": listed_at}
+                if got != size:
+                    # live only: the file is moving. Make sure the next pass refetches.
+                    index[rel]["listed"] = time.time() + LISTED_SLACK
+                fetched += 1
+                fetched_bytes += max(got, 0)
+                if fetched % 50 == 0:
+                    print("  %5d fetched  %.1f MB   (%d unchanged)"
+                          % (fetched, fetched_bytes / 1048576, kept))
+                    save_index(index_path, index)
+
+        root = (cfg["root"] + "/" + world) if cfg["root"] else world
+        walk(root, "", is_root=True)
+    finally:
+        save_index(index_path, index)
+        try:
+            session.quit()
+        except ftplib.all_errors:
+            pass
+
+    removed = 0
+    for rel in sorted(set(index) - seen):
+        (mirror / rel).unlink(missing_ok=True)
+        del index[rel]
+        removed += 1
+    save_index(index_path, index)
+    return fetched, kept, removed, fetched_bytes / 1048576
+
+
+def snapshot(mirror, index, target):
+    """A dated copy of the mirror made of hard links, falling back to copies."""
+    import os
+    import shutil
+    linked = copied = 0
+    for rel in sorted(index):
+        src = mirror / rel
+        dst = target / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            os.link(src, dst)
+            linked += 1
+        except OSError:
+            shutil.copy2(src, dst)
+            copied += 1
+    return linked, copied
+
+
 def cmd_backup_world(args):
     cfg = ftp_config()
     local_cfg = packmeta.local()
     world = args.world or local_cfg.get("world_name") or "nations"
     base = pathlib.Path(args.into or local_cfg.get("backup_dir")
                         or (packmeta.ROOT / "dist" / "world-backups"))
-    stamp = time.strftime("%Y-%m-%d_%H%M%S")
-    target = base / ("%s_%s" % (world, stamp))
+    mirror, index_path = mirror_paths(base, world)
+    mirror.mkdir(parents=True, exist_ok=True)
 
     running = game_port_open(local_cfg.get("server_address"))
+    if args.presync:
+        print("pre-sync   %s -> %s  (server %s; this pass may copy files mid-write,"
+              " the\n           pass after the stop fetches those again)"
+              % (world, mirror, "UP" if running else "down"))
+        started = time.time()
+        fetched, kept, removed, mb = sync_mirror(cfg, world, mirror, index_path,
+                                                 live=True)
+        print("\npre-synced %d fetched (%.1f MB), %d unchanged, %d removed, in %ds"
+              % (fetched, mb, kept, removed, time.time() - started))
+        print("Now stop the server and run `backup-world`: it fetches only what changed.")
+        return 0
+
     if running and not args.allow_running:
         raise packmeta.PackError(
             "the server is RUNNING - %s accepts connections.\n"
@@ -622,8 +837,9 @@ def cmd_backup_world(args):
             "\n    level.dat is re-saved every few minutes and region files are"
             " flushed\n    mid-copy, so what you get is pieces of two different"
             " moments. That is\n    worse than no backup, because it looks like"
-            " one.\n\n    Stop the server in the Multicraft panel, then re-run."
-            " If you want a\n    rough copy anyway and understand it may be torn:"
+            " one.\n\n    While it is up, `backup-world --presync` does the slow part."
+            " Stop the\n    server in the Multicraft panel, then re-run this; it"
+            " will only fetch what\n    changed. If you want a rough copy anyway:"
             " --allow-running"
             % local_cfg.get("server_address"))
     if running is None:
@@ -632,73 +848,20 @@ def cmd_backup_world(args):
         print("WARNING    the server is RUNNING and this copy may be torn"
               " (--allow-running)")
 
-    print("backing up %s -> %s" % (world, target))
-    session = connect(cfg)
-    count = 0
-    total = 0
-    try:
-        session.voidcmd("TYPE I")
+    stamp = time.strftime("%Y-%m-%d_%H%M%S")
+    target = base / ("%s_%s" % (world, stamp))
+    print("backing up %s -> %s  (via %s)" % (world, target, mirror.name))
+    started = time.time()
+    fetched, kept, removed, mb = sync_mirror(cfg, world, mirror, index_path,
+                                             live=bool(running))
+    print("synced     %d fetched (%.1f MB), %d unchanged, %d removed, in %ds"
+          % (fetched, mb, kept, removed, time.time() - started))
 
-        def walk(remote_dir, local_dir, is_root=False):
-            nonlocal count, total
-            try:
-                entries = listdir(session, remote_dir)
-            except ftplib.all_errors as exc:
-                # Only the ROOT listing says anything about the world's name. Blaming a
-                # nested failure on it sent me hunting for a misnamed world when the
-                # walker was the thing at fault.
-                if is_root:
-                    raise packmeta.PackError(
-                        "cannot list %s on the server: %s\n"
-                        "    Is the world folder named %r? Check the panel's file"
-                        " manager." % (remote_dir, exc, world))
-                raise packmeta.PackError(
-                    "cannot list %s on the server: %s" % (remote_dir, exc))
-            for name, is_dir, size in entries:
-                remote = remote_dir + "/" + name
-                if is_dir:
-                    walk(remote, local_dir / name)
-                    continue
-                local_dir.mkdir(parents=True, exist_ok=True)
-                out = local_dir / name
-                # A size mismatch means one of two different things and they need
-                # different answers. A truncated transfer should be retried; a file the
-                # server is actively rewriting - level.dat is re-saved every few minutes
-                # and its gzipped size shifts by a few bytes - will never match the size
-                # we listed it with. Re-read the size and try again, so a moving file
-                # settles instead of being called corruption.
-                for attempt in range(3):
-                    with out.open("wb") as fh:
-                        session.retrbinary("RETR " + remote, fh.write,
-                                           blocksize=1 << 18)
-                    got = out.stat().st_size
-                    if got == size:
-                        break
-                    try:
-                        size = session.size(remote)
-                    except ftplib.all_errors:
-                        pass
-                else:
-                    raise packmeta.PackError(
-                        "%s keeps changing size while being copied (server says %d,"
-                        " got %d).\n"
-                        "    Three attempts. Something is writing to the world, which"
-                        " almost\n    always means the server is still up. Stop it and"
-                        " re-run." % (remote, size, got))
-                count += 1
-                total += got
-                if count % 50 == 0:
-                    print("  %5d files  %.1f MB" % (count, total / 1048576))
-
-        root = (cfg["root"] + "/" + world) if cfg["root"] else world
-        walk(root, target, is_root=True)
-    finally:
-        try:
-            session.quit()
-        except ftplib.all_errors:
-            pass
-
-    print("\nbacked up  %d file(s), %.1f MB to %s" % (count, total / 1048576, target))
+    index = load_index(index_path)
+    linked, copied = snapshot(mirror, index, target)
+    total = sum(entry["size"] for entry in index.values())
+    print("\nbacked up  %d file(s), %.1f MB to %s  (%d hard-linked, %d copied)"
+          % (len(index), total / 1048576, target, linked, copied))
     print("Verify it before trusting it:")
     print('    python scripts/verify-world-backup.py "%s"' % target)
     return 0
@@ -728,6 +891,9 @@ def main():
     p.add_argument("--into", default=None, help="local directory to write under")
     p.add_argument("--allow-running", action="store_true",
                    help="copy even though the server is up (the copy may be torn)")
+    p.add_argument("--presync", action="store_true",
+                   help="while the server is UP: bring the mirror up to date, so the"
+                        " backup after the stop only fetches what changed (#75)")
     p.set_defaults(func=cmd_backup_world)
 
     p = sub.add_parser("delete",

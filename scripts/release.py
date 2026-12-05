@@ -451,6 +451,24 @@ def cmd_verify(args):
 # deploy
 # ----------------------------------------------------------------------------------------
 
+def cmd_presync(args):
+    """The slow half of the world backup, while the server is still UP (#75).
+
+    Run it after `publish` and before the stop. It brings the backup mirror up to date
+    with the live world, so the backup `deploy` takes after the stop only fetches what
+    changed in between - minutes of downtime instead of the whole world.
+    """
+    meta = packmeta.pack()
+    phase("presync  %s" % meta["version"])
+    if not packmeta.local().get("backup_world", True):
+        print("backup_world is false in release-local.json - nothing to pre-sync")
+        return 0
+    python_script("deploy-ftp.py", "backup-world", "--presync")
+    print()
+    print("Next: warn players, stop the server, then `release.py deploy --yes`.")
+    return 0
+
+
 def cmd_deploy(args):
     meta = packmeta.pack()
     phase("deploy  %s" % meta["version"])
@@ -712,6 +730,11 @@ def main():
 
     p = sub.add_parser("verify", help="parity, manifests and checksums")
     p.set_defaults(func=cmd_verify)
+
+    p = sub.add_parser("presync",
+                       help="while the server is UP: pre-copy the world so the backup"
+                            " after the stop is quick")
+    p.set_defaults(func=cmd_presync)
 
     p = sub.add_parser("deploy", help="backup, upload, verify")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
