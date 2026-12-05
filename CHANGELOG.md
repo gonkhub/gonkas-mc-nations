@@ -34,8 +34,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Trawl nets catch far less: about one catch every 250 blocks of fresh water instead of every 100,
   and each net lands at most one catch every 8 seconds. A faster boat still catches more often, up
   to that limit.
-- Trawl nets now bring up plenty of fish (cod, salmon and Tide's sea fish, with bigger fish in deeper
-  water) and some driftwood: logs, planks and sticks. The rest of the catch is unchanged.
+- Most of what a trawl net brings up is now basic: fish (cod, salmon and Tide's sea fish, with bigger
+  fish in deeper water), driftwood logs of several kinds, nuggets, sea junk, and sand, gravel, clay
+  and cobblestone. Ores, ingots, bottles of enchanting and gems are much rarer, and copper ingots are
+  no longer a common catch.
 - A trawl net now needs one of its faces touching water, with nothing of the ship in front of that
   face. Build it into the side or bottom of the hull below the waterline, or hang it outside; a net
   on deck or inside the hold catches nothing.
