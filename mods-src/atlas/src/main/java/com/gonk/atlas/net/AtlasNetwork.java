@@ -229,7 +229,7 @@ public final class AtlasNetwork {
         // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
         // "6" since 1.9.0 (#61): Sky, the local weather.
         // "7" since 1.13.0 (#71): Air, the backpack air tank.
-        final PayloadRegistrar r = event.registrar("8").optional();
+        final PayloadRegistrar r = event.registrar("9").optional();
         r.playToClient(Params.TYPE, Params.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance, p.seaLayout)));
         r.playToClient(Infos.TYPE, Infos.CODEC,

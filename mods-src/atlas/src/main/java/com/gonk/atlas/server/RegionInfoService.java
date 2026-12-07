@@ -98,15 +98,24 @@ public final class RegionInfoService {
             }
         }
         final LevelRange.Range range = LevelRange.of(server, plate, region);
-        return new RegionInfo(plate.i(), plate.j(), region, Names.continent(g.seed, plate.i(), plate.j()),
-                Names.region(g.seed, plate.i(), plate.j(), region, path),
+        // An island chain and its islands are named as islands (#98).
+        final boolean isles = AtlasGeometry.isIslands(plate);
+        final String continent = isles ? Names.chain(g.seed, plate.i(), plate.j())
+                : Names.continent(g.seed, plate.i(), plate.j());
+        String name = Names.region(g.seed, plate.i(), plate.j(), region, path);
+        if (isles) {
+            final AtlasGeometry.Island[] chain = g.islands(plate.i() - AtlasGeometry.ISLE, plate.j() - AtlasGeometry.ISLE);
+            name = Names.island(g.seed, plate.i(), plate.j(), region, region < chain.length ? chain[region].r() : 300,
+                    plate.temperature()[region]);
+        }
+        return new RegionInfo(plate.i(), plate.j(), region, continent, name,
                 roll.stone() == null ? "" : roll.stone().id().toString(), List.copyOf(ores), List.copyOf(plants),
                 List.copyOf(trees), List.copyOf(monsters), List.copyOf(creatures),
                 roll.preset() == null ? "" : roll.preset().name(),
                 roll.preset() == null ? "" : RegionPresets.tierName(roll.preset()), Names.kind(path),
                 "", "", "", "", roll.traits(), roll.effects().hazards(), roll.effects().boons(),
                 range == null ? -1 : range.min(), range == null ? -1 : range.max(),
-                (float) roll.effects().monsterCap());
+                (float) roll.effects().monsterCap(), rolls.presets().frontier(plate).name());
     }
 
     // ---- seas (#58) ---------------------------------------------------------------------
@@ -229,7 +238,7 @@ public final class RegionInfoService {
                 List.copyOf(monsters), List.copyOf(creatures), type.name(), SeaRolls.tierName(type),
                 roll.temperature() < 0 ? "" : WATER[roll.temperature()], "", "", "", "", List.of(),
                 roll.effects().hazards(), roll.effects().boons(), range == null ? -1 : range.min(),
-                range == null ? -1 : range.max(), (float) roll.effects().monsterCap());
+                range == null ? -1 : range.max(), (float) roll.effects().monsterCap(), "");
         // Not kept until the sea's climate could be read; see SeaRolls#roll.
         if (sea.home() || roll.temperature() >= 0) {
             cache.put(key, info);

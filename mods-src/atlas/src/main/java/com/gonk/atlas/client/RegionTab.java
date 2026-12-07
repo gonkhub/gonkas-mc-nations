@@ -133,9 +133,12 @@ final class RegionTab {
         final String title = info.name();
         // A preset region says so under its name: "Varrow, Great Desert (Rare)". A sea (#58) gives its
         // type and water instead: "Fishing Banks (Common), warm water".
+        // Land on a frontier tier (#99) names it after the continent: "Varrow [Wilds]".
+        final String land = info.frontier().isEmpty() ? info.continent()
+                : info.continent() + " [" + info.frontier() + "]";
         final String sub = info.sea() ? (info.continent().isEmpty() ? "" : info.continent() + ", ") + seaLine(info)
-                : info.preset().isEmpty() ? info.continent()
-                : info.continent() + ", " + info.preset() + " (" + info.tier() + ")";
+                : info.preset().isEmpty() ? land
+                : land + ", " + info.preset() + " (" + info.tier() + ")";
         final String legend = info.sea() ? "" : "abundant in this region";
 
         int contentW = Math.max(ITEMS_PER_ROW * ITEM_STRIDE, MOBS_PER_ROW * MOB_STRIDE);

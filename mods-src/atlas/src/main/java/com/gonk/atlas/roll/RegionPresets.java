@@ -60,13 +60,26 @@ public final class RegionPresets {
     public record Preset(String id, String name, String tier, int weight, Integer temperature, Integer humidity,
             List<String> biomes, boolean keepWater, List<String> stones, List<String> ores, List<String> monsters,
             List<String> creatures, boolean onlyMobs, List<String> plants, List<String> trees, boolean oak,
-            List<String> structuresOnly, List<String> structuresBlock, Effects effects) {
+            List<String> structuresOnly, List<String> structuresBlock, Effects effects, int frontier) {
     }
 
     // A region trait (#41): a small modifier an ordinary region (one with no preset) can roll, on
     // continents generated under atlas 1.6.0 or later. `climate` takes the pool's climate tags
     // (hot, cold, wet, dry, temperate, nothot, notcold); all must hold.
-    public record Trait(String id, String name, int weight, java.util.Set<String> climate, Effects effects) {
+    // `frontier` is the lowest frontier tier the trait rolls in (0: anywhere), as for a preset.
+    public record Trait(String id, String name, int weight, java.util.Set<String> climate, Effects effects,
+            int frontier) {
+    }
+
+    // FRONTIER TIERS (#99). A continent's tier comes from how far its centre lies from the world's
+    // origin: the "frontier" list gives each tier's name and the distance it starts at, nearest
+    // first. Inside the first distance a continent has no tier (level 0) and rolls as the file's
+    // top-level numbers say. A tier may set its own `chance`, `tiers` weights, `traitCounts` and
+    // `intruderChance` (each falls back to the top-level one), and `oreAbundant`, which multiplies
+    // the chance that a rolled ore comes up abundant. A preset or trait with "frontier": n only
+    // rolls on continents of tier n or beyond. Island chains have tiers as continents do.
+    public record Frontier(int level, String name, double from, double chance, Map<String, Integer> tiers,
+            List<Integer> traitCounts, double intruderChance, double oreAbundant) {
     }
 
     private static final String FILE = "atlas-presets.json";
@@ -85,6 +98,8 @@ public final class RegionPresets {
     private final double intruderChance;
     private final double intruderRate;
     private final List<String> intruderPool;
+    private final List<Frontier> frontier;
+    private final Frontier home;
     // Values are Optional-like: NONE for "no preset", since ConcurrentHashMap takes no nulls.
     private final ConcurrentHashMap<Long, Object> cache = new ConcurrentHashMap<>();
     private static final Object NONE = new Object();
@@ -129,7 +144,8 @@ public final class RegionPresets {
                     final String id = o.get("id").getAsString();
                     tl.add(new Trait(id, o.has("name") ? o.get("name").getAsString() : id,
                             o.has("weight") ? Math.max(0, o.get("weight").getAsInt()) : 1,
-                            java.util.Set.copyOf(strings(o, "climate")), Effects.parse(o)));
+                            java.util.Set.copyOf(strings(o, "climate")), Effects.parse(o),
+                            o.has("frontier") ? Math.max(0, o.get("frontier").getAsInt()) : 0));
                 } catch (RuntimeException ex) {
                     Atlas.LOGGER.warn("[atlas] bad region trait {} - ignored ({})", e, ex.toString());
                 }
@@ -150,7 +166,42 @@ public final class RegionPresets {
             this.intruderRate = 0;
             this.intruderPool = List.of();
         }
-        Atlas.LOGGER.info("[atlas] {} region presets loaded, preset chance {}", all.size(), chance);
+        this.home = new Frontier(0, "", 0, chance, tierWeights, traitCounts, intruderChance, 1);
+        final List<Frontier> fl = new ArrayList<>();
+        if (root.get("frontier") instanceof JsonArray arr) {
+            for (JsonElement e : arr) {
+                try {
+                    final JsonObject o = e.getAsJsonObject();
+                    Map<String, Integer> tw = tierWeights;
+                    if (o.get("tiers") instanceof JsonObject t) {
+                        final Map<String, Integer> m = new LinkedHashMap<>();
+                        t.entrySet().forEach(x -> m.put(x.getKey(), x.getValue().getAsInt()));
+                        tw = m;
+                    }
+                    List<Integer> tc = traitCounts;
+                    if (o.get("traitCounts") instanceof JsonArray a) {
+                        final List<Integer> c = new ArrayList<>();
+                        a.forEach(x -> c.add(Math.max(0, x.getAsInt())));
+                        tc = List.copyOf(c);
+                    }
+                    fl.add(new Frontier(0, o.get("name").getAsString(), o.get("from").getAsDouble(),
+                            o.has("chance") ? o.get("chance").getAsDouble() : chance, tw, tc,
+                            o.has("intruderChance") ? o.get("intruderChance").getAsDouble() : intruderChance,
+                            o.has("oreAbundant") ? Math.max(0, o.get("oreAbundant").getAsDouble()) : 1));
+                } catch (RuntimeException ex) {
+                    Atlas.LOGGER.warn("[atlas] bad frontier tier {} - ignored ({})", e, ex.toString());
+                }
+            }
+        }
+        fl.sort(java.util.Comparator.comparingDouble(Frontier::from));
+        final List<Frontier> levelled = new ArrayList<>();
+        for (Frontier t : fl) {
+            levelled.add(new Frontier(levelled.size() + 1, t.name(), t.from(), t.chance(), t.tiers(), t.traitCounts(),
+                    t.intruderChance(), t.oreAbundant()));
+        }
+        this.frontier = List.copyOf(levelled);
+        Atlas.LOGGER.info("[atlas] {} region presets loaded, preset chance {}, {} frontier tiers", all.size(), chance,
+                frontier.size());
     }
 
     // The presets text new continents use: config/atlas-presets.json when it exists, else the jar's.
@@ -209,7 +260,8 @@ public final class RegionPresets {
                 strings(o, "monsters"), strings(o, "creatures"),
                 o.has("onlyMobs") && o.get("onlyMobs").getAsBoolean(), strings(o, "plants"), strings(o, "trees"),
                 !o.has("oak") || o.get("oak").getAsBoolean(), strings(o, "structuresOnly"),
-                strings(o, "structuresBlock"), Effects.parse(o));
+                strings(o, "structuresBlock"), Effects.parse(o),
+                o.has("frontier") ? Math.max(0, o.get("frontier").getAsInt()) : 0);
     }
 
     private static Integer band(JsonObject o, String key) {
@@ -237,6 +289,33 @@ public final class RegionPresets {
         return plate.i() == 0 && plate.j() == 0;
     }
 
+    // The frontier tier a continent belongs to under the rules it was generated with; level 0 with
+    // an empty name for the starter continent and everything inside the first tier's distance.
+    public Frontier frontier(AtlasGeometry.Plate plate) {
+        final Function<AtlasGeometry.Plate, RegionPresets> r = router;
+        if (r != null) {
+            final RegionPresets other = r.apply(plate);
+            if (other != this) {
+                return other.frontier(plate);
+            }
+        }
+        if (starter(plate)) {
+            return home;
+        }
+        final double d = Math.hypot(plate.cx(), plate.cz());
+        Frontier out = home;
+        for (Frontier t : frontier) {
+            if (d >= t.from()) {
+                out = t;
+            }
+        }
+        return out;
+    }
+
+    public List<Frontier> frontierTiers() {
+        return frontier;
+    }
+
     // The preset a region rolled, or null.
     public Preset at(AtlasGeometry.Plate plate, int region) {
         final Function<AtlasGeometry.Plate, RegionPresets> r = router;
@@ -258,14 +337,22 @@ public final class RegionPresets {
 
     private Preset draw(AtlasGeometry.Plate plate, int region) {
         final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 8, plate.i(), plate.j()) ^ Hash.mix(region + 101));
-        if (rng.nextDouble() >= chance) {
+        final Frontier f = frontier(plate);
+        if (rng.nextDouble() >= f.chance()) {
             return null;
         }
         // Only tiers that have a preset in them take part, so a tier with every preset skipped
-        // (its mods missing) never turns a preset roll into nothing.
+        // (its mods missing, or kept for a farther frontier) never turns a preset roll into nothing.
+        final Map<String, List<Preset>> open = new LinkedHashMap<>();
+        byTier.forEach((tier, list) -> {
+            final List<Preset> ok = list.stream().filter(p -> p.frontier() <= f.level()).toList();
+            if (weightOf(ok) > 0) {
+                open.put(tier, ok);
+            }
+        });
         int total = 0;
-        for (Map.Entry<String, Integer> t : tierWeights.entrySet()) {
-            if (byTier.containsKey(t.getKey()) && weightOf(byTier.get(t.getKey())) > 0) {
+        for (Map.Entry<String, Integer> t : f.tiers().entrySet()) {
+            if (open.containsKey(t.getKey())) {
                 total += Math.max(0, t.getValue());
             }
         }
@@ -274,8 +361,8 @@ public final class RegionPresets {
         }
         int r = rng.nextInt(total);
         String tier = null;
-        for (Map.Entry<String, Integer> t : tierWeights.entrySet()) {
-            if (!byTier.containsKey(t.getKey()) || weightOf(byTier.get(t.getKey())) <= 0) {
+        for (Map.Entry<String, Integer> t : f.tiers().entrySet()) {
+            if (!open.containsKey(t.getKey())) {
                 continue;
             }
             r -= Math.max(0, t.getValue());
@@ -284,7 +371,7 @@ public final class RegionPresets {
                 break;
             }
         }
-        final List<Preset> in = byTier.get(tier);
+        final List<Preset> in = open.get(tier);
         int w = rng.nextInt(weightOf(in));
         for (Preset p : in) {
             w -= p.weight();
@@ -311,6 +398,8 @@ public final class RegionPresets {
     // from `traitCounts` (weights for 0, 1, 2... traits); each is drawn by weight from the traits
     // its climate allows, never the same one twice.
     public List<Trait> traitsAt(AtlasGeometry.Plate plate, int region, int temperature, int humidity) {
+        final Frontier f = frontier(plate);
+        final List<Integer> traitCounts = f.traitCounts();
         if (starter(plate) || traits.isEmpty() || traitCounts.isEmpty()) {
             return List.of();
         }
@@ -333,7 +422,8 @@ public final class RegionPresets {
         }
         final List<Trait> pool = new ArrayList<>();
         for (Trait t : traits) {
-            if (t.weight() > 0 && RegionRolls.fitsClimate(t.climate(), temperature, humidity)) {
+            if (t.weight() > 0 && t.frontier() <= f.level()
+                    && RegionRolls.fitsClimate(t.climate(), temperature, humidity)) {
                 pool.add(t);
             }
         }
@@ -358,6 +448,7 @@ public final class RegionPresets {
     // The intruder an ordinary region rolled (a wanderer entry), or null. Stream 11. Only entries
     // whose climate tags (any tag after the third field other than night/day) fit the region.
     public String intruderAt(AtlasGeometry.Plate plate, int region, int temperature, int humidity) {
+        final double intruderChance = frontier(plate).intruderChance();
         if (starter(plate) || intruderPool.isEmpty() || intruderChance <= 0) {
             return null;
         }

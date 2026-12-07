@@ -1,5 +1,5 @@
 {
-  "_comment": "Atlas region presets (#10, #40, #41). Copy to config/atlas-presets.json to change them; see RegionPresets.java and Effects.java for every field. Climate bands are 0..4 (temperature: frozen..hot, humidity: arid..wet). Continents that already have chunks keep the rules they were generated with (#39): editing this only changes continents nobody has reached. The starter continent never rolls a preset, trait or intruder.",
+  "_comment": "Atlas region presets (#10, #40, #41). Copy to config/atlas-presets.json to change them; see RegionPresets.java and Effects.java for every field. Climate bands are 0..4 (temperature: frozen..hot, humidity: arid..wet). Continents that already have chunks keep the rules they were generated with (#39): editing this only changes continents nobody has reached. The starter continent never rolls a preset, trait or intruder. A preset or trait with \"frontier\": n only rolls on continents of frontier tier n or beyond (#99).",
   "chance": 0.25,
   "tiers": {
     "common": 60,
@@ -9,6 +9,13 @@
   },
   "structureExempt": ["minecraft:stronghold", "minecraft:trial_chambers", "minecraft:ancient_city", "minecraft:mineshaft", "minecraft:mineshaft_mesa"],
 
+  "_frontier": "Frontier tiers (#99): a continent whose centre is at least `from` blocks from the world's origin belongs to the farthest tier it reaches; nearer continents have none and use the numbers above. Each tier may set chance, tiers, traitCounts and intruderChance of its own, and oreAbundant, which multiplies the chance a rolled ore is abundant.",
+  "frontier": [
+    {"name": "Frontier", "from": 30000, "chance": 0.32, "tiers": {"common": 45, "uncommon": 30, "rare": 19, "legendary": 6}, "traitCounts": [35, 43, 22], "intruderChance": 0.09, "oreAbundant": 1.3},
+    {"name": "Wilds", "from": 60000, "chance": 0.40, "tiers": {"common": 30, "uncommon": 32, "rare": 28, "legendary": 10}, "traitCounts": [22, 45, 33], "intruderChance": 0.14, "oreAbundant": 1.6},
+    {"name": "World's Edge", "from": 100000, "chance": 0.50, "tiers": {"common": 18, "uncommon": 30, "rare": 34, "legendary": 18}, "traitCounts": [12, 43, 45], "intruderChance": 0.20, "oreAbundant": 2.0}
+  ],
+
   "_traits": "Ordinary regions (no preset) roll 0, 1 or 2 of these, weighted by traitCounts. climate: the pool's climate tags, all must hold.",
   "traitCounts": [50, 38, 12],
   "traits": [
@@ -16,7 +23,7 @@
     {"id": "barren", "name": "Barren", "weight": 6, "treeDensity": 0.3, "plantDensity": 0.5, "monsterCap": 0.8},
     {"id": "boulders", "name": "Boulder-strewn", "weight": 8, "features": ["minecraft:forest_rock*2"]},
     {"id": "fertile", "name": "Fertile", "weight": 7, "plantDensity": 1.5, "boons": ["fertile_soil"]},
-    {"id": "restless", "name": "Restless", "weight": 8, "monsterCap": 1.5, "danger": 2, "champions": 1.5, "hazards": ["whispers"]},
+    {"id": "restless", "name": "Restless", "weight": 8, "monsterCap": 1.5, "danger": 2, "champions": 1.5},
     {"id": "proving", "name": "Proving Grounds", "weight": 5, "danger": 1, "boons": ["proving_grounds"]},
     {"id": "stormy", "name": "Stormy", "weight": 5, "hazards": ["thunderheads"], "boons": ["high_winds"]},
     {"id": "windswept", "name": "Windswept", "weight": 5, "hazards": ["gusts"], "boons": ["high_winds"]},
@@ -26,13 +33,17 @@
     {"id": "rivers", "name": "River Country", "weight": 5, "boons": ["swift_rivers", "fishing_grounds"]},
     {"id": "hallowed", "name": "Hallowed", "weight": 3, "monsterCap": 0.6, "boons": ["hallowed_ground"]},
     {"id": "pastoral", "name": "Pastoral", "weight": 6, "boons": ["rich_pasture"]},
-    {"id": "buzzing", "name": "Buzzing", "weight": 5, "climate": ["notcold"], "hazards": ["pollen"], "boons": ["bee_country"]},
+    {"id": "buzzing", "name": "Buzzing", "weight": 5, "climate": ["notcold"], "boons": ["bee_country"]},
     {"id": "brittle", "name": "Brittle Stone", "weight": 5, "hazards": ["rockfall"], "boons": ["brittle_stone"]},
     {"id": "infested", "name": "Infested", "weight": 4, "hazards": ["infested"]},
-    {"id": "venomous", "name": "Venomous", "weight": 4, "champions": 1.3, "hazards": ["venom"]},
-    {"id": "miasmic", "name": "Miasmic", "weight": 4, "climate": ["wet"], "hazards": ["miasma"]},
-    {"id": "uneasy", "name": "Uneasy", "weight": 4, "hazards": ["whispers", "tremors"]},
-    {"id": "arcane", "name": "Arcane", "weight": 4, "boons": ["ley_convergence"], "features": ["thaumaturge:nodes_wild%30"]}
+    {"id": "uneasy", "name": "Uneasy", "weight": 4, "hazards": ["tremors"]},
+    {"id": "arcane", "name": "Arcane", "weight": 4, "boons": ["ley_convergence"], "features": ["thaumaturge:nodes_wild%30"]},
+    {"id": "blessed", "name": "Blessed", "weight": 4, "frontier": 1, "monsterCap": 0.7, "boons": ["hallowed_ground", "fertile_soil", "rich_pasture"]},
+    {"id": "cursed", "name": "Cursed", "weight": 4, "frontier": 1, "monsterCap": 1.4, "danger": 3, "champions": 1.6, "hazards": ["gloom", "unending_dusk"], "boons": ["proving_grounds"]},
+    {"id": "shattered", "name": "Shattered", "weight": 4, "frontier": 2, "hazards": ["tremors", "rockfall"], "boons": ["brittle_stone"]},
+    {"id": "tempest", "name": "Tempest-wracked", "weight": 4, "frontier": 2, "hazards": ["thunderheads", "gusts"], "boons": ["high_winds", "tailwinds"]},
+    {"id": "overrun", "name": "Overrun", "weight": 4, "frontier": 3, "monsterCap": 1.8, "danger": 4, "champions": 2.0, "boons": ["proving_grounds"]},
+    {"id": "weightless", "name": "Weightless", "weight": 3, "frontier": 3, "hazards": ["ender_drift"], "boons": ["low_gravity", "ley_convergence"]}
   ],
 
   "_intruders": "An ordinary region may roll one rare intruder: a dangerous mob from elsewhere that atlas spawns near players there (never bosses). Entries: entity,weight,maxNearby[,night|day][,climate tags]. rate: spawn attempts per player per minute.",
@@ -313,7 +324,7 @@
       "boons": ["rich_pasture"]
     },
     {
-      "id": "wrong_dimension", "name": "The Wrong Dimension", "tier": "legendary",
+      "id": "wrong_dimension", "frontier": 1, "name": "The Wrong Dimension", "tier": "legendary",
       "temperature": 2, "humidity": 0,
       "biomes": ["minecraft:stony_peaks", "minecraft:windswept_gravelly_hills", "minecraft:stony_shore"],
       "stones": ["minecraft:end_stone"],
@@ -362,7 +373,7 @@
       "wanderRate": 3.0
     },
     {
-      "id": "tainted_lands", "name": "The Tainted Lands", "tier": "legendary",
+      "id": "tainted_lands", "frontier": 1, "name": "The Tainted Lands", "tier": "legendary",
       "requires": ["thaumaturge"],
       "temperature": 2, "humidity": 3,
       "biomes": ["thaumaturge:tainted_lands", "biomesoplenty:wasteland", "biomesoplenty:dead_forest"],
@@ -373,7 +384,7 @@
       "wanderers": ["thaumaturge:taint_crawler,3,3", "thaumaturge:mind_spider,2,2,night"], "wanderRate": 1.0
     },
     {
-      "id": "toxic_barrens", "name": "The Toxic Barrens", "tier": "legendary",
+      "id": "toxic_barrens", "frontier": 1, "name": "The Toxic Barrens", "tier": "legendary",
       "requires": ["alexscaves"],
       "temperature": 3, "humidity": 0,
       "biomes": ["biomesoplenty:wasteland", "minecraft:badlands", "minecraft:desert"],

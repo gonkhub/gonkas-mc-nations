@@ -92,6 +92,57 @@ public final class Names {
         }
     }
 
+    // An island chain (#98), named as a continent is but said to be islands: "Thial Islands",
+    // "Isles of Drum", "Kael Archipelago". (i, j) is the chain's plate address.
+    private static final String[] CHAIN = {"Islands", "Isles", "Archipelago", "Chain", "Keys", "Islands", "Isles"};
+
+    public static String chain(long seed, int i, int j) {
+        for (int attempt = 0; ; attempt++) {
+            final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 31, i, j) ^ Hash.mix(attempt + 3));
+            final StringBuilder s = new StringBuilder();
+            s.append(ONSET[rng.nextInt(ONSET.length)]).append(VOWEL[rng.nextInt(VOWEL.length)])
+                    .append(CODA[rng.nextInt(CODA.length)]);
+            if (rng.nextDouble() < 0.5) {
+                s.append(VOWEL[rng.nextInt(VOWEL.length)]).append(CODA[1 + rng.nextInt(CODA.length - 1)]);
+            }
+            final boolean of = rng.nextDouble() < 0.2;
+            final String noun = CHAIN[rng.nextInt(CHAIN.length)];
+            if (attempt >= 8 || !blocked(s.toString().toLowerCase())) {
+                return of ? "Isles of " + cap(s.toString()) : cap(s.toString()) + " " + noun;
+            }
+        }
+    }
+
+    // One island of a chain: a proper name and a word for the island, by its size and climate
+    // ("Varrow Cay", "Osk Atoll", "Meth Skerry", "Brael Island"). `radius` in blocks; temperature
+    // 0 (frozen) to 4 (hot).
+    public static String island(long seed, int i, int j, int region, double radius, int temperature) {
+        final String[] nouns;
+        if (radius < 190) {
+            nouns = temperature <= 1 ? new String[] {"Skerry", "Holm", "Islet", "Rock"}
+                    : temperature >= 3 ? new String[] {"Cay", "Key", "Atoll", "Islet"}
+                    : new String[] {"Islet", "Holm", "Cay", "Key"};
+        } else if (radius < 330) {
+            nouns = temperature <= 1 ? new String[] {"Isle", "Holm", "Island"}
+                    : temperature >= 3 ? new String[] {"Isle", "Atoll", "Island"}
+                    : new String[] {"Isle", "Island", "Eyot"};
+        } else {
+            nouns = new String[] {"Island", "Isle", "Island"};
+        }
+        for (int attempt = 0; ; attempt++) {
+            final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 32, i, j) ^ Hash.mix(region + attempt * 16 + 57));
+            final StringBuilder s = new StringBuilder();
+            s.append(ONSET[rng.nextInt(ONSET.length)]).append(VOWEL[rng.nextInt(VOWEL.length)])
+                    .append(CODA[rng.nextInt(CODA.length)]);
+            if (rng.nextDouble() < 0.5) {
+                s.append(VOWEL[rng.nextInt(VOWEL.length)]).append(CODA[1 + rng.nextInt(CODA.length - 1)]);
+            }
+            if (attempt >= 8 || !blocked(s.toString().toLowerCase())) {
+                return cap(s.toString()) + " " + nouns[rng.nextInt(nouns.length)];
+            }
+        }
+    }
+
     private static String[] nouns(String path) {
         final String p = path == null ? "" : path;
         if (has(p, "badlands", "mesa", "canyon")) return new String[] {"Mesas", "Badlands", "Reds"};

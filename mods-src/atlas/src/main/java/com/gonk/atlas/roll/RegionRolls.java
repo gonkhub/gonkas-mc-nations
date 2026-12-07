@@ -438,7 +438,8 @@ public final class RegionRolls {
             t2 = 3 - t1;
         }
         final List<OrePick> ores = new ArrayList<>();
-        final double abundant = rules.d("oreAbundantChance");
+        // Ores come up abundant more often on the frontier (#99).
+        final double abundant = Math.min(1, rules.d("oreAbundantChance") * presets.frontier(plate).oreAbundant());
         final int mult = rules.i("oreAbundantMultiplier");
         final int base = rules.i("oreRolledMultiplier");
         for (String name : pick(rng, tier1, t1)) {

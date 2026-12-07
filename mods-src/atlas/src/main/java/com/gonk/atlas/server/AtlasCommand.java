@@ -588,6 +588,10 @@ public final class AtlasCommand {
         final Map<String, Integer> traits = new TreeMap<>();
         final java.util.List<String> intruders = new java.util.ArrayList<>();
         int regions = 0;
+        // Per frontier tier (#99): regions, presets, rare-or-better presets, traits, ores, abundant ores.
+        final Map<String, int[]> tiers = new java.util.LinkedHashMap<>();
+        tiers.put("(none)", new int[6]);
+        rolls.presets().frontierTiers().forEach(t -> tiers.put(t.name(), new int[6]));
         for (int i = -plates; i <= plates; i++) {
             for (int j = -plates; j <= plates; j++) {
                 final AtlasGeometry.Plate p = g.plate(i, j);
@@ -599,6 +603,14 @@ public final class AtlasCommand {
                     final var preset = rolls.presets().at(p, r);
                     final var roll = rolls.roll(p, r);
                     roll.traits().forEach(t -> traits.merge(t, 1, Integer::sum));
+                    final String tierName = rolls.presets().frontier(p).name();
+                    final int[] n = tiers.computeIfAbsent(tierName.isEmpty() ? "(none)" : tierName, k -> new int[6]);
+                    n[0]++;
+                    n[1] += preset == null ? 0 : 1;
+                    n[2] += preset != null && (preset.tier().equals("rare") || preset.tier().equals("legendary")) ? 1 : 0;
+                    n[3] += roll.traits().size();
+                    n[4] += roll.ores().size();
+                    n[5] += (int) roll.ores().stream().filter(o -> o.abundant()).count();
                     if (preset == null && !roll.effects().wanderers().isEmpty()) {
                         intruders.add(roll.effects().wanderers().get(0).split(",")[0] + " at plate " + p.i() + ","
                                 + p.j() + " region " + r);
@@ -614,7 +626,11 @@ public final class AtlasCommand {
         }
         final String text = counts.values().stream().mapToInt(Integer::intValue).sum() + " of " + regions
                 + " regions rolled a preset (" + rolls.presets().all().size() + " presets loaded): " + counts + b
-                + "\ntraits: " + traits + "\nintruders: " + intruders;
+                + "\ntraits: " + traits + "\nintruders: " + intruders + "\nfrontier: " + tiers.entrySet().stream()
+                        .map(e -> String.format("%s regions=%d presets=%d rare+=%d traits=%d ores=%d abundant=%d",
+                                e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2], e.getValue()[3],
+                                e.getValue()[4], e.getValue()[5]))
+                        .collect(java.util.stream.Collectors.joining("; "));
         c.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }

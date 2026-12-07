@@ -20,8 +20,17 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,
-  animals, monsters and climate, a name, a first finder, and a card on the map. The chain is named
-  like a continent.
+  animals, monsters and climate, a first finder, and a card on the map. Islands are named as
+  islands ("Thelon Isle", "Osk Cay", "Meth Skerry") and so are their chains ("Saeraex Islands",
+  "Isles of Woul").
+- **Frontier tiers.** Continents nobody has reached yet now belong to a tier by how far they lie
+  from spawn: the Frontier from 30,000 blocks, the Wilds from 60,000 and the World's Edge from
+  100,000, shown on the region and continent cards. The farther the tier, the more often a region
+  is a preset (and a rare or legendary one), the more traits regions carry, the more often ores
+  come up abundant, and the more often an intruder lives there. Some finds only exist out there:
+  Blessed and Cursed regions from the Frontier, Shattered and Tempest-wracked from the Wilds,
+  Overrun and Weightless at the World's Edge; The Wrong Dimension, The Tainted Lands and The
+  Toxic Barrens no longer turn up nearer than the Frontier. Land already explored is unchanged.
 - **Ore bonus by distance grows more slowly.** Ores now gain 4% more drops per 1,600 blocks from spawn
   instead of 10%, up to four times (was six): about double at 45,000 blocks, where it was nearly
   fourfold. Ore experience follows the same slower curve, up to six times.

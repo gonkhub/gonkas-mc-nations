@@ -28,11 +28,14 @@ import net.minecraft.network.FriendlyByteBuf;
 //
 // 1.7.0 (#48): `monsterCap`, the region's monster-cap multiplier (1 = vanilla), so the card can
 // say whether enemies spawn at a low, normal or high rate there.
+//
+// 1.23.0 (#99): `frontier`, the name of the continent's frontier tier ("Wilds"), empty for land
+// with none and for seas.
 public record RegionInfo(int i, int j, int region, String continent, String name, String stone,
         List<Entry> ores, List<Entry> plants, List<Entry> trees, List<Entry> monsters, List<Entry> creatures,
         String preset, String tier, String kind, String continentFinder, String continentFinderId,
         String regionFinder, String regionFinderId, List<String> traits, List<String> hazards, List<String> boons,
-        int levelMin, int levelMax, float monsterCap) {
+        int levelMin, int levelMax, float monsterCap, String frontier) {
 
     // `id` is an item id for ores, plants and trees (a tree's is its log) and an entity type id
     // for mobs. A universal tree is never abundant.
@@ -59,7 +62,7 @@ public record RegionInfo(int i, int j, int region, String continent, String name
             String regionFinder, String regionFinderId) {
         return new RegionInfo(i, j, region, continent, name, stone, ores, plants, trees, monsters, creatures, preset,
                 tier, kind, continentFinder, continentFinderId, regionFinder, regionFinderId, traits, hazards, boons,
-                levelMin, levelMax, monsterCap);
+                levelMin, levelMax, monsterCap, frontier);
     }
 
     void write(FriendlyByteBuf buf) {
@@ -87,6 +90,7 @@ public record RegionInfo(int i, int j, int region, String continent, String name
         buf.writeVarInt(levelMin + 1);
         buf.writeVarInt(levelMax + 1);
         buf.writeFloat(monsterCap);
+        buf.writeUtf(frontier);
     }
 
     static RegionInfo read(FriendlyByteBuf buf) {
@@ -94,7 +98,7 @@ public record RegionInfo(int i, int j, int region, String continent, String name
                 buf.readUtf(), buf.readUtf(), readEntries(buf), readEntries(buf), readEntries(buf), readEntries(buf),
                 readEntries(buf), buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readUtf(), buf.readUtf(),
                 buf.readUtf(), buf.readUtf(), strings(buf), strings(buf), strings(buf), buf.readVarInt() - 1,
-                buf.readVarInt() - 1, buf.readFloat());
+                buf.readVarInt() - 1, buf.readFloat(), buf.readUtf());
     }
 
     private static List<String> strings(FriendlyByteBuf buf) {
