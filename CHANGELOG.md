@@ -17,6 +17,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Abyss seas.** The Abyssal Chasm is now a kind of sea region: an Abyss sea has the chasm under
+  its whole floor, edge to edge, and other unexplored seas have none. Seas already explored keep
+  the chasms they have.
 - **Daily weather.** Every dawn each region and sea rolls for a day of its own weather: thunderstorms,
   rain or fog. You are told once when you meet it. Regions with storms of their own keep them, and
   Calm Waters and Hallowed Ground stay fair.

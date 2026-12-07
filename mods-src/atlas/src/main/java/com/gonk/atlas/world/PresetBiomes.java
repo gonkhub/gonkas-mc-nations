@@ -89,6 +89,61 @@ public final class PresetBiomes {
         return generator == overworldGenerator && generator != null;
     }
 
+    // ABYSS SEAS (#93). Alex's Caves puts its Abyssal Chasm in small patches anywhere under the
+    // ocean, by a lookup of its own that answers ahead of the biome source. With it installed, the
+    // chasm is a sea type instead: in a sea region that rolled "abyss" every lookup below the sea
+    // floor (Alex's Caves' own depth band for the chasm) is the chasm, edge to edge, and in every
+    // other sea the lookup is answered here as the source would have, so Alex's Caves never gets to
+    // add a patch. Only in seas on the current sea presets: a sea that had chunks before this
+    // arrived is pinned to older presets (SeaBook) and keeps Alex's Caves' own placement, so no
+    // chasm is cut off at the edge of an old chunk. The shelf, home waters and the land are left
+    // alone.
+    public static final String ABYSS = "abyss";
+    private static final float CHASM_DEPTH = 0.2f;
+    private static final ResourceKey<Biome> CHASM = ResourceKey.create(Registries.BIOME,
+            ResourceLocation.fromNamespaceAndPath("alexscaves", "abyssal_chasm"));
+    // A sea's roll reads its climate, which can come back through the biome source.
+    private static final ThreadLocal<Boolean> IN_ABYSS = ThreadLocal.withInitial(() -> false);
+
+    public static Holder<Biome> abyss(Object source, int qx, int qy, int qz, Climate.Sampler sampler) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final com.gonk.atlas.roll.SeaRolls seas = WorldgenState.seas();
+        final Registry<Biome> reg = biomes;
+        if (g == null || seas == null || reg == null || overworldSource == null || IN_ABYSS.get()
+                || !ModList.get().isLoaded("alexscaves")) {
+            return null;
+        }
+        final int x = (qx << 2) + 2;
+        final int z = (qz << 2) + 2;
+        final AtlasGeometry.Sample s = g.sample(x, z);
+        if (s.keep() > 0 || !AtlasGeometry.atSea(s)) {
+            return null;
+        }
+        final AtlasGeometry.Sea sea = g.sea(x, z, s);
+        if (sea == null || sea.home() || !isOverworldSource(source)) {
+            return null;
+        }
+        final com.gonk.atlas.roll.SeaBook book = seas.book();
+        if (book != null && book.indexOf(sea.i(), sea.j()) != book.current()) {
+            return null;
+        }
+        final boolean abyss;
+        IN_ABYSS.set(true);
+        try {
+            abyss = ABYSS.equals(seas.roll(sea).type().id());
+        } finally {
+            IN_ABYSS.set(false);
+        }
+        final Climate.TargetPoint target = sampler.sample(qx, qy, qz);
+        if (abyss && Climate.unquantizeCoord(target.depth()) >= CHASM_DEPTH) {
+            final Holder<Biome> chasm = reg.getHolder(CHASM).orElse(null);
+            if (chasm != null) {
+                return chasm;
+            }
+        }
+        return original((MultiNoiseBiomeSource) source, target, qx, qy, qz);
+    }
+
     // The biome for this lookup, or null to let the source answer as it always does.
     public static Holder<Biome> resolve(Object source, int qx, int qy, int qz, Climate.Sampler sampler) {
         final AtlasGeometry g = WorldgenState.geometry();

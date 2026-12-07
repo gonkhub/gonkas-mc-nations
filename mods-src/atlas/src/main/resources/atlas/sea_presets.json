@@ -49,6 +49,8 @@
      "wanderers": ["alexscaves:deep_one,4,3,water", "alexscaves:deep_one_knight,1,1,night,water",
                    "alexscaves:deep_one_mage,1,1,night,water"],
      "wanderRate": 1.0},
+    {"id": "abyss", "name": "Abyss", "tier": "rare", "weight": 10, "requires": ["alexscaves"],
+     "nouns": ["Abyss", "Chasm", "Deep"], "danger": 2, "champions": 1.5, "hazards": [], "boons": ["treasure_tides"]},
     {"id": "coral", "name": "Coral Sea", "tier": "rare", "weight": 3, "climate": ["notcold"], "requires": ["cataclysm"],
      "nouns": ["Reef", "Reefs", "Shallows"], "danger": 1, "hazards": ["stingers"],
      "boons": ["clear_water", "fishing_grounds"],

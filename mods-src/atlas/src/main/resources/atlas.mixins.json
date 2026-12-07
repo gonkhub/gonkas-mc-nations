@@ -17,6 +17,7 @@
     "LocalMobCapCalculatorMixin",
     "MobCountsAccessor",
     "MonumentBuildingAccessor",
+    "AbyssBiomeSourceMixin",
     "MultiNoiseBiomeSourceAccessor",
     "MultiNoiseBiomeSourceMixin",
     "NaturalSpawnerMixin",
