@@ -12,18 +12,25 @@ import com.thee.the_e.caravan.TradeMapNetwork;
 public final class ClientTradeMap {
 
     private static volatile List<TradeMapNetwork.Line> lines = List.of();
+    private static volatile List<TradeMapNetwork.Node> nodes = List.of();
     private static volatile List<TradeMapNetwork.Marker> markers = List.of();
 
     private ClientTradeMap() {
     }
 
-    public static void accept(List<TradeMapNetwork.Line> nextLines, List<TradeMapNetwork.Marker> nextMarkers) {
+    public static void accept(List<TradeMapNetwork.Line> nextLines, List<TradeMapNetwork.Node> nextNodes,
+            List<TradeMapNetwork.Marker> nextMarkers) {
         lines = List.copyOf(nextLines);
+        nodes = List.copyOf(nextNodes);
         markers = List.copyOf(nextMarkers);
     }
 
     public static List<TradeMapNetwork.Line> lines() {
         return lines;
+    }
+
+    public static List<TradeMapNetwork.Node> nodes() {
+        return nodes;
     }
 
     public static List<TradeMapNetwork.Marker> markers() {

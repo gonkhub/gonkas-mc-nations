@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // waiting at a platform or aboard a train are not drawn: thee does not know where a train is.
 public final class TradeMapNetwork {
 
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final long INTERVAL_TICKS = 100L;
 
     private TradeMapNetwork() {
@@ -51,7 +51,20 @@ public final class TradeMapNetwork {
             boolean outbound) {
     }
 
-    public record TradeMap(List<Line> lines, List<Marker> markers) implements CustomPacketPayload {
+    // One kind of goods a colony has for sale and how many.
+    public record Sale(Item item, int count) {
+    }
+
+    // A colony that can trade (thee 1.57.0, #85): where it is, whether it has a caravan station and
+    // a dock, and the most of what it sells. Everybody is sent every colony: what a station offers
+    // is what its Network tab already shows any trading partner.
+    public record Node(String dimension, int x, int z, String name, boolean station, boolean dock,
+            List<Sale> sells) {
+    }
+
+    private static final int NODE_SELLS = 8;
+
+    public record TradeMap(List<Line> lines, List<Node> nodes, List<Marker> markers) implements CustomPacketPayload {
         public static final Type<TradeMap> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map"));
 
@@ -74,6 +87,20 @@ public final class TradeMapNetwork {
             buf.writeVarInt(line.bz());
             buf.writeVarInt(line.mode());
         }
+        buf.writeVarInt(map.nodes().size());
+        for (Node node : map.nodes()) {
+            buf.writeUtf(node.dimension());
+            buf.writeVarInt(node.x());
+            buf.writeVarInt(node.z());
+            buf.writeUtf(node.name());
+            buf.writeBoolean(node.station());
+            buf.writeBoolean(node.dock());
+            buf.writeVarInt(node.sells().size());
+            for (Sale sale : node.sells()) {
+                buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(sale.item()));
+                buf.writeVarInt(sale.count());
+            }
+        }
         buf.writeVarInt(map.markers().size());
         for (Marker marker : map.markers()) {
             buf.writeUtf(marker.dimension());
@@ -94,6 +121,22 @@ public final class TradeMapNetwork {
             l.add(new Line(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                     buf.readVarInt()));
         }
+        final int nodes = buf.readVarInt();
+        final List<Node> n = new ArrayList<>(nodes);
+        for (int i = 0; i < nodes; i++) {
+            final String dimension = buf.readUtf();
+            final int x = buf.readVarInt();
+            final int z = buf.readVarInt();
+            final String name = buf.readUtf();
+            final boolean station = buf.readBoolean();
+            final boolean dock = buf.readBoolean();
+            final int count = buf.readVarInt();
+            final List<Sale> sells = new ArrayList<>(count);
+            for (int j = 0; j < count; j++) {
+                sells.add(new Sale(BuiltInRegistries.ITEM.get(buf.readResourceLocation()), buf.readVarInt()));
+            }
+            n.add(new Node(dimension, x, z, name, station, dock, sells));
+        }
         final int markers = buf.readVarInt();
         final List<Marker> m = new ArrayList<>(markers);
         for (int i = 0; i < markers; i++) {
@@ -101,13 +144,13 @@ public final class TradeMapNetwork {
                     BuiltInRegistries.ITEM.get(buf.readResourceLocation()), buf.readVarInt(), buf.readVarLong(),
                     buf.readUtf(), buf.readBoolean()));
         }
-        return new TradeMap(l, m);
+        return new TradeMap(l, n, m);
     }
 
     public static void register(final RegisterPayloadHandlersEvent event) {
         event.registrar(VERSION).optional().playToClient(TradeMap.TYPE, TradeMap.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
-                        () -> com.thee.the_e.client.ClientTradeMap.accept(payload.lines(), payload.markers())));
+                        () -> com.thee.the_e.client.ClientTradeMap.accept(payload.lines(), payload.nodes(), payload.markers())));
     }
 
     // Server tick. Costs one network graph read (cached for a minute) and a pass over caravans per
@@ -131,9 +174,40 @@ public final class TradeMapNetwork {
                     }));
         }
         final List<Line> shared = List.copyOf(lines);
+        final List<Node> nodes = nodes(data);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            PacketDistributor.sendToPlayer(player, new TradeMap(shared, markersFor(server, data, player)));
+            PacketDistributor.sendToPlayer(player, new TradeMap(shared, nodes, markersFor(server, data, player)));
         }
+    }
+
+    // Every colony with a caravan station or a dock.
+    static List<Node> nodes(SettlementData data) {
+        final List<Node> out = new ArrayList<>();
+        for (Settlement settlement : data.all()) {
+            final StationLedger ledger = data.ledgerForSettlement(settlement.id());
+            if (ledger == null) {
+                continue;
+            }
+            final boolean station = ledger.hasStation();
+            final boolean dock = com.thee.the_e.freight.WaterRoutes.hasDock(ledger.colonyId(), ledger.dimension());
+            if (!station && !dock) {
+                continue;
+            }
+            final List<Sale> sells = new ArrayList<>();
+            if (station) {
+                for (Map.Entry<Item, Integer> held : ledger.goods().entrySet()) {
+                    final int forSale = Math.min(held.getValue(), ledger.exportTarget(held.getKey()));
+                    if (forSale > 0) {
+                        sells.add(new Sale(held.getKey(), forSale));
+                    }
+                }
+                sells.sort(java.util.Comparator.comparingInt(Sale::count).reversed());
+            }
+            out.add(new Node(settlement.dimension().location().toString(), settlement.center().getX(),
+                    settlement.center().getZ(), settlement.name(), station, dock,
+                    List.copyOf(sells.subList(0, Math.min(NODE_SELLS, sells.size())))));
+        }
+        return out;
     }
 
     static List<Marker> markersFor(MinecraftServer server, SettlementData data, ServerPlayer player) {

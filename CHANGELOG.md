@@ -17,6 +17,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Trading colonies on the world map.** Every colony with a caravan station or a dock now has a
+  square on the map: gold for a station, blue for a dock. Point at one to see its name, whether it
+  has a station and a dock, and what it has for sale.
+- Trade routes on the world map are drawn wider with a dark edge, so they are easier to spot.
 - Fixed the server freezing for a second or two when a ship, or a player riding one, moves into
   terrain that is still generating
 - Reinforced hull plate and reinforced glass now join up seamlessly, without a frame between blocks

@@ -298,6 +298,11 @@ public final class WaterRoutes extends SavedData {
         return DOCK_NAME.matcher(tail).find();
     }
 
+    // Whether the colony has a built dock, for the map (thee 1.57.0, #85).
+    public static boolean hasDock(int colonyId, ResourceKey<Level> dimension) {
+        return !findDocks(colonyId, dimension).isEmpty();
+    }
+
     private static List<BlockPos> findDocks(int colonyId, ResourceKey<Level> dimension) {
         if (!com.thee.the_e.colony.ColonyIntegration.isAvailable()) {
             return List.of();
