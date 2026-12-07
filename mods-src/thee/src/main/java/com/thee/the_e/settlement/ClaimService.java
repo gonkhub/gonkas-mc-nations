@@ -205,6 +205,11 @@ public final class ClaimService {
             return;
         }
         final MinecraftServer server = level.getServer();
+        // Sable loads force-loaded ship plots while a level is still being constructed, before the
+        // overworld (where the settlement data lives) exists. Nothing to claim for yet (#86).
+        if (server.overworld() == null) {
+            return;
+        }
         final SettlementData data = SettlementData.get(server);
         if (data.all().isEmpty()) {
             return;
