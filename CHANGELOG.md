@@ -25,10 +25,15 @@ record lives in `docs/`, which deliberately stays out of this repo.
   into a delta as they near the coast, fanning out to anything from two to nine mouths; some carry
   a braided side channel around a long river island, or swell into a river lake part-way down.
   Larger continents sometimes hold an inland sea at their heart, with every great river flowing
-  out of it to a different coast. All of it is at sea level and six to fifteen blocks deep, the
-  main channels 30 to 70 blocks wide, so a ship can sail in from the ocean to the heart of the
-  continent. Through low country the banks are gentle; through high country the river runs in a
-  gorge. Land already explored, and the starter continent, keep their rivers as they are.
+  out of it to a different coast. Channels are six to sixteen blocks deep and the main ones 30 to
+  70 blocks wide. Land already explored, and the starter continent, keep their rivers as they are.
+- **Waterfalls.** Great rivers never slope. A river runs in level stretches a few hundred blocks
+  long, each as high as the land it crosses allows, and steps down from one to the next in a
+  waterfall: a single block on a gentle slope, dozens where it leaves the highlands. The last
+  stretch of every river is at sea level, so a ship can sail in from the ocean as far as the first
+  fall; above it the river, its lakes and even an inland sea can stand high in the hills.
+  Tributaries can arrive above the river they join and pour into it. Through low country the banks
+  are gentle; where the land stands well above the water the river runs in a gorge.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,

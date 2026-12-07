@@ -7,8 +7,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 // GREAT RIVERS (#100). Every varied-layout continent has a river network of its own, worked out
-// once from the atlas seed. Pure geometry, as the rest of this package: the world layer (SeaFloor)
-// turns it into a cut in the terrain and decides which continents get it.
+// once from the atlas seed. Pure geometry, as the rest of this package: the world layer (SeaFloor,
+// RiverWater) turns it into terrain and water and decides which continents get it.
 //
 // WHAT A CONTINENT CAN HAVE.
 //   trunk rivers   one to three, each rising inland and winding to the sea
@@ -22,6 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 //   river lakes    a wide pool part-way down
 //   tributaries    joining above the delta, sometimes with a tributary of their own
 //   estuaries      every mouth flares as it meets the sea
+//   waterfalls     see LEVELS
 //
 // A channel is a chain of short straight segments. It is found by walking outward through the
 // continent's own distance field (d: 0 at the heart, 1 at the coast), always gaining ground toward
@@ -29,25 +30,53 @@ import java.util.concurrent.ConcurrentHashMap;
 // never loop back or fail to reach the sea. It ends well past the coast, in water that is ocean
 // whatever the terrain noise says.
 //
+// LEVELS (waterfalls). Water never slopes. A channel is a run of REACHES, each dead level along its
+// whole length, and where one reach ends the next begins lower: a waterfall, as tall as the
+// difference - one block or a hundred. The lowest reach of every river is at sea level.
+//
+// A reach's level comes from the land the river runs through, read through `Heights` (the natural
+// ground, before any river is cut). Going downstream a river's water may never rise, and a reach
+// may never stand higher than the lowest ground along it; so the level at a point is the lowest
+// ground anywhere UPSTREAM of it. A river that rises in highlands and comes down through
+// foothills is therefore high in the highlands and falls where the land falls: a great fall at a
+// mountain front, a string of small ones down a gentle slope. A river whose course dips through
+// low ground on the way stays low from there up, and passes the higher ground after it in a
+// gorge, as every river did before waterfalls. Reaches are a few hundred blocks long.
+//
+// Where channels meet they need not agree: the higher pours into the lower. A tributary can
+// arrive above the river it joins and fall into it; a delta's fork leaves level with its parent
+// and may step down on its own way to the sea.
+//
 // THE CUT. At a point, the ground is cut down to a target height. Across the channel the bed is a
-// shallow bowl a few blocks under its bed height; at the bank it rises to the waterline over ten
-// blocks, then at 45 degrees. So through low country the river has gentle banks, and through high
-// country it sits in a gorge whose rim is as far from the water as the land is high. Past REACH
-// blocks from the bank nothing is cut. All the water is at sea level, which is what makes every
-// river, lake and inland sea reachable by ship from the ocean.
+// shallow bowl `depth` under the water; at the bank it rises to the waterline at one in two, then
+// at 45 degrees. So through low country the river has gentle banks, and through high country it
+// sits in a gorge whose rim is as far from the water as the land is high. Past REACH blocks from
+// the bank nothing is cut. Inside a channel only that channel's own shape applies, so a lower
+// channel next to a higher one bites a clean step out of it instead of a slope: the fall's face.
+//
+// THE BANK. Water above sea level has to be held in. Beside every raised reach the ground is made
+// at least two blocks higher than the water for a few blocks, then lets go at 45 degrees. Where the
+// land is already higher (nearly everywhere, by the rule above) this changes nothing; it is what
+// closes the gap at the lip of a fall and wherever a held level stands over a dip.
 public final class Rivers {
     public static final double OFF = 4096;
-    // Sea level is 63: a trunk river is 8 deep in mid-channel, a tributary 6.
-    static final double TRUNK_BED = 55;
-    static final double BRANCH_BED = 57;
-    static final double LAKE_BED = 53;
-    static final double SEA_BED = 47;
+    public static final double SEA = 63;
+    static final double TRUNK_DEPTH = 8;
+    static final double FORK_DEPTH = 7;
+    static final double BRANCH_DEPTH = 6;
+    static final double LAKE_DEPTH = 10;
+    static final double SEA_DEPTH = 16;
     // How far past the bank the valley side can reach.
     static final double REACH = 170;
     private static final double STEP = 24;
     private static final int GRID = 7;
 
-    public record Seg(double x0, double z0, double x1, double z1, double h0, double h1, double bed) {
+    // The natural height of the ground at a column: the Y of the first free block above it.
+    public interface Heights {
+        double at(double x, double z);
+    }
+
+    public record Seg(double x0, double z0, double x1, double z1, double h0, double h1, double depth, double level) {
     }
 
     // One feature of the network, for maps and commands. `kind` is "river", "tributary" or
@@ -56,22 +85,54 @@ public final class Rivers {
             String notes) {
     }
 
-    // The cut at a point: the target height, how far the point is from the river's centre line and
-    // the half-width of the channel there.
-    public record At(double target, double dist, double half) {
+    // A waterfall, for maps and commands: where it is and the two levels it joins.
+    public record Fall(double x, double z, int from, int to) {
+    }
+
+    // What the network does to a column.
+    //   target   the ground is cut down to this height (OFF: no cut)
+    //   bank     the ground is raised to at least this height (-OFF: no bank)
+    //   bankLevel  the water level of the reach that bank holds in
+    //   water    the column is inside a channel: `level` is its water level (water fills up to the
+    //            block below it), `dist` the distance from the channel's centre line, `half` the
+    //            channel's half-width there
+    public record At(double target, double bank, double bankLevel, double dist, double half, double level,
+            boolean water) {
         public boolean channel() {
-            return dist <= half + 3;
+            return water && dist <= half + 3;
         }
+
+        public boolean raised() {
+            return water && level > SEA + 0.5;
+        }
+    }
+
+    // The width of the shore: where the bed climbs from the edge of the channel to the waterline.
+    static double shore(double depth) {
+        return 2 * (depth - 3);
+    }
+
+    static double profile(double dist, double half, double depth, double level) {
+        final double bed = level - depth;
+        if (dist <= half) {
+            final double q = dist / half;
+            return bed + 3 * q * q;
+        }
+        final double t = dist - half;
+        final double shore = shore(depth);
+        return t <= shore ? bed + 3 + t * 0.5 : level + (t - shore);
     }
 
     public static final class Network {
         private final Seg[] segs;
         private final Map<Long, int[]> grid;
         private final List<River> rivers;
+        private final List<Fall> falls;
 
-        Network(List<Seg> segs, List<River> rivers) {
+        Network(List<Seg> segs, List<River> rivers, List<Fall> falls) {
             this.segs = segs.toArray(new Seg[0]);
             this.rivers = List.copyOf(rivers);
+            this.falls = List.copyOf(falls);
             final Map<Long, List<Integer>> cells = new HashMap<>();
             for (int k = 0; k < this.segs.length; k++) {
                 final Seg s = this.segs[k];
@@ -94,13 +155,26 @@ public final class Rivers {
             return rivers;
         }
 
-        // The lowest cut any of the network's rivers makes here, or null where none reaches.
+        public List<Fall> falls() {
+            return falls;
+        }
+
+        // What the network does to this column, or null where it does nothing.
         public At at(double x, double z) {
             final int[] near = grid.get(key((int) Math.floor(x) >> GRID, (int) Math.floor(z) >> GRID));
             if (near == null) {
                 return null;
             }
-            At best = null;
+            boolean in = false;
+            double inTarget = 0;
+            double inDist = 0;
+            double inHalf = 0;
+            double inLevel = 0;
+            double cut = OFF;
+            double cutDist = 0;
+            double cutHalf = 0;
+            double bank = -OFF;
+            double bankLevel = 0;
             for (int k : near) {
                 final Seg s = segs[k];
                 final double dx = s.x1 - s.x0;
@@ -113,22 +187,42 @@ public final class Rivers {
                 if (dist > half + REACH) {
                     continue;
                 }
-                final double target = profile(dist, half, s.bed);
-                if (best == null || target < best.target) {
-                    best = new At(target, dist, half);
+                final double target = profile(dist, half, s.depth, s.level);
+                final double shore = shore(s.depth);
+                if (dist < half + shore) {
+                    // Inside a channel: the lowest water wins, and among equals the deepest bed.
+                    if (!in || s.level < inLevel - 0.5 || (s.level < inLevel + 0.5 && target < inTarget)) {
+                        in = true;
+                        inTarget = target;
+                        inDist = dist;
+                        inHalf = half;
+                        inLevel = s.level;
+                    }
+                    continue;
+                }
+                if (target < cut) {
+                    cut = target;
+                    cutDist = dist;
+                    cutHalf = half;
+                }
+                if (s.level > SEA + 0.5) {
+                    // Two over the water for eight blocks (terrain is smoothed over four, and the rim
+                    // must survive that), then down at 45 degrees.
+                    final double top = s.level + 2 - Math.max(0, dist - half - shore - 8);
+                    if (top > bank) {
+                        bank = top;
+                        bankLevel = s.level;
+                    }
                 }
             }
-            return best;
+            if (in) {
+                return new At(inTarget, -OFF, 0, inDist, inHalf, inLevel, true);
+            }
+            if (cut >= OFF && bank <= -OFF) {
+                return null;
+            }
+            return new At(cut, bank, bankLevel, cutDist, cutHalf, 0, false);
         }
-    }
-
-    static double profile(double dist, double half, double bed) {
-        if (dist <= half) {
-            final double q = dist / half;
-            return bed + 3 * q * q;
-        }
-        final double t = dist - half;
-        return t <= 10 ? bed + 3 + t * 0.5 : bed + 8 + (t - 10);
     }
 
     private static long key(int a, int b) {
@@ -137,24 +231,62 @@ public final class Rivers {
 
     private final AtlasGeometry g;
     private final ConcurrentHashMap<Long, Network> networks = new ConcurrentHashMap<>();
-    private static final Network EMPTY = new Network(List.of(), List.of());
+    private final ConcurrentHashMap<Long, Network> flat = new ConcurrentHashMap<>();
+    private static final Network EMPTY = new Network(List.of(), List.of(), List.of());
 
     Rivers(AtlasGeometry g) {
         this.g = g;
     }
 
     // The continent's rivers. Empty for the starter continent, island chains and specks of land.
-    public Network network(AtlasGeometry.Plate plate) {
+    // With `heights` the reaches take their levels from the land; with null every river is at sea
+    // level (for drawing the layout where there is no world to read).
+    public Network network(AtlasGeometry.Plate plate, Heights heights) {
         if (plate == null || !plate.exists() || (plate.i() == 0 && plate.j() == 0) || AtlasGeometry.isIslands(plate)) {
             return EMPTY;
         }
-        return networks.computeIfAbsent(key(plate.i(), plate.j()), k -> build(plate));
+        return (heights == null ? flat : networks).computeIfAbsent(key(plate.i(), plate.j()),
+                k -> build(plate, heights));
     }
 
     private record Pt(double x, double z, double d) {
     }
 
-    private Network build(AtlasGeometry.Plate p) {
+    private record Plan(double sx, double sz, List<Pt> path, Hash.Seq sub, boolean lake, double lakeR) {
+    }
+
+    private record Pool(double x, double z, double r, double depth, double level) {
+    }
+
+    // A channel before it is laid: its points, the half-width at each, and the water level of each
+    // segment (level[s] is the stretch from point s to point s + 1).
+    private static final class Channel {
+        final List<Pt> pts;
+        final double[] half;
+        final double depth;
+        double[] level;
+        // The channel this one leaves (a fork) and where.
+        final Channel parent;
+        final int parentIndex;
+
+        Channel(List<Pt> pts, double[] half, double depth, Channel parent, int parentIndex) {
+            this.pts = pts;
+            this.half = half;
+            this.depth = depth;
+            this.parent = parent;
+            this.parentIndex = parentIndex;
+        }
+
+        int segs() {
+            return pts.size() - 1;
+        }
+
+        double levelAt(int index) {
+            return level[Math.max(0, Math.min(level.length - 1, index))];
+        }
+    }
+
+    private Network build(AtlasGeometry.Plate p, Heights heights) {
         final Hash.Seq rng = new Hash.Seq(Hash.of(g.seed, 41, p.i(), p.j()));
         final double size = Math.min(p.a(), p.b());
         // By size (the smaller half-axis, in blocks): none on an islet, one on a small continent,
@@ -165,8 +297,9 @@ public final class Rivers {
         final double girth = size < 1700 ? 0.6 : size < 3200 ? 0.8 : 1;
         final List<Seg> segs = new ArrayList<>();
         final List<River> rivers = new ArrayList<>();
+        final List<Fall> falls = new ArrayList<>();
         if (count == 0) {
-            return new Network(segs, rivers);
+            return new Network(segs, rivers, falls);
         }
 
         // An inland sea: a cluster of overlapping basins near the heart of the continent.
@@ -178,22 +311,22 @@ public final class Rivers {
         final double seaR = (240 + 200 * rng.nextDouble()) * (size >= 3200 ? 1.25 : 1);
         final long seaSeed = rng.next();
         final boolean hasSea = sea && g.dOf(p, seaX, seaZ) < 0.4;
+        final List<double[]> lobes = new ArrayList<>();
         if (hasSea) {
             final Hash.Seq sr = new Hash.Seq(seaSeed);
-            segs.add(new Seg(seaX, seaZ, seaX, seaZ, seaR, seaR, SEA_BED));
-            final int lobes = 3 + sr.nextInt(4);
-            for (int k = 0; k < lobes; k++) {
+            lobes.add(new double[] {seaX, seaZ, seaR, SEA_DEPTH});
+            final int n = 3 + sr.nextInt(4);
+            for (int k = 0; k < n; k++) {
                 final double la = sr.nextDouble() * Math.PI * 2;
                 final double ld = seaR * (0.6 + 0.5 * sr.nextDouble());
                 final double lr = seaR * (0.45 + 0.4 * sr.nextDouble());
-                final double lx = seaX + Math.cos(la) * ld;
-                final double lz = seaZ + Math.sin(la) * ld;
-                segs.add(new Seg(lx, lz, lx, lz, lr, lr, SEA_BED + 2));
+                lobes.add(new double[] {seaX + Math.cos(la) * ld, seaZ + Math.sin(la) * ld, lr, SEA_DEPTH - 2});
             }
             count = Math.max(count, 2) + (sr.nextDouble() < 0.4 ? 1 : 0);
-            rivers.add(new River("inland sea", seaX, seaZ, seaX, seaZ, seaR * 2, 0, count + " rivers flow out"));
         }
 
+        // PASS 1: every trunk's course, so the inland sea can take the level they all share.
+        final List<Plan> plans = new ArrayList<>();
         final double base = rng.nextDouble() * Math.PI * 2;
         for (int k = 0; k < count; k++) {
             final double ang = base + k * (Math.PI * 2 / count) + (rng.nextDouble() - 0.5) * 0.9;
@@ -210,27 +343,69 @@ public final class Rivers {
                 continue;
             }
             final List<Pt> path = walk(p, sx, sz, hx, hz, 0, sub);
-            if (path == null || path.size() < 30) {
-                continue;
+            if (path != null && path.size() >= 30) {
+                plans.add(new Plan(sx, sz, path, sub, lake, lakeR));
             }
+        }
+        // The inland sea stands as high as the lowest ground on its shore and at its outlets allows.
+        double seaLevel = SEA;
+        if (hasSea && heights != null) {
+            seaLevel = OFF;
+            for (double[] lobe : lobes) {
+                seaLevel = Math.min(seaLevel, heights.at(lobe[0], lobe[1]) - 2);
+            }
+            for (Plan plan : plans) {
+                seaLevel = Math.min(seaLevel, heights.at(plan.sx, plan.sz) - 2);
+            }
+            seaLevel = Math.max(SEA, Math.floor(seaLevel));
+        }
+        if (hasSea) {
+            for (double[] lobe : lobes) {
+                segs.add(new Seg(lobe[0], lobe[1], lobe[0], lobe[1], lobe[2], lobe[2], lobe[3], seaLevel));
+            }
+            rivers.add(new River("inland sea", seaX, seaZ, seaX, seaZ, seaR * 2, 0,
+                    plans.size() + " rivers flow out, level " + (int) seaLevel));
+        }
+
+        // PASS 2: each river in full.
+        for (Plan plan : plans) {
+            final Hash.Seq sub = plan.sub;
+            final List<Pt> path = plan.path;
             // How the river meets the sea: one mouth, a delta, or a great delta.
             final double style = sub.nextDouble();
             final int forks = size < 1700 ? (style < 0.5 ? 0 : 1) : style < 0.15 ? 0 : style < 0.7 ? 2 : 3;
-            final int[] mouths = {1};
+            final List<Channel> channels = new ArrayList<>();
+            final int[] head = {path.size() - 1};
+            final Channel trunk = channel(p, path, girth * 14, girth * 34, forks, 0, 0, sub, channels, null, 0, head);
             final List<String> notes = new ArrayList<>();
-            final int head = channel(p, path, girth * 14, girth * 34, forks, 0, 0, sub, segs, mouths);
-            if (lake) {
-                segs.add(new Seg(sx, sz, sx, sz, lakeR, lakeR, LAKE_BED));
+            final List<Pool> pools = new ArrayList<>();
+
+            // Levels: the trunk first, then each fork from the level it leaves its parent at.
+            final Hash.Seq lr = new Hash.Seq(sub.next());
+            final int hold = hasSea ? (int) (seaR * 0.6 / STEP) + 4 : plan.lake ? (int) (plan.lakeR / STEP) + 3 : 0;
+            for (Channel c : channels) {
+                if (c.parent == null) {
+                    c.level = levels(c, heights, hasSea ? seaLevel : OFF, SEA, hold, lr);
+                } else {
+                    c.level = levels(c, heights, c.parent.levelAt(c.parentIndex), SEA, 8, lr);
+                }
+            }
+            if (plan.lake) {
+                pools.add(new Pool(plan.sx, plan.sz, plan.lakeR, LAKE_DEPTH, trunk.level[0]));
                 notes.add("source lake");
             }
-            if (mouths[0] > 1) {
+            if (channels.size() > 1) {
                 notes.add("delta");
             }
-            // A braid: a side channel that swings out and comes back, above the delta.
-            if (head > 60 && sub.nextDouble() < 0.5) {
-                final int len = Math.min(head - 25, 30 + sub.nextInt(40));
-                final int i0 = 8 + sub.nextInt(Math.max(1, head - len - 12));
+
+            // A braid: a side channel that swings out and comes back, above the delta. It leaves
+            // level with the trunk and steps down half-way to whatever the trunk has come to.
+            if (head[0] > 60 && sub.nextDouble() < 0.5) {
+                final int len = Math.min(head[0] - 25, 30 + sub.nextInt(40));
+                final int i0 = 8 + sub.nextInt(Math.max(1, head[0] - len - 12));
                 final double out = (70 + 90 * sub.nextDouble()) * (sub.nextDouble() < 0.5 ? -1 : 1);
+                final double top = trunk.levelAt(i0 - 1);
+                final double bottom = trunk.levelAt(i0 + len);
                 double px = 0;
                 double pz = 0;
                 for (int s = 0; s <= len; s++) {
@@ -241,28 +416,31 @@ public final class Rivers {
                     final double x = path.get(i0 + s).x - (b.z - a.z) / l * w;
                     final double z = path.get(i0 + s).z + (b.x - a.x) / l * w;
                     if (s > 0) {
-                        segs.add(new Seg(px, pz, x, z, girth * 9, girth * 9, TRUNK_BED + 1));
+                        segs.add(new Seg(px, pz, x, z, girth * 9, girth * 9, FORK_DEPTH, s <= len / 2 ? top : bottom));
+                        if (s == len / 2 + 1 && top > bottom + 0.5) {
+                            falls.add(new Fall(px, pz, (int) top, (int) bottom));
+                        }
                     }
                     px = x;
                     pz = z;
                 }
                 notes.add("braided");
             }
-            // A river lake: the channel swells into a pool.
-            if (head > 40 && sub.nextDouble() < 0.35) {
-                final Pt at = path.get((int) (head * (0.3 + 0.5 * sub.nextDouble())));
+            // A river lake: the channel swells into a pool, on a stretch that is all one level.
+            if (head[0] > 40 && sub.nextDouble() < 0.35) {
+                final int at = (int) (head[0] * (0.3 + 0.5 * sub.nextDouble()));
                 final double r = (50 + 70 * sub.nextDouble()) * girth;
-                segs.add(new Seg(at.x, at.z, at.x, at.z, r, r, LAKE_BED));
-                notes.add("river lake");
+                final int span = (int) (r / STEP) + 2;
+                if (trunk.levelAt(at - span) == trunk.levelAt(at + span)) {
+                    pools.add(new Pool(path.get(at).x, path.get(at).z, r, LAKE_DEPTH, trunk.levelAt(at)));
+                    notes.add("river lake");
+                }
             }
-            final Pt end = path.get(path.size() - 1);
-            rivers.add(new River("river", sx, sz, end.x, end.z, (path.size() - 1) * STEP, mouths[0],
-                    String.join(", ", notes)));
 
-            // Tributaries join above the delta.
+            // Tributaries join above the delta, at the trunk's level there or above it.
             final int tributaries = size < 1700 ? sub.nextInt(2) : sub.nextInt(3);
             for (int t = 0; t < tributaries; t++) {
-                final int join = (int) (head * (0.25 + 0.6 * sub.nextDouble()));
+                final int join = (int) (head[0] * (0.25 + 0.6 * sub.nextDouble()));
                 final double[] from = offset(path, join, 500 + 600 * sub.nextDouble(), 300 + 500 * sub.nextDouble(),
                         sub.nextDouble() < 0.5 ? -1 : 1);
                 final Hash.Seq wob = new Hash.Seq(sub.next());
@@ -271,29 +449,147 @@ public final class Rivers {
                     continue;
                 }
                 final Pt at = path.get(join);
-                final List<double[]> branch = branch(from[0], from[1], at.x, at.z, wob);
-                if (branch.size() < 12) {
+                final Channel branch = branch(from[0], from[1], at.x, at.z, girth * 8, girth * 13, wob);
+                if (branch.segs() < 12) {
                     continue;
                 }
-                lay(branch, girth * 8, girth * 13, segs);
-                rivers.add(new River("tributary", from[0], from[1], at.x, at.z, (branch.size() - 1) * STEP, 0, ""));
-                if (twig && branch.size() > 24) {
-                    final double[] mid = branch.get(branch.size() / 2);
-                    final double[] prev = branch.get(branch.size() / 2 - 6);
-                    final double l = Math.max(1e-6, Math.hypot(mid[0] - prev[0], mid[1] - prev[1]));
+                branch.level = levels(branch, heights, OFF, trunk.levelAt(join), 0, wob);
+                lay(branch, segs, falls);
+                final double arrives = branch.level[branch.level.length - 1];
+                if (arrives > trunk.levelAt(join) + 0.5) {
+                    falls.add(new Fall(at.x, at.z, (int) arrives, (int) trunk.levelAt(join)));
+                }
+                rivers.add(new River("tributary", from[0], from[1], at.x, at.z, branch.segs() * STEP, 0,
+                        "rises at level " + (int) branch.level[0]));
+                if (twig && branch.segs() > 24) {
+                    final int m = branch.segs() / 2;
+                    final Pt mid = branch.pts.get(m);
+                    final Pt prev = branch.pts.get(m - 6);
+                    final double l = Math.max(1e-6, Math.hypot(mid.x - prev.x, mid.z - prev.z));
                     final double side = wob.nextDouble() < 0.5 ? -1 : 1;
-                    final double tx = mid[0] - (mid[0] - prev[0]) / l * 350 - (mid[1] - prev[1]) / l * side * 450;
-                    final double tz = mid[1] - (mid[1] - prev[1]) / l * 350 + (mid[0] - prev[0]) / l * side * 450;
+                    final double tx = mid.x - (mid.x - prev.x) / l * 350 - (mid.z - prev.z) / l * side * 450;
+                    final double tz = mid.z - (mid.z - prev.z) / l * 350 + (mid.x - prev.x) / l * side * 450;
                     if (g.dOf(p, tx, tz) < 0.85) {
-                        final List<double[]> small = branch(tx, tz, mid[0], mid[1], wob);
-                        if (small.size() >= 10) {
-                            lay(small, girth * 6, girth * 8, segs);
+                        final Channel small = branch(tx, tz, mid.x, mid.z, girth * 6, girth * 8, wob);
+                        if (small.segs() >= 10) {
+                            small.level = levels(small, heights, OFF, branch.levelAt(m), 0, wob);
+                            lay(small, segs, falls);
                         }
                     }
                 }
             }
+
+            int drops = 0;
+            for (Channel c : channels) {
+                final int before = falls.size();
+                lay(c, segs, falls);
+                drops += falls.size() - before;
+            }
+            for (Pool pool : pools) {
+                segs.add(new Seg(pool.x, pool.z, pool.x, pool.z, pool.r, pool.r, pool.depth, pool.level));
+            }
+            if (trunk.level[0] > SEA + 0.5) {
+                notes.add("rises at level " + (int) trunk.level[0] + ", " + drops + " falls");
+            }
+            final Pt end = path.get(path.size() - 1);
+            rivers.add(new River("river", plan.sx, plan.sz, end.x, end.z, (path.size() - 1) * STEP, channels.size(),
+                    String.join(", ", notes)));
         }
-        return new Network(segs, rivers);
+        return new Network(segs, rivers, falls);
+    }
+
+    // THE LEVELS of a channel's segments, source to mouth. `cap` is the highest the channel may
+    // begin (the inland sea or the parent it leaves; OFF for none) and `floor` the lowest it may
+    // end (the river it joins; SEA otherwise). The first `hold` segments keep the starting level
+    // whatever the ground does, so a channel is clear of the lake or parent it leaves before it
+    // steps down. With no heights everything is at the floor.
+    private double[] levels(Channel c, Heights heights, double cap, double floor, int hold, Hash.Seq rng) {
+        final int n = c.segs();
+        final double[] out = new double[n];
+        if (heights == null) {
+            java.util.Arrays.fill(out, floor);
+            return out;
+        }
+        // The lowest natural ground at each point, across the channel and both banks; then, going
+        // downstream, the lowest seen so far. Read at every other point: the ground between two
+        // readings 48 blocks apart can dip a little under both, which the bank makes good.
+        //
+        // GULLIES. Taken raw, one narrow gully or pond on the way would drag the river down to its
+        // floor for good. So a dip shorter than about 300 blocks is bridged first, up to 12 blocks
+        // deep: the reading there is lifted to the lower of the ground either side of it, and the
+        // bank dams the gully where the river crosses.
+        final int m = n / 2 + 1;
+        final double[] read = new double[m];
+        for (int k = 0; k < m; k++) {
+            final int s = Math.min(n, k * 2);
+            final Pt pt = c.pts.get(s);
+            final Pt a = c.pts.get(Math.max(0, s - 1));
+            final Pt b = c.pts.get(Math.min(n, s + 1));
+            final double l = Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z));
+            final double w = c.half[s] + shore(c.depth) + 4;
+            final double nx = -(b.z - a.z) / l * w;
+            final double nz = (b.x - a.x) / l * w;
+            read[k] = Math.min(heights.at(pt.x, pt.z),
+                    Math.min(heights.at(pt.x + nx, pt.z + nz), heights.at(pt.x - nx, pt.z - nz)));
+        }
+        final double[] wide = new double[m];
+        for (int k = 0; k < m; k++) {
+            double hi = read[k];
+            for (int q = Math.max(0, k - 3); q <= Math.min(m - 1, k + 3); q++) {
+                hi = Math.max(hi, read[q]);
+            }
+            wide[k] = hi;
+        }
+        for (int k = 0; k < m; k++) {
+            double lo = wide[k];
+            for (int q = Math.max(0, k - 3); q <= Math.min(m - 1, k + 3); q++) {
+                lo = Math.min(lo, wide[q]);
+            }
+            read[k] = Math.min(lo, read[k] + 12);
+        }
+        final double[] ground = new double[n + 1];
+        double low = cap;
+        for (int s = 0; s <= n; s++) {
+            final Pt pt = c.pts.get(s);
+            if (s % 2 == 0) {
+                low = Math.min(low, read[s / 2] - 2);
+            }
+            // The last of every river is the sea's.
+            if (pt.d > 0.97) {
+                low = Math.min(low, SEA);
+            }
+            ground[s] = Math.max(floor, Math.floor(low));
+        }
+        // Reaches: 240 to 670 blocks, each as low as the ground at its downstream end, which is the
+        // lowest in it.
+        final double start = cap < OFF ? Math.max(floor, cap) : ground[Math.min(n, Math.max(hold, 1))];
+        int i = 0;
+        for (; i < Math.min(hold, n); i++) {
+            out[i] = start;
+        }
+        double last = hold > 0 ? start : OFF;
+        while (i < n) {
+            final int j = Math.min(n, i + 10 + rng.nextInt(19));
+            final double level = Math.min(last, ground[j]);
+            for (int k = i; k < j; k++) {
+                out[k] = level;
+            }
+            last = level;
+            i = j;
+        }
+        return out;
+    }
+
+    // Turns a channel into segments, and notes each place its level drops.
+    private static void lay(Channel c, List<Seg> segs, List<Fall> falls) {
+        for (int s = 0; s < c.segs(); s++) {
+            final Pt a = c.pts.get(s);
+            final Pt b = c.pts.get(s + 1);
+            segs.add(new Seg(a.x, a.z, b.x, b.z, c.half[s], c.half[s + 1], c.depth, c.level[s]));
+            if (s > 0 && c.level[s] < c.level[s - 1] - 0.5) {
+                falls.add(new Fall(a.x, a.z, (int) c.level[s - 1], (int) c.level[s]));
+            }
+        }
     }
 
     // A point `out` blocks to one side of the path at `index` and `back` blocks upstream of it.
@@ -308,24 +604,17 @@ public final class Rivers {
         return new double[] {at.x - fx * back - fz * side * out, at.z - fz * back + fx * side * out};
     }
 
-    private static void lay(List<double[]> path, double h0, double h1, List<Seg> segs) {
-        final int m = path.size() - 1;
-        for (int s = 0; s < m; s++) {
-            final double[] a = path.get(s);
-            final double[] b = path.get(s + 1);
-            segs.add(new Seg(a[0], a[1], b[0], b[1], h0 + (h1 - h0) * s / m, h0 + (h1 - h0) * (s + 1) / m,
-                    BRANCH_BED));
-        }
-    }
-
-    // Lays one channel along `path` and forks it up to `forks` times on the way down: at each fork a
-    // narrower channel leaves to one side, leans away and walks to the sea on its own (and may fork
-    // once more), while this one carries on a little narrower. The channel widens from `h0` to `h1`
-    // down to its first fork. Returns the index of that first fork (the delta head), or the path's
-    // length if it never forks.
-    private int channel(AtlasGeometry.Plate p, List<Pt> path, double h0, double h1, int forks, int depth,
-            double lean, Hash.Seq rng, List<Seg> segs, int[] mouths) {
+    // Plans one channel along `path` and forks it up to `forks` times on the way down: at each fork
+    // a narrower channel leaves to one side, leans away and walks to the sea on its own (and may
+    // fork once more), while this one carries on a little narrower. The channel widens from `h0` to
+    // `h1` down to its first fork. Channels are added to `out` parent first. `head` takes the
+    // index of the trunk's first fork (the delta head).
+    private Channel channel(AtlasGeometry.Plate p, List<Pt> path, double h0, double h1, int forks, int depth,
+            double lean, Hash.Seq rng, List<Channel> out, Channel parent, int parentIndex, int[] head) {
         final int n = path.size() - 1;
+        final double[] halves = new double[n + 1];
+        final Channel self = new Channel(path, halves, depth == 0 ? TRUNK_DEPTH : FORK_DEPTH, parent, parentIndex);
+        out.add(self);
         final double[] at = new double[forks];
         // The trunk forks early, well inland, so its channels have room to spread into a fan.
         double next = depth == 0 ? 0.32 + 0.2 * rng.nextDouble() : path.get(0).d + 0.08 + 0.1 * rng.nextDouble();
@@ -335,9 +624,7 @@ public final class Rivers {
         }
         double side = rng.nextDouble() < 0.5 ? -1 : 1;
         int forked = 0;
-        int head = n;
         double half = h0;
-        final double[] halves = new double[n + 1];
         for (int s = 0; s <= n; s++) {
             final Pt pt = path.get(s);
             if (forked == 0) {
@@ -363,13 +650,12 @@ public final class Rivers {
                     final Hash.Seq sub = new Hash.Seq(rng.next());
                     final List<Pt> fork = walk(p, pt.x, pt.z, hx, hz, childLean, sub);
                     if (fork != null && fork.size() > 8) {
-                        mouths[0]++;
                         channel(p, fork, child, child, depth == 0 ? (sub.nextDouble() < 0.6 ? 1 : 0)
-                                + (forks >= 3 && sub.nextDouble() < 0.5 ? 1 : 0) : 0, depth + 1, childLean, sub, segs,
-                                mouths);
+                                + (forks >= 3 && sub.nextDouble() < 0.5 ? 1 : 0) : 0, depth + 1, childLean, sub, out,
+                                self, s, head);
                         half *= 0.86;
-                        if (forked == 0) {
-                            head = s;
+                        if (forked == 0 && depth == 0) {
+                            head[0] = s;
                         }
                     }
                 }
@@ -379,12 +665,7 @@ public final class Rivers {
             // Every mouth flares into an estuary as it meets the sea.
             halves[s] = half * (1 + 0.7 * Math.max(0, Math.min(1, (pt.d - 0.98) / 0.12)));
         }
-        for (int s = 0; s < n; s++) {
-            final Pt a = path.get(s);
-            final Pt b = path.get(s + 1);
-            segs.add(new Seg(a.x, a.z, b.x, b.z, halves[s], halves[s + 1], depth == 0 ? TRUNK_BED : TRUNK_BED + 1));
-        }
-        return head;
+        return self;
     }
 
     // From a point to the sea: uphill in d, swung from side to side. `lean` (radians) pulls the
@@ -448,7 +729,6 @@ public final class Rivers {
                 gz /= gl;
             }
             final double s = step * STEP;
-            // Less swing close to the sea, so the mouth runs out cleanly.
             // A delta's channels swing less than a lone river, and keep most of their lean all the way.
             final double swing = (0.95 * Math.sin(s / l1 + p1) + 0.5 * Math.sin(s / l2 + p2))
                     * (d > 0.95 ? 0.4 : 1) * (lean != 0 ? 0.6 : 1) + lean * Math.max(0.65, 1 - s / 3000);
@@ -467,14 +747,14 @@ public final class Rivers {
         return path;
     }
 
-    // From a tributary's source to the point on the trunk it joins.
-    private static List<double[]> branch(double sx, double sz, double ex, double ez, Hash.Seq rng) {
+    // A tributary, from its source to the point on the river it joins, widening from h0 to h1.
+    private static Channel branch(double sx, double sz, double ex, double ez, double h0, double h1, Hash.Seq rng) {
         final double l1 = 120 + 80 * rng.nextDouble();
         final double p1 = rng.nextDouble() * Math.PI * 2;
-        final List<double[]> path = new ArrayList<>();
+        final List<Pt> path = new ArrayList<>();
         double x = sx;
         double z = sz;
-        path.add(new double[] {x, z});
+        path.add(new Pt(x, z, 0));
         for (int step = 0; step < 400; step++) {
             final double dx = ex - x;
             final double dz = ez - z;
@@ -488,9 +768,14 @@ public final class Rivers {
             final double sn = Math.sin(swing);
             x += (dx / left * cs - dz / left * sn) * STEP;
             z += (dx / left * sn + dz / left * cs) * STEP;
-            path.add(new double[] {x, z});
+            path.add(new Pt(x, z, 0));
         }
-        path.add(new double[] {ex, ez});
-        return path;
+        path.add(new Pt(ex, ez, 0));
+        final int n = path.size() - 1;
+        final double[] halves = new double[n + 1];
+        for (int s = 0; s <= n; s++) {
+            halves[s] = h0 + (h1 - h0) * s / Math.max(1, n);
+        }
+        return new Channel(path, halves, BRANCH_DEPTH, null, 0);
     }
 }

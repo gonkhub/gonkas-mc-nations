@@ -39,6 +39,7 @@ public final class Atlas {
         DENSITY_TYPES.register("region_climate", () -> RegionClimate.MAP_CODEC);
         DENSITY_TYPES.register("sea_floor", () -> com.gonk.atlas.world.SeaFloor.MAP_CODEC);
         DENSITY_TYPES.register("sea_cut", () -> com.gonk.atlas.world.SeaCut.MAP_CODEC);
+        DENSITY_TYPES.register("river_bank", () -> com.gonk.atlas.world.RiverWater.Bank.MAP_CODEC);
         DENSITY_TYPES.register("riverless_ridges", () -> com.gonk.atlas.world.RiverlessRidges.MAP_CODEC);
         DENSITY_TYPES.register("sea_depth_shift", () -> com.gonk.atlas.world.SeaDepthShift.MAP_CODEC);
     }

@@ -158,8 +158,10 @@ public final class PresetBiomes {
         // GREAT RIVERS (#100). Biomes are picked by depth below where the land WOULD have been, so
         // the open air of a river valley cut through high ground reads as deep underground and
         // cave biomes turn up on its banks. Inside the cut, from just under the new ground up, the
-        // lookup is made at the surface instead; the channel itself is a river.
-        final com.gonk.atlas.geo.Rivers.At river = SeaFloor.river((qx << 2) + 2, (qz << 2) + 2);
+        // lookup is made at the surface instead; the channel itself is a river. Judged against the
+        // river as if it ran at sea level (see SeaFloor.riverLayout), so under a raised reach the
+        // rock between sea level and the bed counts as river too: harmless, and far cheaper.
+        final com.gonk.atlas.geo.Rivers.At river = SeaFloor.riverLayout((qx << 2) + 2, (qz << 2) + 2);
         final boolean cut = river != null && (qy << 2) >= river.target() - 12 && isOverworldSource(source);
         final RegionPresets.Preset preset = rolls.presets().at(s.plate(), s.region());
         final boolean themed = preset != null && !preset.biomes().isEmpty() && isOverworldSource(source);

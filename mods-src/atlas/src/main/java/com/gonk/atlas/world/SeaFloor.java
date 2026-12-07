@@ -33,6 +33,31 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
     public static com.gonk.atlas.geo.Rivers.At river(double x, double z) {
         final AtlasGeometry g = WorldgenState.geometry();
         final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
+        if (g == null || rolls == null || RiverWater.raw()) {
+            return null;
+        }
+        // The cut, the bank and the water each ask about the same column in turn.
+        final Memo last = MEMO.get();
+        if (last != null && last.x == x && last.z == z && last.g == g) {
+            return last.at;
+        }
+        final AtlasGeometry.Sample s = g.sample(x, z);
+        com.gonk.atlas.geo.Rivers.At at = null;
+        if (s.plate() != null && s.keep() <= 0 && !AtlasGeometry.isIslands(s.plate())
+                && rolls.features(s.plate()) >= com.gonk.atlas.roll.RuleSet.RIVERS) {
+            at = g.rivers().network(s.plate(), RiverWater::natural).at(x, z);
+        }
+        MEMO.set(new Memo(g, x, z, at));
+        return at;
+    }
+
+    // The river's LAYOUT at a column, with every reach taken as sea level: for biome lookups. Working
+    // out a continent's real levels reads the land thousands of times, and biome lookups come from
+    // far away (a /locate, a structure search, an explorer map) long before anyone generates a chunk
+    // there; they must not each cost seconds. Where a channel runs is the same either way.
+    public static com.gonk.atlas.geo.Rivers.At riverLayout(double x, double z) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
         if (g == null || rolls == null) {
             return null;
         }
@@ -41,8 +66,13 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
                 || rolls.features(s.plate()) < com.gonk.atlas.roll.RuleSet.RIVERS) {
             return null;
         }
-        return g.rivers().network(s.plate()).at(x, z);
+        return g.rivers().network(s.plate(), null).at(x, z);
     }
+
+    private record Memo(AtlasGeometry g, double x, double z, com.gonk.atlas.geo.Rivers.At at) {
+    }
+
+    private static final ThreadLocal<Memo> MEMO = new ThreadLocal<>();
 
     public static double at(double x, double z) {
         final AtlasGeometry g = WorldgenState.geometry();

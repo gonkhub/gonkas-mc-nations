@@ -136,6 +136,7 @@ public final class WorldgenHooks {
         final com.gonk.atlas.roll.DepthBook depth = AtlasConfig.SEA_DEPTH.get()
                 ? com.gonk.atlas.roll.DepthBook.open(server, geometry) : null;
         WorldgenState.set(geometry, rolls, seas, depth);
+        RiverWater.start(server);
 
         wrapContinents(access);
         wrapRidges(access);
@@ -152,6 +153,7 @@ public final class WorldgenHooks {
 
     public static void onServerStopped(ServerStoppedEvent event) {
         WorldgenState.clear();
+        RiverWater.start(null);
         RegionStats.reset();
         TerraBlenderLayout.start(null, false);
         PresetBiomes.start(null);
@@ -240,7 +242,8 @@ public final class WorldgenHooks {
 
     // The sea floor cut (#59): a no-op wherever SeaFloor says OFF, so it is always installed.
     private static DensityFunction seaCut(DensityFunction f) {
-        return new SeaCut(f, DensityFunctions.flatCache(DensityFunctions.cache2d(SeaFloor.INSTANCE)));
+        return new SeaCut(f, DensityFunctions.flatCache(DensityFunctions.cache2d(SeaFloor.INSTANCE)),
+                DensityFunctions.flatCache(DensityFunctions.cache2d(RiverWater.Bank.INSTANCE)));
     }
 
     private static void indexOres(RegistryAccess access, RegionRolls rolls) {

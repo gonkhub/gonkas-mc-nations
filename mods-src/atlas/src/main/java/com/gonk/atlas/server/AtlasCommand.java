@@ -454,10 +454,13 @@ public final class AtlasCommand {
                 int rgb = s.land() ? 0x6B8F5A : 0x5F7F99;
                 if (s.plate() != null && s.keep() <= 0) {
                     seen.putIfAbsent(com.gonk.atlas.roll.RuleBook.key(s.plate().i(), s.plate().j()), s.plate());
-                    final com.gonk.atlas.geo.Rivers.At at = g.rivers().network(s.plate()).at(x, z);
-                    if (at != null && at.dist() <= Math.max(at.half() + 5, step * 0.8)) {
-                        rgb = 0x2F6FE0;
-                    } else if (at != null && s.land() && at.target() < 110) {
+                    final com.gonk.atlas.geo.Rivers.At at = g.rivers()
+                            .network(s.plate(), com.gonk.atlas.world.RiverWater::natural).at(x, z);
+                    if (at != null && (at.water() || at.dist() <= step * 0.8)) {
+                        // Bluer at sea level, paler the higher the water stands.
+                        final int up = (int) Math.max(0, Math.min(150, (at.level() - 63) * 2.5));
+                        rgb = at.water() ? ((0x2F + up) << 16) | ((0x6F + up * 9 / 10) << 8) | 0xE0 : 0x2F6FE0;
+                    } else if (at != null && s.land() && at.target() < 4000) {
                         rgb = 0x4F6F45;
                     }
                 }
@@ -473,14 +476,27 @@ public final class AtlasCommand {
         }
         final StringBuilder b = new StringBuilder("Wrote " + file.getAbsolutePath());
         for (AtlasGeometry.Plate p : seen.values()) {
-            final var net = g.rivers().network(p);
+            final var network = g.rivers().network(p, com.gonk.atlas.world.RiverWater::natural);
             b.append(String.format("\nplate %d,%d centre %d %d size %d x %d: %d rivers, %s", p.i(), p.j(), (int) p.cx(),
-                    (int) p.cz(), (int) p.a(), (int) p.b(), net.rivers().size(),
+                    (int) p.cz(), (int) p.a(), (int) p.b(), network.rivers().size(),
                     rolls.features(p) >= com.gonk.atlas.roll.RuleSet.RIVERS ? "cut here" : "NOT cut (older rules)"));
-            for (var r : net.rivers()) {
+            for (var r : network.rivers()) {
                 b.append(String.format("\n  %s from %d %d to %d %d, %d blocks%s%s", r.kind(),
                         (int) r.sx(), (int) r.sz(), (int) r.ex(), (int) r.ez(), (int) r.length(),
                         r.mouths() > 0 ? ", " + r.mouths() + " mouths" : "", r.notes().isEmpty() ? "" : ", " + r.notes()));
+            }
+            final java.util.List<com.gonk.atlas.geo.Rivers.Fall> falls = new java.util.ArrayList<>(network.falls());
+            falls.sort(java.util.Comparator.comparingInt((com.gonk.atlas.geo.Rivers.Fall f) -> f.to() - f.from()));
+            b.append("\n  " + falls.size() + " waterfalls");
+            // How the quick reading of the land compares with a real column, at this continent's centre.
+            final var lvl = c.getSource().getLevel();
+            b.append(String.format(" (ground check at centre: read %d, real %d)",
+                    (int) com.gonk.atlas.world.RiverWater.natural(p.cx(), p.cz()),
+                    com.gonk.atlas.world.RiverWater.exact(lvl, (int) p.cx(), (int) p.cz())));
+            for (int k = 0; k < Math.min(8, falls.size()); k++) {
+                final var f = falls.get(k);
+                b.append(String.format("; %d high at %d %d (%d to %d)", f.from() - f.to(), (int) f.x(), (int) f.z(),
+                        f.from(), f.to()));
             }
         }
         final String text = b.toString();
