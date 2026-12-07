@@ -45,7 +45,12 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
         com.gonk.atlas.geo.Rivers.At at = null;
         if (s.plate() != null && s.keep() <= 0 && !AtlasGeometry.isIslands(s.plate())
                 && rolls.features(s.plate()) >= com.gonk.atlas.roll.RuleSet.RIVERS) {
-            at = g.rivers().network(s.plate(), RiverWater::natural).at(x, z);
+            // Working a network out takes seconds. Chunk generation, on its worker threads, waits
+            // for it; the server thread never does (a region card, a self-test, a spawn search): it
+            // sees the rivers of a continent only once they exist.
+            final com.gonk.atlas.geo.Rivers.Network network = RiverWater.onServerThread()
+                    ? g.rivers().ready(s.plate()) : g.rivers().network(s.plate(), RiverWater::natural);
+            at = network == null ? null : network.at(x, z);
         }
         MEMO.set(new Memo(g, x, z, at));
         return at;

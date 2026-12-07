@@ -487,6 +487,7 @@ public final class AtlasCommand {
             }
             final java.util.List<com.gonk.atlas.geo.Rivers.Fall> falls = new java.util.ArrayList<>(network.falls());
             falls.sort(java.util.Comparator.comparingInt((com.gonk.atlas.geo.Rivers.Fall f) -> f.to() - f.from()));
+            b.append("\n  " + g.rivers().kept(p, com.gonk.atlas.world.RiverWater::natural));
             b.append("\n  " + falls.size() + " waterfalls");
             // How the quick reading of the land compares with a real column, at this continent's centre.
             final var lvl = c.getSource().getLevel();

@@ -24,8 +24,9 @@ public final class SeaClimate {
         final double[] at = g.seaAnchor(i, j);
         final int x = (int) at[0];
         final int z = (int) at[1];
-        final Climate.TargetPoint p = level.getChunkSource().randomState().sampler()
-                .sample(QuartPos.fromBlock(x), QuartPos.fromBlock(level.getSeaLevel()), QuartPos.fromBlock(z));
+        final Climate.TargetPoint p = com.gonk.atlas.world.RiverWater.aside(() -> level.getChunkSource()
+                .randomState().sampler()
+                .sample(QuartPos.fromBlock(x), QuartPos.fromBlock(level.getSeaLevel()), QuartPos.fromBlock(z)));
         final float t = Climate.unquantizeCoord(p.temperature());
         int band = 0;
         while (band < CUTS.length && t >= CUTS[band]) {

@@ -280,8 +280,8 @@ public final class RegionInfoService {
                 if (s.plate() != plate || s.region() != region || !s.land()) {
                     continue;
                 }
-                final int y = generator.getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level,
-                        level.getChunkSource().randomState());
+                final int y = com.gonk.atlas.world.RiverWater.aside(() -> generator.getBaseHeight(x, z,
+                        Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState()));
                 final Holder<Biome> biome = source.getNoiseBiome(QuartPos.fromBlock(x),
                         QuartPos.fromBlock(Math.max(y, level.getSeaLevel()) - 1), QuartPos.fromBlock(z), sampler);
                 counts.merge(biome.unwrapKey().map(ResourceKey::location).map(Object::toString).orElse("unknown"), 1,
@@ -311,8 +311,9 @@ public final class RegionInfoService {
                 // At the generator's surface height, not a fixed Y: a fixed Y lands in cave biomes
                 // (lush caves, glowing grotto) under hills. getBaseHeight runs the noise for one
                 // column without generating a chunk.
-                final int y = level.getChunkSource().getGenerator().getBaseHeight(x, z,
-                        Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState());
+                final int y = com.gonk.atlas.world.RiverWater.aside(() -> level.getChunkSource().getGenerator()
+                        .getBaseHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, level,
+                                level.getChunkSource().randomState()));
                 final Holder<Biome> biome = source.getNoiseBiome(QuartPos.fromBlock(x),
                         QuartPos.fromBlock(Math.max(y, level.getSeaLevel()) - 1), QuartPos.fromBlock(z), sampler);
                 final String id = biome.unwrapKey().map(ResourceKey::location).map(Object::toString).orElse("unknown");

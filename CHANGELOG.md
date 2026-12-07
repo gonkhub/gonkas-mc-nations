@@ -37,6 +37,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
   to rise on the highest ground around, though some still start in the lowlands. Falls come in
   three kinds: the whole river going over at full depth, a thin sheet spilling across a rock sill,
   and a broken lip where teeth of rock stand out of the water and the river pours between them.
+  Once a continent's rivers exist they are saved with the world, so later updates to the terrain
+  cannot move a river that has already been found.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,

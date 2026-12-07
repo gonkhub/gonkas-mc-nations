@@ -52,6 +52,11 @@ import java.util.concurrent.ConcurrentHashMap;
 // rock sill under the lip leaves a couple of blocks of water to spill. "broken": teeth of rock
 // stand out of the water along the lip and the river pours through the gaps between them.
 //
+// KEPT. Levels and sources come from the land, and the land comes from terrain mods that change
+// between versions. So the first time a continent's network is worked out it is handed to the
+// `Store` (the world layer keeps it in the world's data), and from then on it is read back, never
+// worked out again: a river stays where the chunks already generated around it say it is.
+//
 // Where channels meet they need not agree: the higher pours into the lower. A tributary can
 // arrive above the river it joins and fall into it; a delta's fork leaves level with its parent
 // and may step down on its own way to the sea.
@@ -149,6 +154,13 @@ public final class Rivers {
         return t <= shore ? bed + 3 + t * 0.5 : level + (t - shore);
     }
 
+    // Where networks are kept between runs. `load` gives null for a continent not kept yet.
+    public interface Store {
+        Network load(AtlasGeometry.Plate plate);
+
+        void save(AtlasGeometry.Plate plate, Network network);
+    }
+
     public static final class Network {
         private final Seg[] segs;
         private final Map<Long, int[]> grid;
@@ -193,6 +205,86 @@ public final class Rivers {
 
         public List<River> rivers() {
             return rivers;
+        }
+
+        // The same channels with every reach at sea level and no falls: the layout.
+        Network flat() {
+            final List<Seg> level = new ArrayList<>(segs.length);
+            for (Seg s : segs) {
+                level.add(new Seg(s.x0, s.z0, s.x1, s.z1, s.h0, s.h1, s.depth, SEA));
+            }
+            return new Network(level, rivers, List.of(), List.of());
+        }
+
+        public void write(java.io.DataOutput out) throws java.io.IOException {
+            out.writeInt(segs.length);
+            for (Seg s : segs) {
+                for (double v : new double[] {s.x0, s.z0, s.x1, s.z1, s.h0, s.h1, s.depth, s.level}) {
+                    out.writeDouble(v);
+                }
+            }
+            out.writeInt(rivers.size());
+            for (River r : rivers) {
+                out.writeUTF(r.kind);
+                for (double v : new double[] {r.sx, r.sz, r.ex, r.ez, r.length}) {
+                    out.writeDouble(v);
+                }
+                out.writeInt(r.mouths);
+                out.writeUTF(r.notes);
+            }
+            out.writeInt(falls.size());
+            for (Fall f : falls) {
+                out.writeDouble(f.x);
+                out.writeDouble(f.z);
+                out.writeInt(f.from);
+                out.writeInt(f.to);
+                out.writeUTF(f.lip);
+            }
+            out.writeInt(lips.length);
+            for (Lip l : lips) {
+                for (double v : new double[] {l.x, l.z, l.dx, l.dz, l.r, l.level}) {
+                    out.writeDouble(v);
+                }
+                out.writeInt(l.kind);
+                out.writeLong(l.key);
+            }
+        }
+
+        public static Network read(java.io.DataInput in) throws java.io.IOException {
+            final List<Seg> segs = new ArrayList<>();
+            for (int n = count(in); n > 0; n--) {
+                segs.add(new Seg(in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(),
+                        in.readDouble(), in.readDouble(), in.readDouble()));
+            }
+            final List<River> rivers = new ArrayList<>();
+            for (int n = count(in); n > 0; n--) {
+                rivers.add(new River(in.readUTF(), in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(),
+                        in.readDouble(), in.readInt(), in.readUTF()));
+            }
+            final List<Fall> falls = new ArrayList<>();
+            for (int n = count(in); n > 0; n--) {
+                falls.add(new Fall(in.readDouble(), in.readDouble(), in.readInt(), in.readInt(), in.readUTF()));
+            }
+            final List<Lip> lips = new ArrayList<>();
+            for (int n = count(in); n > 0; n--) {
+                lips.add(new Lip(in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(),
+                        in.readDouble(), in.readInt(), in.readLong()));
+            }
+            return new Network(segs, rivers, falls, lips);
+        }
+
+        private static int count(java.io.DataInput in) throws java.io.IOException {
+            final int n = in.readInt();
+            if (n < 0 || n > 1_000_000) {
+                throw new java.io.IOException("river network count out of range: " + n);
+            }
+            return n;
+        }
+
+        // Whether two networks do the same thing everywhere (for checking what was kept).
+        public boolean same(Network o) {
+            return java.util.Arrays.equals(segs, o.segs) && rivers.equals(o.rivers) && falls.equals(o.falls)
+                    && java.util.Arrays.equals(lips, o.lips);
         }
 
         public List<Fall> falls() {
@@ -307,7 +399,62 @@ public final class Rivers {
         if (plate == null || !plate.exists() || (plate.i() == 0 && plate.j() == 0) || AtlasGeometry.isIslands(plate)) {
             return EMPTY;
         }
-        return networks.computeIfAbsent(key(plate.i(), plate.j()), k -> build(plate, heights, true));
+        return networks.computeIfAbsent(key(plate.i(), plate.j()), k -> {
+            final Store kept = store;
+            Network network = kept == null ? null : kept.load(plate);
+            if (network == null) {
+                network = build(plate, heights, true);
+                if (kept != null) {
+                    kept.save(plate, network);
+                }
+            }
+            return network;
+        });
+    }
+
+    // For commands: whether this continent's network is kept, and whether working it out again
+    // from the land as it is now would give the same one (it will not after a terrain change,
+    // which is what keeping it is for).
+    public String kept(AtlasGeometry.Plate plate, Heights heights) {
+        final Store s = store;
+        final Network was = s == null ? null : s.load(plate);
+        if (was == null) {
+            return "not kept";
+        }
+        return was.same(build(plate, heights, true)) ? "kept, same as a fresh working-out"
+                : "kept, DIFFERS from a fresh working-out";
+    }
+
+    // The continent's network if it has already been worked out (this run, or kept from an earlier
+    // one), else null: never works one out. For callers that must not wait.
+    public Network ready(AtlasGeometry.Plate plate) {
+        if (plate == null || !plate.exists() || (plate.i() == 0 && plate.j() == 0) || AtlasGeometry.isIslands(plate)) {
+            return EMPTY;
+        }
+        final long k = key(plate.i(), plate.j());
+        final Network built = networks.get(k);
+        if (built != null) {
+            return built;
+        }
+        final Store kept = store;
+        if (kept == null || unkept.contains(k)) {
+            return null;
+        }
+        final Network was = kept.load(plate);
+        if (was == null) {
+            unkept.add(k);
+            return null;
+        }
+        return networks.computeIfAbsent(k, q -> was);
+    }
+
+    // Continents the store has been asked about and had nothing for, so it is asked once.
+    private final java.util.Set<Long> unkept = ConcurrentHashMap.newKeySet();
+
+    private volatile Store store;
+
+    public void store(Store s) {
+        store = s;
     }
 
     // The same rivers in the same places with every reach at sea level: the layout alone, which
@@ -316,7 +463,15 @@ public final class Rivers {
         if (plate == null || !plate.exists() || (plate.i() == 0 && plate.j() == 0) || AtlasGeometry.isIslands(plate)) {
             return EMPTY;
         }
-        return flat.computeIfAbsent(key(plate.i(), plate.j()), k -> build(plate, heights, false));
+        return flat.computeIfAbsent(key(plate.i(), plate.j()), k -> {
+            // From the kept network where there is one: its channels are the ones in the world.
+            Network full = networks.get(k);
+            final Store kept = store;
+            if (full == null && kept != null) {
+                full = kept.load(plate);
+            }
+            return full != null ? full.flat() : build(plate, heights, false);
+        });
     }
 
     // Which of several starting places: the highest more often than not. `h` is the ground at each

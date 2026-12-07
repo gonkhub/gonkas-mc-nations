@@ -137,6 +137,7 @@ public final class WorldgenHooks {
                 ? com.gonk.atlas.roll.DepthBook.open(server, geometry) : null;
         WorldgenState.set(geometry, rolls, seas, depth);
         RiverWater.start(server);
+        geometry.rivers().store(RiverWater.store(server, seed));
 
         wrapContinents(access);
         wrapRidges(access);

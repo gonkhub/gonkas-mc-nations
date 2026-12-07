@@ -28,9 +28,100 @@ public final class RiverWater {
         server = s;
     }
 
+    // WHERE NETWORKS ARE KEPT (see Rivers, KEPT): one small file per continent in the world's
+    // data/atlas_rivers. Each names the atlas seed and the continent's centre it was made for; a
+    // file for some other layout of the world is left alone and not used.
+    static Rivers.Store store(MinecraftServer s, long seed) {
+        final java.nio.file.Path dir = s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                .resolve("data").resolve("atlas_rivers");
+        return new Rivers.Store() {
+            private java.nio.file.Path file(com.gonk.atlas.geo.AtlasGeometry.Plate p) {
+                return dir.resolve(p.i() + "_" + p.j() + ".dat");
+            }
+
+            @Override
+            public Rivers.Network load(com.gonk.atlas.geo.AtlasGeometry.Plate p) {
+                final java.nio.file.Path file = file(p);
+                if (!java.nio.file.Files.exists(file)) {
+                    return null;
+                }
+                try (java.io.DataInputStream in = new java.io.DataInputStream(new java.util.zip.GZIPInputStream(
+                        new java.io.BufferedInputStream(java.nio.file.Files.newInputStream(file))))) {
+                    if (in.readInt() != MAGIC || in.readInt() != FORMAT) {
+                        throw new java.io.IOException("not a river file of this format");
+                    }
+                    if (in.readLong() != seed || in.readDouble() != p.cx() || in.readDouble() != p.cz()) {
+                        com.gonk.atlas.Atlas.LOGGER.warn("[atlas] {} is for a different world layout; working the"
+                                + " rivers of continent {},{} out afresh", file, p.i(), p.j());
+                        return null;
+                    }
+                    return Rivers.Network.read(in);
+                } catch (java.io.IOException e) {
+                    // The rivers in chunks already generated came from this file. Say so loudly and
+                    // keep it for whoever comes to look; the continent gets rivers worked out anew.
+                    com.gonk.atlas.Atlas.LOGGER.error("[atlas] could not read {}: the rivers of continent {},{} are"
+                            + " being worked out afresh and may not match chunks already generated", file, p.i(),
+                            p.j(), e);
+                    try {
+                        java.nio.file.Files.move(file, file.resolveSibling(file.getFileName() + ".bad"),
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    } catch (java.io.IOException ignored) {
+                        // Left where it is; the save below replaces it.
+                    }
+                    return null;
+                }
+            }
+
+            @Override
+            public void save(com.gonk.atlas.geo.AtlasGeometry.Plate p, Rivers.Network network) {
+                final java.nio.file.Path file = file(p);
+                final java.nio.file.Path part = file.resolveSibling(file.getFileName() + ".part");
+                try {
+                    java.nio.file.Files.createDirectories(dir);
+                    try (java.io.DataOutputStream out = new java.io.DataOutputStream(new java.util.zip.GZIPOutputStream(
+                            new java.io.BufferedOutputStream(java.nio.file.Files.newOutputStream(part))))) {
+                        out.writeInt(MAGIC);
+                        out.writeInt(FORMAT);
+                        out.writeLong(seed);
+                        out.writeDouble(p.cx());
+                        out.writeDouble(p.cz());
+                        network.write(out);
+                    }
+                    java.nio.file.Files.move(part, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                } catch (java.io.IOException e) {
+                    com.gonk.atlas.Atlas.LOGGER.error("[atlas] could not keep the rivers of continent {},{} in {}: they"
+                            + " will be worked out again next run", p.i(), p.j(), file, e);
+                }
+            }
+        };
+    }
+
+    private static final int MAGIC = 0x41524956;
+    private static final int FORMAT = 1;
+
     static boolean ready() {
         final MinecraftServer s = server;
         return s != null && s.overworld() != null;
+    }
+
+    // Runs a question about the land with the rivers stood aside. For anything that only wants to
+    // know roughly what a place is like (a region's main biome, a sea's climate): asked the plain
+    // way, the first such question about a continent works out its whole river network, seconds
+    // each, and the map asks about dozens of continents on the server thread when a player joins.
+    // That froze a world for minutes.
+    public static <T> T aside(java.util.function.Supplier<T> question) {
+        final boolean was = RAW.get();
+        RAW.set(true);
+        try {
+            return question.get();
+        } finally {
+            RAW.set(was);
+        }
+    }
+
+    static boolean onServerThread() {
+        final MinecraftServer s = server;
+        return s != null && s.isSameThread();
     }
 
     static boolean raw() {
