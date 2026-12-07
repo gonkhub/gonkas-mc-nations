@@ -141,6 +141,39 @@ final class OceanSelfTest {
         out.add(check("a sea on its own has a name and no ocean (" + lone + " seas, " + loneWrong + " wrong)",
                 loneWrong == 0));
         out.add("INFO  " + example);
+        // Trenches in any deep sea (#94): how much of the deep water outside the trench seas is
+        // trench floor under the new rule, and how many of those seas have any.
+        final com.gonk.atlas.roll.DepthBook book = com.gonk.atlas.world.WorldgenState.depth();
+        if (book == null) {
+            return;
+        }
+        int deep = 0;
+        int trench = 0;
+        final java.util.Set<AtlasGeometry.Sea> seas = new java.util.HashSet<>();
+        final java.util.Set<AtlasGeometry.Sea> withTrench = new java.util.HashSet<>();
+        for (int x = -90000; x <= 90000; x += 1100) {
+            for (int z = -90000; z <= 90000; z += 1100) {
+                final AtlasGeometry.Sea sea = g.sea(x, z);
+                if (sea == null || sea.home() || !book.deepens(sea) || !book.trenchAnywhere(sea)
+                        || SeaDepth.hasTrench(g, sea)) {
+                    continue;
+                }
+                final double y = SeaDepth.floor(g, x, z, book::deepens, book::steep, book::trenchAnywhere);
+                if (y == SeaDepth.NONE || y > 10) {
+                    continue;
+                }
+                deep++;
+                seas.add(sea);
+                if (y < -30) {
+                    trench++;
+                    withTrench.add(sea);
+                }
+            }
+        }
+        out.add(check("deep seas that are not trench seas can have trenches (" + withTrench.size() + " of " + seas.size()
+                + " seas)", seas.isEmpty() || !withTrench.isEmpty()));
+        out.add(String.format("INFO  trench floor outside trench seas: %d of %d deep points (%.2f%%)", trench, deep,
+                deep == 0 ? 0 : 100.0 * trench / deep));
     }
 
     // Less ice at sea (#70): the bend keeps its ends, and how much fresh sea water is now frozen.
@@ -380,7 +413,7 @@ final class OceanSelfTest {
             for (int z = -40000; z <= 40000; z += 800) {
                 final var s = g.sample(x, z);
                 final var sea = g.sea(x, z, s);
-                final double y = SeaDepth.floor(g, x, z, book::deepens, book::steep);
+                final double y = SeaDepth.floor(g, x, z, book::deepens, book::steep, book::trenchAnywhere);
                 if (y == SeaDepth.NONE) {
                     continue;
                 }
@@ -400,7 +433,7 @@ final class OceanSelfTest {
                 }
                 // Neighbouring columns: never a wall, except a trench's ravine walls (#64), which
                 // are meant to be steep and are measured on their own.
-                final double ny = SeaDepth.floor(g, x + 4, z, book::deepens, book::steep);
+                final double ny = SeaDepth.floor(g, x + 4, z, book::deepens, book::steep, book::trenchAnywhere);
                 final double step = Math.abs((ny == SeaDepth.NONE ? 120 : ny) - Math.min(120, y));
                 if (Math.min(y, ny) < -16) {
                     ravine = Math.max(ravine, step);
@@ -423,10 +456,10 @@ final class OceanSelfTest {
         // Walk to the trench's deepest nearby column.
         int bx = found[0];
         int bz = found[1];
-        double best = SeaDepth.floor(g, bx, bz, book::deepens, book::steep);
+        double best = SeaDepth.floor(g, bx, bz, book::deepens, book::steep, book::trenchAnywhere);
         for (int dx = -300; dx <= 300; dx += 20) {
             for (int dz = -300; dz <= 300; dz += 20) {
-                final double y = SeaDepth.floor(g, found[0] + dx, found[1] + dz, book::deepens, book::steep);
+                final double y = SeaDepth.floor(g, found[0] + dx, found[1] + dz, book::deepens, book::steep, book::trenchAnywhere);
                 if (y < best) {
                     best = y;
                     bx = found[0] + dx;
@@ -448,7 +481,7 @@ final class OceanSelfTest {
             for (int a = 0; a < (r == 0 ? 1 : 8); a++) {
                 final int x = planned[0] + (int) Math.round(r * Math.cos(a * Math.PI / 4));
                 final int z = planned[1] + (int) Math.round(r * Math.sin(a * Math.PI / 4));
-                if (SeaDepth.floor(g, x, z, book::deepens, book::steep) > -30) {
+                if (SeaDepth.floor(g, x, z, book::deepens, book::steep, book::trenchAnywhere) > -30) {
                     continue;
                 }
                 level.getChunk(x >> 4, z >> 4);

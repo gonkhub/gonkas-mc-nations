@@ -17,6 +17,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Trenches in any deep sea.** Trench seas keep their canyons, and every other unexplored deep sea
+  now has stretches of trench too, instead of none at all.
 - **Abyss seas.** The Abyssal Chasm is now a kind of sea region: an Abyss sea has the chasm under
   its whole floor, edge to edge, and other unexplored seas have none. Seas already explored keep
   the chasms they have.

@@ -40,6 +40,10 @@ public final class SeaDepth {
     static final double RAVINE_WALL = 0.01;
     // The share of deep seas that also have a trench.
     public static final double TRENCH_CHANCE = 0.35;
+    // Outside the trench seas (#94) a trench runs only where the patch noise is above PATCH_FROM,
+    // at full depth PATCH_EDGE higher: a few stretches per sea, none in most of its water.
+    static final double PATCH_FROM = 0.12;
+    static final double PATCH_EDGE = 0.2;
 
     private SeaDepth() {
     }
@@ -60,6 +64,15 @@ public final class SeaDepth {
     // whose trench was already generated keeps (DepthBook.steep).
     public static double floor(AtlasGeometry g, double x, double z, Predicate<AtlasGeometry.Sea> deepens,
             Predicate<AtlasGeometry.Sea> steep) {
+        return floor(g, x, z, deepens, steep, sea -> false);
+    }
+
+    // `anywhere` says whether a sea follows the rule that any deep sea can have trenches (#94): a
+    // trench sea has them throughout as before, and every other deep sea has them in patches, where
+    // a slow noise runs high. A sea with chunks from before that rule keeps the old one, trench
+    // seas only (DepthBook.trenchAnywhere).
+    public static double floor(AtlasGeometry g, double x, double z, Predicate<AtlasGeometry.Sea> deepens,
+            Predicate<AtlasGeometry.Sea> steep, Predicate<AtlasGeometry.Sea> anywhere) {
         final AtlasGeometry.Sample s = g.sample(x, z);
         final AtlasGeometry.SeaAt at = g.seaAt(x, z, s);
         if (at == null || at.sea().home() || !deepens.test(at.sea())) {
@@ -72,13 +85,16 @@ public final class SeaDepth {
         final double base = DEEPS + DEEPS_VARY * g.depthNoise(x / 700, z / 700);
         final double inv = 1 - w;
         double y = base + (CEILING - base) * inv * inv;
-        if (hasTrench(g, at.sea())) {
+        final double share = hasTrench(g, at.sea()) ? 1
+                : anywhere.test(at.sea()) ? smooth((g.depthNoise(x / 2600 + 97, z / 2600 - 53) - PATCH_FROM) / PATCH_EDGE)
+                : 0;
+        if (share > 0) {
             // A ridge line where the trench noise crosses zero. The ravine: a floor a few dozen
             // blocks across between walls that drop the last 40 blocks over about 15. The old
             // valley eased down over about 180 blocks.
             final double r = 1 - Math.abs(g.trenchNoise(x / 1800, z / 1800));
             final double t = (steep.test(at.sea()) ? smooth((r - RAVINE_FROM) / RAVINE_WALL)
-                    : smooth((r - 0.93) / 0.07)) * w * w;
+                    : smooth((r - 0.93) / 0.07)) * w * w * share;
             if (t > 0) {
                 final double bottom = TRENCH + 3 * g.depthNoise(x / 90 + 41, z / 90 - 17);
                 y = y + (bottom - y) * t;
