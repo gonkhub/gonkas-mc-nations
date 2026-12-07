@@ -15,6 +15,7 @@ public final class ClientSky {
     private static float thunderO;
     private static float fair;
     private static float fairO;
+    private static float fog;
 
     private ClientSky() {
     }
@@ -26,7 +27,7 @@ public final class ClientSky {
     public static void tick(boolean inLevel) {
         if (!inLevel) {
             sky = LocalWeather.NONE;
-            rain = rainO = thunder = thunderO = fair = fairO = 0;
+            rain = rainO = thunder = thunderO = fair = fairO = fog = 0;
             return;
         }
         rainO = rain;
@@ -36,6 +37,12 @@ public final class ClientSky {
         rain = Mth.approach(rain, s == LocalWeather.RAIN || s == LocalWeather.THUNDER ? 1 : 0, 0.01f);
         thunder = Mth.approach(thunder, s == LocalWeather.THUNDER ? 1 : 0, 0.01f);
         fair = Mth.approach(fair, s == LocalWeather.FAIR ? 1 : 0, 0.01f);
+        fog = Mth.approach(fog, s == LocalWeather.FOG ? 1 : 0, 0.002f);
+    }
+
+    // How far a fog day (#90) has rolled in, 0..1: about 25 seconds, it does not switch on.
+    public static float fog() {
+        return fog;
     }
 
     public static float rainLevel(float vanilla, float partial) {

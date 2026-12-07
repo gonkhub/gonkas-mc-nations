@@ -50,6 +50,26 @@ public final class Pressure {
         return !head.isEmpty() && BuiltInRegistries.ITEM.getKey(head.getItem()).getPath().contains("diving_helmet");
     }
 
+    // A diving suit (#91): a diving helmet with at least one more piece of diving gear on - Create's
+    // backtank or diving boots, Deep Seas' diving chestplate or leggings. It keeps frigid and
+    // poisoned water off the wearer.
+    public static boolean divingSuit(ServerPlayer p) {
+        if (!suited(p)) {
+            return false;
+        }
+        for (EquipmentSlot slot : new EquipmentSlot[] {EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            final ItemStack worn = p.getItemBySlot(slot);
+            if (worn.isEmpty()) {
+                continue;
+            }
+            final String path = BuiltInRegistries.ITEM.getKey(worn.getItem()).getPath();
+            if (path.contains("diving") || path.contains("backtank")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void tick(ServerPlayer p, ServerLevel level, RegionTicker.State s) {
         if (p.isCreative() || p.isSpectator() || !p.isAlive() || waterAbove(level, p) <= CRUSH_DEPTH || suited(p)
                 || insideHull(p)) {

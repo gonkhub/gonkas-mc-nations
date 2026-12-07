@@ -47,8 +47,10 @@ public record Effects(List<String> surface, int surfaceDepth, List<String> featu
     }
 
     // Hazards no longer in the game. Older preset versions a frozen sea or continent keeps may still
-    // list them; they are dropped as they are read. Rough seas went in #70.
-    private static final java.util.Set<String> RETIRED = java.util.Set.of("rough_seas");
+    // list them; they are dropped as they are read. Rough seas went in #70; venom, whispers,
+    // miasma, pollen and ash fall in the quality pass (#91): too slight to notice, or only a nuisance.
+    private static final java.util.Set<String> RETIRED = java.util.Set.of("rough_seas", "venom", "whispers", "miasma",
+            "pollen", "ash_fall");
 
     private static List<String> hazards(JsonObject o) {
         return strings(o, "hazards").stream().filter(h -> !RETIRED.contains(h)).toList();

@@ -49,9 +49,6 @@ public final class EffectEvents {
         if (e.hazards().isEmpty() || !(event.getSource().getEntity() instanceof LivingEntity attacker)) {
             return;
         }
-        if (e.hasHazard("venom") && attacker instanceof Spider) {
-            p.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0));
-        }
         if (e.hasHazard("ender_drift") && p.getVehicle() == null && p.getRandom().nextFloat() < 0.15f) {
             drift(p, level);
         }

@@ -145,9 +145,9 @@ final class OceanSelfTest {
 
     // Less ice at sea (#70): the bend keeps its ends, and how much fresh sea water is now frozen.
     private static void ice(List<String> out, ServerLevel level, AtlasGeometry g, DepthBook book) {
-        out.add(check("sea ice bend keeps -1, moves -0.85 to -0.45 and leaves -0.15 up alone",
+        out.add(check("sea ice bend keeps -1, moves -0.95 to -0.45 and leaves -0.15 up alone",
                 Math.abs(com.gonk.atlas.world.SeaIce.bend(-1) + 1) < 1e-9
-                        && Math.abs(com.gonk.atlas.world.SeaIce.bend(-0.85) + 0.45) < 1e-9
+                        && Math.abs(com.gonk.atlas.world.SeaIce.bend(-0.95) + 0.45) < 1e-9
                         && Math.abs(com.gonk.atlas.world.SeaIce.bend(-0.15) + 0.15) < 1e-9));
         final var sampler = level.getChunkSource().randomState().sampler();
         int sea = 0;

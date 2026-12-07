@@ -27,13 +27,10 @@ public final class EffectInfo {
     }
 
     static {
-        hazard("miasma", Severity.MILD, "Miasma", "Now and then the air turns your stomach (brief nausea).");
-        hazard("pollen", Severity.MILD, "Pollen", "Sneezing fits slow you for a moment in daylight.");
-        hazard("gusts", Severity.MILD, "Gusts", "On high ground the wind sometimes nudges you. Never off an edge.");
-        hazard("tremors", Severity.MILD, "Tremors", "The ground rumbles and sheds dust. Harmless.");
-        hazard("whispers", Severity.MILD, "Whispers", "Strange sounds at night. Only sounds.");
+        hazard("gusts", Severity.MEDIUM, "Gusts", "On high ground the wind shoves you about. Mind the edges.");
+        hazard("tremors", Severity.MEDIUM, "Tremors",
+                "The ground shakes now and then: stone cracks to cobble, cobble to gravel, and loose earth slides.");
         hazard("sandstorm", Severity.MILD, "Sandstorms", "Sandstorms blow up often and cut how far you can see.");
-        hazard("ash_fall", Severity.MEDIUM, "Ash Fall", "Ash hangs in the air. Without a helmet you cough (brief weakness).");
         hazard("heat_exhaustion", Severity.MEDIUM, "Heat Exhaustion",
                 "Daytime sun drains hunger fast. Shade, water or fire resistance stop it.");
         hazard("thorns", Severity.MEDIUM, "Thorns", "Sprinting through leaves and brush cuts you. Leggings or walking stop it.");
@@ -42,28 +39,27 @@ public final class EffectInfo {
         hazard("infested", Severity.MEDIUM, "Infested Stone", "Silverfish nest in the stone you mine.");
         hazard("thunderheads", Severity.MEDIUM, "Thunderheads",
                 "Thunderstorms of its own, often. They strike lightning near you, never on you. Lightning rods draw it.");
-        hazard("venom", Severity.MEDIUM, "Venom", "Every spider bite poisons. Milk cures it.");
-        hazard("gloom", Severity.MEDIUM, "Gloom", "At night, darkness comes over you in waves.");
+        hazard("gloom", Severity.MEDIUM, "Gloom",
+                "At night, darkness comes over you in waves. A light held in your hand keeps it off.");
         hazard("frostbite", Severity.MEDIUM, "Frostbite",
                 "Outdoors at night you slowly freeze. Any leather armour, a roof or a nearby fire stop it.");
         hazard("freezing", Severity.PUNISHING, "Freezing",
                 "Outdoors you slowly freeze, then take damage. Any leather armour, a roof or a nearby fire stop it.");
         hazard("witchwater", Severity.PUNISHING, "Witchwater",
-                "The water poisons. Use a boat, or water breathing.");
+                "The water poisons. Use a boat, a diving suit or water breathing.");
         hazard("radiation", Severity.PUNISHING, "Radiation", "The land is irradiated. A full hazmat suit protects you.");
         hazard("corrosive_rain", Severity.PUNISHING, "Corrosive Rain",
                 "It rains here often, and the rain burns you and eats your armour. Get under a roof.");
         hazard("scorching", Severity.PUNISHING, "Scorching Sun",
                 "After a few seconds in daytime sun you catch fire. Wear a helmet or stay in shade or water.");
-        hazard("unending_dusk", Severity.PUNISHING, "Unending Dusk",
-                "Darkness comes in waves and phantoms hunt at any hour.");
+        hazard("unending_dusk", Severity.PUNISHING, "Unending Dusk", "Phantoms hunt here at any hour.");
         hazard("ender_drift", Severity.PUNISHING, "Ender Drift", "Taking a hit can blink you a few blocks away.");
         // Seas (#58).
         hazard("sea_fog", Severity.MILD, "Sea Fog", "Fog lies on the water. You cannot see far.");
         hazard("stingers", Severity.MEDIUM, "Stingers",
                 "At night, jellyfish sting swimmers (poison). A boat keeps you out of reach.");
         hazard("frigid_water", Severity.MEDIUM, "Frigid Water",
-                "The water freezes swimmers. A boat, any leather armour or fire resistance keep the cold out.");
+                "The water freezes swimmers. A boat, a diving suit, any leather armour or fire resistance keep the cold out.");
 
         boon("geothermal", "Geothermal", "Create boilers get one free level of heat.");
         boon("geothermal_2", "Deep Geothermal", "Create boilers get two free levels of heat.");

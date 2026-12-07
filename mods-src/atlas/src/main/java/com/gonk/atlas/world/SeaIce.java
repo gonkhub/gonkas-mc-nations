@@ -14,7 +14,15 @@ import com.gonk.atlas.roll.DepthBook;
 // records as having chunks when this arrived, so no ice sheet ends at an old chunk.
 public final class SeaIce {
     static final double VANILLA_FROZEN = -0.45;
-    static final double FROZEN = -0.85;
+    // The first cut (#70) froze water below -0.85, about a third of what vanilla froze. Glaciers
+    // still stopped too many boat trips, so the second (#92) freezes only below -0.95: the very
+    // coldest water. Cells that got chunks under the first cut keep it (DepthBook.firstCut).
+    static final double FIRST_FROZEN = -0.85;
+    static final double FROZEN = -0.95;
+    // The coldest water sits in a lump at the bottom of the noise, so a threshold alone cannot thin
+    // it further. Of the sea regions cold enough to freeze, only this share do: the rest are cold
+    // open water. A frozen sea is then a whole named sea region a boat can route around.
+    static final double ICY_SEAS = 0.3;
     static final double COLD_TOP = -0.15;
 
     private SeaIce() {
@@ -33,15 +41,27 @@ public final class SeaIce {
         if (cell.home() || book.settled(cell.i(), cell.j())) {
             return t;
         }
-        return bend(t);
+        if (book.firstCut(cell.i(), cell.j())) {
+            return bend(t, FIRST_FROZEN);
+        }
+        final double bent = bend(t, FROZEN);
+        if (bent < VANILLA_FROZEN
+                && com.gonk.atlas.geo.Hash.unit(com.gonk.atlas.geo.Hash.of(g.seed, 0x1CE5, cell.i(), cell.j())) >= ICY_SEAS) {
+            return VANILLA_FROZEN + 0.01;
+        }
+        return bent;
     }
 
     // [-1, FROZEN] -> [-1, VANILLA_FROZEN] and [FROZEN, COLD_TOP] -> [VANILLA_FROZEN, COLD_TOP]:
     // continuous, and the identity from COLD_TOP up.
     public static double bend(double t) {
-        if (t < FROZEN) {
-            return -1 + (t + 1) * (VANILLA_FROZEN + 1) / (FROZEN + 1);
+        return bend(t, FROZEN);
+    }
+
+    static double bend(double t, double frozen) {
+        if (t < frozen) {
+            return -1 + (t + 1) * (VANILLA_FROZEN + 1) / (frozen + 1);
         }
-        return VANILLA_FROZEN + (t - FROZEN) * (COLD_TOP - VANILLA_FROZEN) / (COLD_TOP - FROZEN);
+        return VANILLA_FROZEN + (t - frozen) * (COLD_TOP - VANILLA_FROZEN) / (COLD_TOP - frozen);
     }
 }

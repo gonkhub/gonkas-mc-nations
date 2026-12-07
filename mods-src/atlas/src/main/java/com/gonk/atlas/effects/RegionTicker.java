@@ -53,6 +53,8 @@ public final class RegionTicker {
         int seconds;
         // The local weather last sent to the player's client (#61); -1 until the first send.
         int sky = -1;
+        // The day and kind of daily weather the player was last told about (#90).
+        long weatherNote = Long.MIN_VALUE;
         boolean freezing;
         boolean hurtThisSecond;
         final Set<String> warned = new HashSet<>();
@@ -100,6 +102,20 @@ public final class RegionTicker {
         if (sky != s.sky) {
             s.sky = sky;
             PacketDistributor.sendToPlayer(p, new AtlasNetwork.Sky(sky));
+        }
+        // Daily weather (#90): said once when the player meets it, at dawn or on arriving.
+        final int daily = LocalWeather.dailyAt(level, p.getBlockX(), p.getBlockZ());
+        final String where = s.regionName == null || s.regionName.isEmpty() ? "here" : s.regionName;
+        final long note = daily == LocalWeather.NONE ? Long.MIN_VALUE
+                : java.util.Objects.hash(LocalWeather.day(level), daily, where);
+        if (note != s.weatherNote) {
+            s.weatherNote = note;
+            if (daily != LocalWeather.NONE) {
+                final String text = daily == LocalWeather.THUNDER ? "Thunderstorms are rolling over " + where + " today"
+                        : daily == LocalWeather.RAIN ? "Rain has set in over " + where + " today"
+                        : "Fog lies over " + where + " today";
+                p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.GRAY), false);
+            }
         }
         Boons.tick(p, level, s);
         Wanderers.tick(p, level, s.effects);

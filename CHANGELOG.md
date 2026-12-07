@@ -17,6 +17,18 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Daily weather.** Every dawn each region and sea rolls for a day of its own weather: thunderstorms,
+  rain or fog. You are told once when you meet it. Regions with storms of their own keep them, and
+  Calm Waters and Hallowed Ground stay fair.
+- **Region hazards, a quality pass.** Venom, Whispers, Miasma, Pollen and Ash Fall are gone.
+  Tremors now crack stone to cobblestone, cobblestone to gravel and gravel to dirt or sand, and shake
+  loose gravel, sand and dirt off ledges (never inside a colony). Gusts can push you off an edge.
+  Gloom is kept off by a light held in your hand. Unending Dusk is phantoms at any hour, without the
+  darkness.
+- A diving suit (a diving helmet plus a backtank, diving boots, chestplate or leggings) protects you
+  from Frigid Water and Witchwater.
+- **Far less frozen ocean** in unexplored seas: only some of the coldest sea regions freeze, the rest
+  are cold open water. Seas already sailed keep the ice they have.
 - **Chitin Block.** Nine Deep Chitin craft into a Chitin Block, and back.
 - Reinforced Hull Plate is now a Chitin Block ringed with eight iron sheets, making eight plates. It
   weighs the same as other metal blocks on a ship now, and is as tough as before.

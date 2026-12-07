@@ -36,15 +36,25 @@ public final class DepthBook {
     private final Set<Long> explored;
     private final Set<Long> valleys;
     private final Set<Long> settledCells;
+    // Cells that gained chunks between the first cut in sea ice (#70) and the second (#92): they
+    // keep the first cut's ice, so no ice sheet ends at the edge of one of their chunks.
+    private final Set<Long> firstCutCells;
 
-    private DepthBook(Set<Long> explored, Set<Long> valleys, Set<Long> settledCells) {
+    private DepthBook(Set<Long> explored, Set<Long> valleys, Set<Long> settledCells, Set<Long> firstCutCells) {
         this.explored = explored;
         this.valleys = valleys;
         this.settledCells = settledCells;
+        this.firstCutCells = firstCutCells;
     }
 
     public static DepthBook none() {
-        return new DepthBook(Set.of(), Set.of(), Set.of());
+        return new DepthBook(Set.of(), Set.of(), Set.of(), Set.of());
+    }
+
+    // True when this sea cell had chunks when the second cut in sea ice arrived (#92) but not when
+    // the first did: its water keeps the first cut's ice.
+    public boolean firstCut(int i, int j) {
+        return firstCutCells.contains(SeaBook.key(i, j));
     }
 
     // True when this sea cell had chunks when #70 arrived: its water keeps vanilla's ice (SeaIce) and
@@ -126,12 +136,24 @@ public final class DepthBook {
             dirty = true;
             Atlas.LOGGER.info("[atlas] sea ice and seabeds arrive: {} sea cells with chunks keep their old ice and floor", ice.size());
         }
+        final Set<Long> ice2 = new HashSet<>();
+        if (tag.contains("ice2")) {
+            for (long k : tag.getLongArray("ice2")) {
+                ice2.add(k);
+            }
+        } else {
+            ice2.addAll(cellsOnDisk(root, geometry));
+            ice2.removeAll(ice);
+            tag.putLongArray("ice2", ice2.stream().mapToLong(Long::longValue).toArray());
+            dirty = true;
+            Atlas.LOGGER.info("[atlas] less sea ice arrives: {} more sea cells with chunks keep the ice they have", ice2.size());
+        }
         if (dirty) {
             write(file, tag);
         }
         Atlas.LOGGER.info("[atlas] depth book: {} seas keep their old floor, {} keep valley trenches, {} cells keep old ice and floor",
                 set.size(), valleys.size(), ice.size());
-        return new DepthBook(Set.copyOf(set), Set.copyOf(valleys), Set.copyOf(ice));
+        return new DepthBook(Set.copyOf(set), Set.copyOf(valleys), Set.copyOf(ice), Set.copyOf(ice2));
     }
 
     // Every sea cell holding part of a chunk on disk, land and shelf included (its centre and corners).

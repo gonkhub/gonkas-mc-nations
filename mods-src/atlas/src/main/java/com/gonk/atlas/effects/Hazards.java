@@ -64,14 +64,15 @@ final class Hazards {
         // Seas (#58). Frigid water freezes like Freezing, but only in the water: a boat, any leather
         // armour (vanilla's own freeze immunity) or fire resistance stop it.
         if (e.hasHazard("frigid_water") && inWater(level, p) && !(p.getVehicle() instanceof Boat)
-                && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && p.canFreeze()) {
+                && !p.hasEffect(MobEffects.FIRE_RESISTANCE) && p.canFreeze() && !Pressure.divingSuit(p)) {
             s.freezing = true;
             if (p.getTicksFrozen() > 40) {
                 firstTime(p, s, "frigid_on", "The water is freezing. Get out, or into a boat.");
             }
         }
         if (e.hasHazard("witchwater") && inWater(level, p) && !(p.getVehicle() instanceof Boat)
-                && !p.hasEffect(MobEffects.WATER_BREATHING) && !p.hasEffect(MobEffects.CONDUIT_POWER)) {
+                && !p.hasEffect(MobEffects.WATER_BREATHING) && !p.hasEffect(MobEffects.CONDUIT_POWER)
+                && !Pressure.divingSuit(p)) {
             final MobEffectInstance poison = p.getEffect(MobEffects.POISON);
             if (poison == null || poison.getDuration() < 20) {
                 // Poison never kills on its own: it stops at half a heart.
@@ -112,17 +113,14 @@ final class Hazards {
                 s.scorch = Math.max(0, s.scorch - 2);
             }
         }
-        if (e.hasHazard("unending_dusk")) {
-            if (r.nextInt(40) == 0 && !p.hasEffect(MobEffects.DARKNESS)) {
-                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 120, 0));
-            }
-            if (sky && r.nextInt(150) == 0) {
-                phantom(p, level);
-            }
+        // Phantoms only (#91): the waves of darkness went.
+        if (e.hasHazard("unending_dusk") && sky && r.nextInt(150) == 0) {
+            phantom(p, level);
         }
 
         // ---- medium ----
-        if (e.hasHazard("gloom") && !day && r.nextInt(45) == 0 && !p.hasEffect(MobEffects.DARKNESS)) {
+        if (e.hasHazard("gloom") && !day && r.nextInt(45) == 0 && !p.hasEffect(MobEffects.DARKNESS)
+                && !carriesLight(p)) {
             p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 100, 0));
         }
         if (e.hasHazard("heat_exhaustion") && day && sky && !p.isInWater()
@@ -138,10 +136,6 @@ final class Hazards {
                 level.playSound(null, p.blockPosition(), SoundEvents.BEE_LOOP_AGGRESSIVE, SoundSource.HOSTILE, 0.4f, 2.0f);
             }
         }
-        if (e.hasHazard("ash_fall") && p.getItemBySlot(EquipmentSlot.HEAD).isEmpty() && r.nextInt(300) == 0) {
-            p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0));
-            p.displayClientMessage(Component.literal("You cough on the ash").withStyle(ChatFormatting.GRAY), true);
-        }
         // Poison stops at half a heart, so a sting never kills.
         if (e.hasHazard("stingers") && !day && inWater(level, p) && !(p.getVehicle() instanceof Boat)
                 && r.nextInt(6) == 0 && !p.hasEffect(MobEffects.POISON)) {
@@ -153,28 +147,103 @@ final class Hazards {
             thunder(p, level, r);
         }
 
-        // ---- mild: no damage, ever ----
-        if (e.hasHazard("miasma") && r.nextInt(500) == 0 && !p.hasEffect(MobEffects.CONFUSION)) {
-            p.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 100, 0));
-            firstTime(p, s, "miasma_on", "The air here is thick and sour.");
-        }
-        if (e.hasHazard("pollen") && day && r.nextInt(400) == 0) {
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0));
-            level.playSound(null, p.blockPosition(), SoundEvents.PANDA_SNEEZE, SoundSource.PLAYERS, 0.8f, 1.4f);
-        }
+        // ---- the land itself: no direct damage ----
         if (e.hasHazard("gusts") && p.getY() > 95 && sky && p.onGround() && r.nextInt(240) == 0) {
             gust(p, level, r);
         }
-        if (e.hasHazard("tremors") && r.nextInt(900) == 0) {
+        if (e.hasHazard("tremors") && r.nextInt(400) == 0) {
             level.playSound(null, p.blockPosition(), SoundEvents.WARDEN_DIG, SoundSource.AMBIENT, 0.6f, 0.6f);
             level.sendParticles(new BlockParticleOption(ParticleTypes.FALLING_DUST, Blocks.GRAVEL.defaultBlockState()),
                     p.getX(), p.getY() + 2.5, p.getZ(), 30, 3, 0.5, 3, 0);
             p.displayClientMessage(Component.literal("The ground trembles").withStyle(ChatFormatting.GRAY), true);
+            tremor(p, level, r);
         }
-        if (e.hasHazard("whispers") && !day && r.nextInt(180) == 0) {
-            p.playNotifySound(SoundEvents.AMBIENT_SOUL_SAND_VALLEY_MOOD.value(), SoundSource.AMBIENT, 0.7f,
-                    0.7f + r.nextFloat() * 0.3f);
+    }
+
+    // A torch, lantern or any other block that gives light, in either hand.
+    private static boolean carriesLight(ServerPlayer p) {
+        for (net.minecraft.world.InteractionHand hand : net.minecraft.world.InteractionHand.values()) {
+            if (p.getItemInHand(hand).getItem() instanceof net.minecraft.world.item.BlockItem item
+                    && item.getBlock().defaultBlockState().getLightEmission() > 0) {
+                return true;
+            }
         }
+        return false;
+    }
+
+    // What a tremor does to the ground around a player (#91): up to TREMOR_BLOCKS exposed blocks
+    // within 12 blocks crack one step (stone to cobblestone, cobblestone to gravel, gravel to dirt or
+    // sand), and loose blocks (gravel, sand, dirt) drop where there is air under them or slide off
+    // the edge they sit on. Nothing within two blocks of the player moves, so it never buries them,
+    // and nothing inside a colony's borders is touched. Cobblestone outside a colony does crumble,
+    // walls included: that is the hazard.
+    private static final int TREMOR_BLOCKS = 14;
+
+    static int tremor(ServerPlayer p, ServerLevel level, RandomSource r) {
+        if (net.neoforged.fml.ModList.get().isLoaded("minecolonies") && Wanderers.inColony(level, p.blockPosition())) {
+            return 0;
+        }
+        int changed = 0;
+        final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int k = 0; k < 240 && changed < TREMOR_BLOCKS; k++) {
+            final int dx = r.nextInt(25) - 12;
+            final int dz = r.nextInt(25) - 12;
+            if (Math.abs(dx) <= 2 && Math.abs(dz) <= 2) {
+                continue;
+            }
+            at.set(p.getBlockX() + dx, p.getBlockY() + r.nextInt(13) - 6, p.getBlockZ() + dz);
+            if (!level.isLoaded(at)) {
+                continue;
+            }
+            final BlockState b = level.getBlockState(at);
+            if (b.isAir() || !touchesAir(level, at)) {
+                continue;
+            }
+            final boolean loose = b.is(Blocks.GRAVEL) || b.is(Blocks.SAND) || b.is(Blocks.RED_SAND)
+                    || b.is(Blocks.DIRT) || b.is(Blocks.COARSE_DIRT);
+            if (loose && slide(level, at.immutable(), b, r)) {
+                changed++;
+                continue;
+            }
+            final BlockState next = b.is(Blocks.DEEPSLATE) ? Blocks.COBBLED_DEEPSLATE.defaultBlockState()
+                    : b.is(BlockTags.BASE_STONE_OVERWORLD) ? Blocks.COBBLESTONE.defaultBlockState()
+                    : b.is(Blocks.COBBLESTONE) || b.is(Blocks.COBBLED_DEEPSLATE) ? Blocks.GRAVEL.defaultBlockState()
+                    : b.is(Blocks.GRAVEL) ? (r.nextBoolean() ? Blocks.DIRT : Blocks.SAND).defaultBlockState() : null;
+            if (next != null) {
+                level.setBlockAndUpdate(at, next);
+                changed++;
+            }
+        }
+        return changed;
+    }
+
+    private static boolean touchesAir(ServerLevel level, BlockPos at) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            if (level.getBlockState(at.relative(d)).isAir()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // A loose block falls if there is air under it, or tips off the edge it sits on.
+    private static boolean slide(ServerLevel level, BlockPos at, BlockState b, RandomSource r) {
+        if (level.getBlockState(at.below()).isAir()) {
+            net.minecraft.world.entity.item.FallingBlockEntity.fall(level, at, b);
+            return true;
+        }
+        final net.minecraft.core.Direction first = net.minecraft.core.Direction.Plane.HORIZONTAL.getRandomDirection(r);
+        net.minecraft.core.Direction d = first;
+        do {
+            final BlockPos side = at.relative(d);
+            if (level.getBlockState(side).isAir() && level.getBlockState(side.below()).isAir()) {
+                level.removeBlock(at, false);
+                net.minecraft.world.entity.item.FallingBlockEntity.fall(level, side, b);
+                return true;
+            }
+            d = d.getClockWise();
+        } while (d != first);
+        return false;
     }
 
     // Out under the open sky: nothing above the player's head that stops movement - a roof of any
@@ -296,18 +365,11 @@ final class Hazards {
         }
     }
 
-    // A small push along the ground, only toward a spot with solid ground under it, so a gust can
-    // never carry anyone off a ledge.
+    // A shove along the ground, whichever way the wind blows: off a ledge too (#91, the user's call).
     private static void gust(ServerPlayer p, ServerLevel level, RandomSource r) {
         final double angle = r.nextDouble() * Math.PI * 2;
         final double dx = Math.cos(angle);
         final double dz = Math.sin(angle);
-        for (int step = 1; step <= 3; step++) {
-            final BlockPos ahead = BlockPos.containing(p.getX() + dx * step, p.getY() - 1, p.getZ() + dz * step);
-            if (level.getBlockState(ahead).isAir() && level.getBlockState(ahead.below()).isAir()) {
-                return;
-            }
-        }
         p.push(dx * 0.35, 0.05, dz * 0.35);
         p.hurtMarked = true;
         level.playSound(null, p.blockPosition(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.AMBIENT,

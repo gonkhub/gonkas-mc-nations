@@ -247,7 +247,7 @@ public final class SelfTest {
 
             // Mild hazards never hurt: a thousand seconds of each, health untouched.
             p.setHealth(p.getMaxHealth());
-            s.effects = with(List.of("miasma", "pollen", "tremors", "whispers", "sandstorm"), List.of());
+            s.effects = with(List.of("tremors", "sandstorm"), List.of());
             level.setDayTime(18000);
             for (int k = 0; k < 1000; k++) {
                 s.hurtThisSecond = false;

@@ -34,6 +34,10 @@ public final class RegionFog {
                 > mc.level.getSeaLevel() - 12) {
             return 0.75f + 0.25f * mc.level.getRainLevel(1.0f);
         }
+        // A fog day (#90), on land or water, on the surface.
+        if (mc.gameRenderer.getMainCamera().getPosition().y > mc.level.getSeaLevel() - 12) {
+            return 0.8f * com.gonk.atlas.effects.ClientSky.fog();
+        }
         return 0;
     }
 
@@ -90,7 +94,7 @@ public final class RegionFog {
             return;
         }
         final boolean ash = ClientRegion.hazard("ash_fall");
-        final boolean fog = !ash && ClientRegion.hazard("sea_fog");
+        final boolean fog = !ash && (ClientRegion.hazard("sea_fog") || com.gonk.atlas.effects.ClientSky.fog() > 0);
         final float r = ash ? 0.35f : fog ? 0.62f : 0.80f;
         final float g = ash ? 0.33f : fog ? 0.68f : 0.68f;
         final float b = ash ? 0.32f : fog ? 0.72f : 0.45f;
