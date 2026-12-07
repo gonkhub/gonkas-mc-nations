@@ -17,8 +17,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- **Great rivers.** Continents nobody has reached yet get a river system of their own in place of
-  the old small rivers (the smallest landmasses get none). One to three great rivers rise inland,
+- **Great rivers.** Continents nobody has reached yet get a river system of their own. The old
+  small rivers are gone from their gentler land, but hills and mountains keep theirs: the rivers
+  carved through rock as canyons and half-roofed tunnels. The smallest landmasses get no great
+  river. One to three great rivers rise inland,
   most in a lake, and wind down to the sea with tributaries joining on the way. Most of them split
   into a delta as they near the coast, fanning out to anything from two to nine mouths; some carry
   a braided side channel around a long river island, or swell into a river lake part-way down.

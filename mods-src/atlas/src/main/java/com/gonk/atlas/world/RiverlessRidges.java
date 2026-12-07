@@ -16,12 +16,24 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 //
 // Only on continents generated under rules that have great rivers, and eased off across the coast,
 // so the open sea and every continent with chunks from before are exactly as they were.
-public record RiverlessRidges(DensityFunction argument) implements DensityFunction {
+//
+// HIGH COUNTRY KEEPS ITS RIVERS. The terrain pack (Hybrid) has a river carver that follows the same
+// zero line: through hills and mountains it bores the river into the rock as a canyon or a
+// half-roofed tunnel, the best rivers the old generation makes. Those stay. `erosion` says how
+// rugged the land is (low = rugged): at KEEP_BELOW and under nothing is changed, and only by
+// GONE_ABOVE, on gentler land where an old river was just a shallow ditch, is the band fully
+// closed. So an old river now rises where the hills end and runs on through them.
+public record RiverlessRidges(DensityFunction argument, DensityFunction erosion) implements DensityFunction {
+    // Hybrid's carver cuts its tall canyons below erosion -0.275.
+    static final double KEEP_BELOW = -0.3;
+    static final double GONE_ABOVE = -0.1;
+
     // The river band is |ridges| < 0.05.
     static final double MIN = 0.1;
 
     public static final MapCodec<RiverlessRidges> MAP_CODEC = RecordCodecBuilder.mapCodec(i -> i.group(
-            DensityFunction.HOLDER_HELPER_CODEC.fieldOf("argument").forGetter(RiverlessRidges::argument))
+            DensityFunction.HOLDER_HELPER_CODEC.fieldOf("argument").forGetter(RiverlessRidges::argument),
+            DensityFunction.HOLDER_HELPER_CODEC.fieldOf("erosion").forGetter(RiverlessRidges::erosion))
             .apply(i, RiverlessRidges::new));
     public static final KeyDispatchDataCodec<RiverlessRidges> CODEC = KeyDispatchDataCodec.of(MAP_CODEC);
 
@@ -31,7 +43,11 @@ public record RiverlessRidges(DensityFunction argument) implements DensityFuncti
         if (w >= MIN || w <= -MIN) {
             return w;
         }
-        final double min = MIN * strength(ctx.blockX(), ctx.blockZ());
+        final double flat = (erosion.compute(ctx) - KEEP_BELOW) / (GONE_ABOVE - KEEP_BELOW);
+        if (flat <= 0) {
+            return w;
+        }
+        final double min = MIN * strength(ctx.blockX(), ctx.blockZ()) * (flat >= 1 ? 1 : flat * flat * (3 - 2 * flat));
         return w >= 0 ? Math.max(w, min) : Math.min(w, -min);
     }
 
@@ -58,7 +74,7 @@ public record RiverlessRidges(DensityFunction argument) implements DensityFuncti
 
     @Override
     public DensityFunction mapAll(Visitor visitor) {
-        return visitor.apply(new RiverlessRidges(argument.mapAll(visitor)));
+        return visitor.apply(new RiverlessRidges(argument.mapAll(visitor), erosion.mapAll(visitor)));
     }
 
     @Override

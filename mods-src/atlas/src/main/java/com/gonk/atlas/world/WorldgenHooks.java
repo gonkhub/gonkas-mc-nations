@@ -193,7 +193,15 @@ public final class WorldgenHooks {
         if (current instanceof DensityFunctions.MarkerOrMarked m && m.wrapped() instanceof RiverlessRidges) {
             return;
         }
-        holder.get().bindValue(DensityFunctions.flatCache(new RiverlessRidges(current)));
+        final Optional<Holder.Reference<DensityFunction>> erosion = access.registryOrThrow(Registries.DENSITY_FUNCTION)
+                .getHolder(ResourceKey.create(Registries.DENSITY_FUNCTION,
+                        ResourceLocation.withDefaultNamespace("overworld/erosion")));
+        if (erosion.isEmpty()) {
+            Atlas.LOGGER.error("[atlas] no overworld/erosion density function - the old rivers stay");
+            return;
+        }
+        holder.get().bindValue(DensityFunctions.flatCache(new RiverlessRidges(current,
+                new DensityFunctions.HolderHolder(erosion.get()))));
         Atlas.LOGGER.info("[atlas] ridges wrapped ({}): no small rivers on continents with great rivers",
                 current.getClass().getSimpleName());
     }
