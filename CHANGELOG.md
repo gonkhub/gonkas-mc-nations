@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.21.0 - 2026-12-07
+
 - **Trading colonies on the world map.** Every colony with a caravan station or a dock now has a
   square on the map: gold for a station, blue for a dock. Point at one to see its name, whether it
   has a station and a dock, and what it has for sale.
