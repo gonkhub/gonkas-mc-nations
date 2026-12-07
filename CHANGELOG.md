@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.21.1 - 2026-12-07
+
 - Fixed a possible server crash on restart when a ship was being kept loaded.
 - _nothing yet_
 
