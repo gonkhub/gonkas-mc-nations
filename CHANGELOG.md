@@ -17,6 +17,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Colony trade panel on the world map.** Click anywhere inside a trading colony's borders to open
+  its panel at the side of the map: its caravan station and dock, and a scrolling list of everything
+  it has for sale. It replaces the small card that only showed while pointing at the colony's square.
 - **Oceans are made of sea regions.** Every stretch of an ocean with its own sea type, water and
   hazards is now a named sea region, and its card says which ocean it lies in. Zoom the world map
   out for ocean names, in for sea regions, the same as continents and their regions.

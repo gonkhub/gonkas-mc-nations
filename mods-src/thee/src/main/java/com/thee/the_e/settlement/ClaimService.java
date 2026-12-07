@@ -389,6 +389,20 @@ public final class ClaimService {
     // the principle the rest of this pack runs on. It also means there is no `thee` upgrade
     // command at all: you upgrade your settlement in Minecolonies' own Town Hall GUI, the way
     // you upgrade everything else.
+    // How far a colony's borders reach from its centre, in blocks, for the trade map (#88). A small
+    // default when the colony cannot be read.
+    public static int radiusBlocks(int colonyId, ResourceKey<Level> dimension) {
+        int chunks = -1;
+        if (ColonyIntegration.isAvailable()) {
+            try {
+                chunks = radiusFor(new ColonyIntegration.ColonyRef(colonyId, dimension));
+            } catch (RuntimeException | LinkageError e) {
+                chunks = -1;
+            }
+        }
+        return chunks < 0 ? 48 : chunks * 16 + 8;
+    }
+
     private static int radiusFor(ColonyIntegration.ColonyRef ref) {
         return MarketData.config().tiers().radiusFor(townHallLevel(ref));
     }

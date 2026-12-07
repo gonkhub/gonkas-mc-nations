@@ -36,7 +36,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // waiting at a platform or aboard a train are not drawn: thee does not know where a train is.
 public final class TradeMapNetwork {
 
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final long INTERVAL_TICKS = 100L;
 
     private TradeMapNetwork() {
@@ -58,11 +58,13 @@ public final class TradeMapNetwork {
     // A colony that can trade (thee 1.57.0, #85): where it is, whether it has a caravan station and
     // a dock, and the most of what it sells. Everybody is sent every colony: what a station offers
     // is what its Network tab already shows any trading partner.
-    public record Node(String dimension, int x, int z, String name, boolean station, boolean dock,
+    // `radius` is how far its borders reach from its centre in blocks: a click on the map inside
+    // that opens its trade panel (thee 1.58.0, #88).
+    public record Node(String dimension, int x, int z, String name, boolean station, boolean dock, int radius,
             List<Sale> sells) {
     }
 
-    private static final int NODE_SELLS = 8;
+    private static final int NODE_SELLS = 96;
 
     public record TradeMap(List<Line> lines, List<Node> nodes, List<Marker> markers) implements CustomPacketPayload {
         public static final Type<TradeMap> TYPE =
@@ -95,6 +97,7 @@ public final class TradeMapNetwork {
             buf.writeUtf(node.name());
             buf.writeBoolean(node.station());
             buf.writeBoolean(node.dock());
+            buf.writeVarInt(node.radius());
             buf.writeVarInt(node.sells().size());
             for (Sale sale : node.sells()) {
                 buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(sale.item()));
@@ -130,12 +133,13 @@ public final class TradeMapNetwork {
             final String name = buf.readUtf();
             final boolean station = buf.readBoolean();
             final boolean dock = buf.readBoolean();
+            final int radius = buf.readVarInt();
             final int count = buf.readVarInt();
             final List<Sale> sells = new ArrayList<>(count);
             for (int j = 0; j < count; j++) {
                 sells.add(new Sale(BuiltInRegistries.ITEM.get(buf.readResourceLocation()), buf.readVarInt()));
             }
-            n.add(new Node(dimension, x, z, name, station, dock, sells));
+            n.add(new Node(dimension, x, z, name, station, dock, radius, sells));
         }
         final int markers = buf.readVarInt();
         final List<Marker> m = new ArrayList<>(markers);
@@ -205,6 +209,7 @@ public final class TradeMapNetwork {
             }
             out.add(new Node(settlement.dimension().location().toString(), settlement.center().getX(),
                     settlement.center().getZ(), settlement.name(), station, dock,
+                    com.thee.the_e.settlement.ClaimService.radiusBlocks(ledger.colonyId(), ledger.dimension()),
                     List.copyOf(sells.subList(0, Math.min(NODE_SELLS, sells.size())))));
         }
         return out;

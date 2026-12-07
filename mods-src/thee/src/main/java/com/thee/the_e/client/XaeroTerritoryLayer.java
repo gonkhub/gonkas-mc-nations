@@ -80,6 +80,7 @@ final class XaeroTerritoryLayer {
         NeoForge.EVENT_BUS.addListener(XaeroTerritoryLayer::onKeyPressed);
         NeoForge.EVENT_BUS.addListener(XaeroTerritoryLayer::onScreenClosing);
         NeoForge.EVENT_BUS.addListener(XaeroTerritoryLayer::onScreenRender);
+        XaeroTradePanel.init();
     }
 
     // Registered lazily, the first time the world map opens: WorldMap builds its handler in

@@ -31,8 +31,8 @@ import xaero.map.graphics.renderer.multitexture.MultiTextureRenderTypeRendererPr
 //   - a SHIPMENT of the player's own colonies on its way: a square (orange leaving, green arriving)
 //     and, when zoomed in far enough to read it, what it carries, where to and how long to go.
 //   - a COLONY that can trade (thee 1.57.0, #85): a gold square for a caravan station, with a blue
-//     centre when it also has a dock (blue alone for a dock and no station). Pointing at one opens
-//     a card: its name, station, dock, and what it has for sale.
+//     centre when it also has a dock (blue alone for a dock and no station). Pointing at one
+//     shows its name; clicking anywhere inside its borders opens XaeroTradePanel (1.58.0, #88).
 // Nothing is clickable. Registered from XaeroTerritoryLayer.ensureRegistered, so it is only ever
 // loaded when Xaero's World Map is.
 final class XaeroRouteLayer {
@@ -45,8 +45,6 @@ final class XaeroRouteLayer {
     private static final int OUTLINE = 0xB0000000;
     private static final int STATION = 0xFFE8B030;
     private static final int DOCK = 0xFF4FA0FF;
-    private static final int CARD = 0xE0101018;
-    private static final int CARD_EDGE = 0xFFE8B030;
     private static final float NODE = 4f;
     // How near the cursor has to be to a colony's square, in screen pixels, to open its card.
     private static final double HOVER_PIXELS = 9.0D;
@@ -59,6 +57,32 @@ final class XaeroRouteLayer {
     private static final double LABEL_MIN_SCALE = 0.5D;
 
     private XaeroRouteLayer() {
+    }
+
+    // The world block under the cursor and the map's dimension, from Xaero's last frame.
+    private static volatile double cursorX = Double.NaN;
+    private static volatile double cursorZ;
+    private static volatile String cursorDimension = "";
+
+    // The trading colony whose borders hold the cursor, the nearest centre when borders overlap.
+    static TradeMapNetwork.Node colonyUnderCursor() {
+        if (Double.isNaN(cursorX)) {
+            return null;
+        }
+        TradeMapNetwork.Node best = null;
+        double bestD = Double.MAX_VALUE;
+        for (TradeMapNetwork.Node node : ClientTradeMap.nodes()) {
+            if (!node.dimension().equals(cursorDimension)) {
+                continue;
+            }
+            final double dx = Math.abs(node.x() - cursorX);
+            final double dz = Math.abs(node.z() - cursorZ);
+            if (dx <= node.radius() && dz <= node.radius() && dx * dx + dz * dz < bestD) {
+                bestD = dx * dx + dz * dz;
+                best = node;
+            }
+        }
+        return best;
     }
 
     static ElementRenderer<?, ?, ?> renderer() {
@@ -208,6 +232,9 @@ final class XaeroRouteLayer {
             context.mouseX = info.mouseX;
             context.mouseZ = info.mouseZ;
             context.scale = info.scale;
+            cursorX = info.mouseX;
+            cursorZ = info.mouseZ;
+            cursorDimension = context.dimension;
         }
 
         @Override
@@ -257,7 +284,8 @@ final class XaeroRouteLayer {
                 }
                 buffers.endBatch(RenderType.gui());
                 if (node == context.hovered) {
-                    card(node, x + NODE + 4f, z - NODE, gg, buffers);
+                    gg.drawString(Minecraft.getInstance().font, node.name(), (int) (x + NODE + 4f), (int) (z - 4f),
+                            0xFFFFFFFF, true);
                 }
                 return false;
             }
@@ -277,49 +305,6 @@ final class XaeroRouteLayer {
                 gg.drawString(font, label, (int) (x + MARKER + 2), (int) (z - 4), colour, true);
             }
             return false;
-        }
-
-        // The card beside a colony under the cursor. Text only: an item icon is drawn with depth
-        // and lighting the map's pose was never set up for.
-        private static void card(TradeMapNetwork.Node node, float left, float top, GuiGraphics gg,
-                MultiBufferSource.BufferSource buffers) {
-            final var font = Minecraft.getInstance().font;
-            final List<String> rows = new ArrayList<>();
-            final List<Integer> colours = new ArrayList<>();
-            rows.add(node.name());
-            colours.add(0xFFFFFFFF);
-            rows.add(node.station() ? "Caravan station" : "No caravan station");
-            colours.add(node.station() ? STATION : 0xFF909090);
-            rows.add(node.dock() ? "Dock" : "No dock");
-            colours.add(node.dock() ? DOCK : 0xFF909090);
-            if (node.station()) {
-                rows.add(node.sells().isEmpty() ? "Nothing for sale" : "For sale:");
-                colours.add(0xFFC0C0C0);
-                for (TradeMapNetwork.Sale sale : node.sells()) {
-                    rows.add(" " + sale.count() + " " + new ItemStack(sale.item()).getHoverName().getString());
-                    colours.add(0xFFFFFFFF);
-                }
-            }
-            int width = 0;
-            for (String row : rows) {
-                width = Math.max(width, font.width(row));
-            }
-            final float right = left + width + 8f;
-            final float bottom = top + rows.size() * 10f + 6f;
-            final Matrix4f matrix = gg.pose().last().pose();
-            final VertexConsumer vc = buffers.getBuffer(RenderType.gui());
-            quad(vc, matrix, left - 1f, top - 1f, right + 1f, top - 1f, right + 1f, bottom + 1f, left - 1f, bottom + 1f,
-                    CARD_EDGE);
-            quad(vc, matrix, left, top, right, top, right, bottom, left, bottom, CARD);
-            buffers.endBatch(RenderType.gui());
-            // Lifted a hair off the panel so the text is not lost to it in the depth test.
-            gg.pose().pushPose();
-            gg.pose().translate(0f, 0f, 0.05f);
-            for (int i = 0; i < rows.size(); i++) {
-                gg.drawString(font, rows.get(i), (int) (left + 4f), (int) (top + 4f + i * 10f), colours.get(i), false);
-            }
-            gg.flush();
-            gg.pose().popPose();
         }
 
         private static void square(VertexConsumer vc, Matrix4f m, float x, float z, float half, int colour) {
