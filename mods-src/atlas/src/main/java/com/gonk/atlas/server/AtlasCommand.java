@@ -495,8 +495,8 @@ public final class AtlasCommand {
                     com.gonk.atlas.world.RiverWater.exact(lvl, (int) p.cx(), (int) p.cz())));
             for (int k = 0; k < Math.min(8, falls.size()); k++) {
                 final var f = falls.get(k);
-                b.append(String.format("; %d high at %d %d (%d to %d)", f.from() - f.to(), (int) f.x(), (int) f.z(),
-                        f.from(), f.to()));
+                b.append(String.format("; %d high %s at %d %d (%d to %d)", f.from() - f.to(), f.lip(), (int) f.x(),
+                        (int) f.z(), f.from(), f.to()));
             }
         }
         final String text = b.toString();

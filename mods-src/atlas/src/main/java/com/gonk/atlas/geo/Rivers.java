@@ -43,6 +43,15 @@ import java.util.concurrent.ConcurrentHashMap;
 // low ground on the way stays low from there up, and passes the higher ground after it in a
 // gorge, as every river did before waterfalls. Reaches are a few hundred blocks long.
 //
+// SOURCES. A river would rather rise on high ground. Each trunk and tributary has several places it
+// could start; most take the highest of them, some the next highest, and the rest whichever came
+// up first, so lowland rivers still happen. Where a river rises is part of its layout, so the
+// layout needs the land too (a few dozen readings, against the thousands the levels take).
+//
+// THE LIP of a fall comes three ways. "heavy": the whole depth of the river goes over. "sheet": a
+// rock sill under the lip leaves a couple of blocks of water to spill. "broken": teeth of rock
+// stand out of the water along the lip and the river pours through the gaps between them.
+//
 // Where channels meet they need not agree: the higher pours into the lower. A tributary can
 // arrive above the river it joins and fall into it; a delta's fork leaves level with its parent
 // and may step down on its own way to the sea.
@@ -86,7 +95,24 @@ public final class Rivers {
     }
 
     // A waterfall, for maps and commands: where it is and the two levels it joins.
-    public record Fall(double x, double z, int from, int to) {
+    public record Fall(double x, double z, int from, int to, String lip) {
+    }
+
+    // The lip of a fall: within LIP blocks upstream of the lower reach's edge (`r` from the fall),
+    // the bed of the reach at `level` is reshaped. (dx, dz) is the way the water goes.
+    private record Lip(double x, double z, double dx, double dz, double r, double level, int kind, long key) {
+    }
+
+    private static final double LIP = 8;
+    private static final String[] LIPS = {"heavy", "sheet", "broken"};
+
+    private static long mix(double x, double z, long k) {
+        long h = Double.doubleToLongBits(x) * 0x9E3779B97F4A7C15L ^ Double.doubleToLongBits(z) * 0xC2B2AE3D27D4EB4FL
+                ^ k * 0x165667B19E3779F9L;
+        h ^= h >>> 29;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 32;
+        return h;
     }
 
     // What the network does to a column.
@@ -128,8 +154,22 @@ public final class Rivers {
         private final Map<Long, int[]> grid;
         private final List<River> rivers;
         private final List<Fall> falls;
+        private final Lip[] lips;
+        private final Map<Long, int[]> lipGrid = new HashMap<>();
 
-        Network(List<Seg> segs, List<River> rivers, List<Fall> falls) {
+        Network(List<Seg> segs, List<River> rivers, List<Fall> falls, List<Lip> lips) {
+            this.lips = lips.toArray(new Lip[0]);
+            final Map<Long, List<Integer>> lipCells = new HashMap<>();
+            for (int k = 0; k < this.lips.length; k++) {
+                final Lip l = this.lips[k];
+                final double r = l.r + LIP;
+                for (int cx = (int) Math.floor(l.x - r) >> GRID; cx <= (int) Math.floor(l.x + r) >> GRID; cx++) {
+                    for (int cz = (int) Math.floor(l.z - r) >> GRID; cz <= (int) Math.floor(l.z + r) >> GRID; cz++) {
+                        lipCells.computeIfAbsent(key(cx, cz), q -> new ArrayList<>()).add(k);
+                    }
+                }
+            }
+            lipCells.forEach((k, v) -> lipGrid.put(k, v.stream().mapToInt(Integer::intValue).toArray()));
             this.segs = segs.toArray(new Seg[0]);
             this.rivers = List.copyOf(rivers);
             this.falls = List.copyOf(falls);
@@ -216,6 +256,29 @@ public final class Rivers {
                 }
             }
             if (in) {
+                final int[] nearLips = lipGrid.get(key((int) Math.floor(x) >> GRID, (int) Math.floor(z) >> GRID));
+                if (nearLips != null) {
+                    for (int k : nearLips) {
+                        final Lip l = lips[k];
+                        if (Math.abs(inLevel - l.level) > 0.5 || Math.hypot(x - l.x, z - l.z) > l.r + LIP) {
+                            continue;
+                        }
+                        if (l.kind == 1) {
+                            inTarget = Math.max(inTarget, l.level - 2);
+                        } else {
+                            // Teeth seven blocks across (terrain is smoothed over four, anything
+                            // finer would blur away), never one in the middle.
+                            final long cell = (long) Math.floor(((z - l.z) * l.dx - (x - l.x) * l.dz) / 7 + 0.5);
+                            long t = l.key + cell * 0x9E3779B97F4A7C15L;
+                            t ^= t >>> 31;
+                            t *= 0xBF58476D1CE4E5B9L;
+                            t ^= t >>> 29;
+                            if (cell != 0 && (t & 1) == 1) {
+                                inTarget = Math.max(inTarget, l.level + 3);
+                            }
+                        }
+                    }
+                }
                 return new At(inTarget, -OFF, 0, inDist, inHalf, inLevel, true);
             }
             if (cut >= OFF && bank <= -OFF) {
@@ -232,22 +295,49 @@ public final class Rivers {
     private final AtlasGeometry g;
     private final ConcurrentHashMap<Long, Network> networks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Network> flat = new ConcurrentHashMap<>();
-    private static final Network EMPTY = new Network(List.of(), List.of(), List.of());
+    private static final Network EMPTY = new Network(List.of(), List.of(), List.of(), List.of());
 
     Rivers(AtlasGeometry g) {
         this.g = g;
     }
 
     // The continent's rivers. Empty for the starter continent, island chains and specks of land.
-    // With `heights` the reaches take their levels from the land; with null every river is at sea
-    // level (for drawing the layout where there is no world to read).
+    // The reaches take their levels from the land.
     public Network network(AtlasGeometry.Plate plate, Heights heights) {
         if (plate == null || !plate.exists() || (plate.i() == 0 && plate.j() == 0) || AtlasGeometry.isIslands(plate)) {
             return EMPTY;
         }
-        return (heights == null ? flat : networks).computeIfAbsent(key(plate.i(), plate.j()),
-                k -> build(plate, heights));
+        return networks.computeIfAbsent(key(plate.i(), plate.j()), k -> build(plate, heights, true));
     }
+
+    // The same rivers in the same places with every reach at sea level: the layout alone, which
+    // reads the land only for where rivers rise.
+    public Network layout(AtlasGeometry.Plate plate, Heights heights) {
+        if (plate == null || !plate.exists() || (plate.i() == 0 && plate.j() == 0) || AtlasGeometry.isIslands(plate)) {
+            return EMPTY;
+        }
+        return flat.computeIfAbsent(key(plate.i(), plate.j()), k -> build(plate, heights, false));
+    }
+
+    // Which of several starting places: the highest more often than not. `h` is the ground at each
+    // (negative infinity for one that cannot be used), `choice` a roll.
+    private static int pick(double[] h, double choice) {
+        int first = 0;
+        for (int k = 1; k < h.length; k++) {
+            if (h[k] > h[first]) {
+                first = k;
+            }
+        }
+        int second = -1;
+        for (int k = 0; k < h.length; k++) {
+            if (k != first && h[k] > Double.NEGATIVE_INFINITY && (second < 0 || h[k] > h[second])) {
+                second = k;
+            }
+        }
+        return choice < 0.55 ? first : choice < 0.85 && second >= 0 ? second : 0;
+    }
+
+    private static final int SOURCES = 6;
 
     private record Pt(double x, double z, double d) {
     }
@@ -286,7 +376,9 @@ public final class Rivers {
         }
     }
 
-    private Network build(AtlasGeometry.Plate p, Heights heights) {
+    private Network build(AtlasGeometry.Plate p, Heights land, boolean levelled) {
+        final Heights heights = levelled ? land : null;
+        final List<Lip> lips = new ArrayList<>();
         final Hash.Seq rng = new Hash.Seq(Hash.of(g.seed, 41, p.i(), p.j()));
         final double size = Math.min(p.a(), p.b());
         // By size (the smaller half-axis, in blocks): none on an islet, one on a small continent,
@@ -299,7 +391,7 @@ public final class Rivers {
         final List<River> rivers = new ArrayList<>();
         final List<Fall> falls = new ArrayList<>();
         if (count == 0) {
-            return new Network(segs, rivers, falls);
+            return new Network(segs, rivers, falls, lips);
         }
 
         // An inland sea: a cluster of overlapping basins near the heart of the continent.
@@ -329,8 +421,24 @@ public final class Rivers {
         final List<Plan> plans = new ArrayList<>();
         final double base = rng.nextDouble() * Math.PI * 2;
         for (int k = 0; k < count; k++) {
-            final double ang = base + k * (Math.PI * 2 / count) + (rng.nextDouble() - 0.5) * 0.9;
-            final double r0 = 0.1 + 0.22 * rng.nextDouble();
+            final double[][] starts = new double[SOURCES][];
+            for (int q = 0; q < SOURCES; q++) {
+                starts[q] = new double[] {base + k * (Math.PI * 2 / count) + (rng.nextDouble() - 0.5) * 0.9,
+                        0.1 + 0.26 * rng.nextDouble()};
+            }
+            final double choice = rng.nextDouble();
+            int chosen = 0;
+            if (!hasSea && land != null) {
+                final double[] h = new double[SOURCES];
+                for (int q = 0; q < SOURCES; q++) {
+                    final double qx = p.worldX(Math.cos(starts[q][0]) * starts[q][1], Math.sin(starts[q][0]) * starts[q][1]);
+                    final double qz = p.worldZ(Math.cos(starts[q][0]) * starts[q][1], Math.sin(starts[q][0]) * starts[q][1]);
+                    h[q] = g.dOf(p, qx, qz) > 0.6 ? Double.NEGATIVE_INFINITY : land.at(qx, qz);
+                }
+                chosen = pick(h, choice);
+            }
+            final double ang = starts[chosen][0];
+            final double r0 = starts[chosen][1];
             final boolean lake = !hasSea && rng.nextDouble() < 0.65;
             final double lakeR = 60 + 90 * rng.nextDouble();
             final Hash.Seq sub = new Hash.Seq(rng.next());
@@ -418,7 +526,7 @@ public final class Rivers {
                     if (s > 0) {
                         segs.add(new Seg(px, pz, x, z, girth * 9, girth * 9, FORK_DEPTH, s <= len / 2 ? top : bottom));
                         if (s == len / 2 + 1 && top > bottom + 0.5) {
-                            falls.add(new Fall(px, pz, (int) top, (int) bottom));
+                            falls.add(new Fall(px, pz, (int) top, (int) bottom, LIPS[0]));
                         }
                     }
                     px = x;
@@ -441,8 +549,21 @@ public final class Rivers {
             final int tributaries = size < 1700 ? sub.nextInt(2) : sub.nextInt(3);
             for (int t = 0; t < tributaries; t++) {
                 final int join = (int) (head[0] * (0.25 + 0.6 * sub.nextDouble()));
-                final double[] from = offset(path, join, 500 + 600 * sub.nextDouble(), 300 + 500 * sub.nextDouble(),
-                        sub.nextDouble() < 0.5 ? -1 : 1);
+                final double[][] froms = new double[4][];
+                for (int q = 0; q < 4; q++) {
+                    froms[q] = offset(path, join, 500 + 600 * sub.nextDouble(), 300 + 500 * sub.nextDouble(),
+                            sub.nextDouble() < 0.5 ? -1 : 1);
+                }
+                final double choice = sub.nextDouble();
+                double[] from = froms[0];
+                if (land != null) {
+                    final double[] h = new double[4];
+                    for (int q = 0; q < 4; q++) {
+                        h[q] = g.dOf(p, froms[q][0], froms[q][1]) > 0.85 ? Double.NEGATIVE_INFINITY
+                                : land.at(froms[q][0], froms[q][1]);
+                    }
+                    from = froms[pick(h, choice)];
+                }
                 final Hash.Seq wob = new Hash.Seq(sub.next());
                 final boolean twig = sub.nextDouble() < 0.35;
                 if (join < 6 || g.dOf(p, from[0], from[1]) > 0.85) {
@@ -454,10 +575,10 @@ public final class Rivers {
                     continue;
                 }
                 branch.level = levels(branch, heights, OFF, trunk.levelAt(join), 0, wob);
-                lay(branch, segs, falls);
+                lay(branch, segs, falls, lips);
                 final double arrives = branch.level[branch.level.length - 1];
                 if (arrives > trunk.levelAt(join) + 0.5) {
-                    falls.add(new Fall(at.x, at.z, (int) arrives, (int) trunk.levelAt(join)));
+                    falls.add(new Fall(at.x, at.z, (int) arrives, (int) trunk.levelAt(join), LIPS[0]));
                 }
                 rivers.add(new River("tributary", from[0], from[1], at.x, at.z, branch.segs() * STEP, 0,
                         "rises at level " + (int) branch.level[0]));
@@ -473,7 +594,7 @@ public final class Rivers {
                         final Channel small = branch(tx, tz, mid.x, mid.z, girth * 6, girth * 8, wob);
                         if (small.segs() >= 10) {
                             small.level = levels(small, heights, OFF, branch.levelAt(m), 0, wob);
-                            lay(small, segs, falls);
+                            lay(small, segs, falls, lips);
                         }
                     }
                 }
@@ -482,7 +603,7 @@ public final class Rivers {
             int drops = 0;
             for (Channel c : channels) {
                 final int before = falls.size();
-                lay(c, segs, falls);
+                lay(c, segs, falls, lips);
                 drops += falls.size() - before;
             }
             for (Pool pool : pools) {
@@ -495,7 +616,7 @@ public final class Rivers {
             rivers.add(new River("river", plan.sx, plan.sz, end.x, end.z, (path.size() - 1) * STEP, channels.size(),
                     String.join(", ", notes)));
         }
-        return new Network(segs, rivers, falls);
+        return new Network(segs, rivers, falls, lips);
     }
 
     // THE LEVELS of a channel's segments, source to mouth. `cap` is the highest the channel may
@@ -581,13 +702,20 @@ public final class Rivers {
     }
 
     // Turns a channel into segments, and notes each place its level drops.
-    private static void lay(Channel c, List<Seg> segs, List<Fall> falls) {
+    private static void lay(Channel c, List<Seg> segs, List<Fall> falls, List<Lip> lips) {
         for (int s = 0; s < c.segs(); s++) {
             final Pt a = c.pts.get(s);
             final Pt b = c.pts.get(s + 1);
             segs.add(new Seg(a.x, a.z, b.x, b.z, c.half[s], c.half[s + 1], c.depth, c.level[s]));
             if (s > 0 && c.level[s] < c.level[s - 1] - 0.5) {
-                falls.add(new Fall(a.x, a.z, (int) c.level[s - 1], (int) c.level[s]));
+                final int kind = (int) ((mix(a.x, a.z, 0) >>> 8) % 100);
+                final int lip = kind < 40 ? 0 : kind < 70 ? 1 : 2;
+                falls.add(new Fall(a.x, a.z, (int) c.level[s - 1], (int) c.level[s], LIPS[lip]));
+                if (lip > 0) {
+                    final double l = Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z));
+                    lips.add(new Lip(a.x, a.z, (b.x - a.x) / l, (b.z - a.z) / l, c.half[s] + shore(c.depth),
+                            c.level[s - 1], lip, mix(a.x, a.z, 1)));
+                }
             }
         }
     }

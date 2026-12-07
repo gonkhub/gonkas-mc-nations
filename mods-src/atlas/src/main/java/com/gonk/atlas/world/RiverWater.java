@@ -28,6 +28,11 @@ public final class RiverWater {
         server = s;
     }
 
+    static boolean ready() {
+        final MinecraftServer s = server;
+        return s != null && s.overworld() != null;
+    }
+
     static boolean raw() {
         return RAW.get();
     }
@@ -127,6 +132,20 @@ public final class RiverWater {
     // level up is open to the air on that side. Those blocks are marked for an update when the
     // chunk is finished, which is what sets them flowing: the fall pours on its own, from the
     // first time anyone sees it.
+    // Whether a column is within two blocks of that reach's own water. The bank also runs along the
+    // side of a lower reach's gorge below a fall, and water put there would hang on the cliff.
+    private static boolean beside(int x, int z, double level) {
+        for (int n = 0; n < 8; n++) {
+            final int r = 1 + (n >> 2);
+            final Rivers.At near = SeaFloor.river(x + ((n & 3) == 0 ? r : (n & 3) == 1 ? -r : 0),
+                    z + ((n & 3) == 2 ? r : (n & 3) == 3 ? -r : 0));
+            if (near != null && near.raised() && Math.abs(near.level() - level) < 0.5) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static void fill(ChunkAccess chunk) {
         if (WorldgenState.geometry() == null) {
             return;
@@ -149,7 +168,8 @@ public final class RiverWater {
                 if (at.raised()) {
                     level = at.level();
                     floor = at.target() - 3;
-                } else if (!at.water() && at.bankLevel() > Rivers.SEA + 0.5 && at.bank() >= at.bankLevel() + 1.5) {
+                } else if (!at.water() && at.bankLevel() > Rivers.SEA + 0.5 && at.bank() >= at.bankLevel() + 1.5
+                        && beside(x, z, at.bankLevel())) {
                     level = at.bankLevel();
                     floor = level - 4;
                 } else {

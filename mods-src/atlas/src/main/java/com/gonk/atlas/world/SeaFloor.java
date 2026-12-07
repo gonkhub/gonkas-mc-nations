@@ -54,11 +54,12 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
     // The river's LAYOUT at a column, with every reach taken as sea level: for biome lookups. Working
     // out a continent's real levels reads the land thousands of times, and biome lookups come from
     // far away (a /locate, a structure search, an explorer map) long before anyone generates a chunk
-    // there; they must not each cost seconds. Where a channel runs is the same either way.
+    // there; they must not each cost seconds. Where a channel runs is the same either way. (Before
+    // the overworld exists there is no land to read and so no layout: no river biomes yet.)
     public static com.gonk.atlas.geo.Rivers.At riverLayout(double x, double z) {
         final AtlasGeometry g = WorldgenState.geometry();
         final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
-        if (g == null || rolls == null) {
+        if (g == null || rolls == null || !RiverWater.ready()) {
             return null;
         }
         final AtlasGeometry.Sample s = g.sample(x, z);
@@ -66,7 +67,7 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
                 || rolls.features(s.plate()) < com.gonk.atlas.roll.RuleSet.RIVERS) {
             return null;
         }
-        return g.rivers().network(s.plate(), null).at(x, z);
+        return g.rivers().layout(s.plate(), RiverWater::natural).at(x, z);
     }
 
     private record Memo(AtlasGeometry g, double x, double z, com.gonk.atlas.geo.Rivers.At at) {

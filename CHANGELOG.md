@@ -33,7 +33,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
   stretch of every river is at sea level, so a ship can sail in from the ocean as far as the first
   fall; above it the river, its lakes and even an inland sea can stand high in the hills.
   Tributaries can arrive above the river they join and pour into it. Through low country the banks
-  are gentle; where the land stands well above the water the river runs in a gorge.
+  are gentle; where the land stands well above the water the river runs in a gorge. Rivers tend
+  to rise on the highest ground around, though some still start in the lowlands. Falls come in
+  three kinds: the whole river going over at full depth, a thin sheet spilling across a rock sill,
+  and a broken lip where teeth of rock stand out of the water and the river pours between them.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,
