@@ -155,15 +155,38 @@ public final class PresetBiomes {
         if (s.plate() == null || s.d() > 1.05) {
             return null;
         }
+        // GREAT RIVERS (#100). Biomes are picked by depth below where the land WOULD have been, so
+        // the open air of a river valley cut through high ground reads as deep underground and
+        // cave biomes turn up on its banks. Inside the cut, from just under the new ground up, the
+        // lookup is made at the surface instead; the channel itself is a river.
+        final com.gonk.atlas.geo.Rivers.At river = SeaFloor.river((qx << 2) + 2, (qz << 2) + 2);
+        final boolean cut = river != null && (qy << 2) >= river.target() - 12 && isOverworldSource(source);
         final RegionPresets.Preset preset = rolls.presets().at(s.plate(), s.region());
-        if (preset == null || preset.biomes().isEmpty() || !isOverworldSource(source)) {
+        final boolean themed = preset != null && !preset.biomes().isEmpty() && isOverworldSource(source);
+        if (!cut && !themed) {
             return null;
+        }
+        Climate.TargetPoint target = sampler.sample(qx, qy, qz);
+        if (cut) {
+            if (river.channel()) {
+                final Registry<Biome> reg = biomes;
+                final Holder<Biome> water = reg == null ? null : reg.getHolder(Climate.unquantizeCoord(target.temperature()) < -0.45f
+                        ? net.minecraft.world.level.biome.Biomes.FROZEN_RIVER
+                        : net.minecraft.world.level.biome.Biomes.RIVER).orElse(null);
+                if (water != null) {
+                    return water;
+                }
+            }
+            target = new Climate.TargetPoint(target.temperature(), target.humidity(), target.continentalness(),
+                    target.erosion(), Math.min(target.depth(), 0L), target.weirdness());
+        }
+        if (!themed) {
+            return original((MultiNoiseBiomeSource) source, target, qx, qy, qz);
         }
         final Built b = built.computeIfAbsent(preset, PresetBiomes::build);
         if (b.list() == null) {
-            return null;
+            return cut ? original((MultiNoiseBiomeSource) source, target, qx, qy, qz) : null;
         }
-        final Climate.TargetPoint target = sampler.sample(qx, qy, qz);
         final Holder<Biome> biome = original((MultiNoiseBiomeSource) source, target, qx, qy, qz);
         final ResourceKey<Biome> key = biome.unwrapKey().orElse(null);
         if (key != null && b.allowed().contains(key)) {

@@ -501,7 +501,7 @@ public final class RegionRolls {
         final Roll rolled = preset == null ? normal : themed(normal, preset, plate, region);
         // 1.6.0 (#40, #41): effects, traits and intruders - never on the starter continent, never on
         // a continent frozen on the LEGACY rules.
-        if (rules.features() < RuleSet.CURRENT || RegionPresets.starter(plate)) {
+        if (rules.features() < RuleSet.EFFECTS || RegionPresets.starter(plate)) {
             return rolled;
         }
         Effects effects = preset == null ? Effects.NONE : preset.effects();

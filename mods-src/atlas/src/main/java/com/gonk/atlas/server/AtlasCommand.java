@@ -104,6 +104,13 @@ public final class AtlasCommand {
                                 .then(Commands.argument("layout", IntegerArgumentType.integer(1, 2))
                                         .executes(c -> seaMap(c, IntegerArgumentType.getInteger(c, "radius"),
                                                 IntegerArgumentType.getInteger(c, "layout"))))))
+                .then(Commands.literal("rivermap").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .then(Commands.argument("radius", IntegerArgumentType.integer(500, 60000))
+                                                .executes(c -> riverMap(c, IntegerArgumentType.getInteger(c, "x"),
+                                                        IntegerArgumentType.getInteger(c, "z"),
+                                                        IntegerArgumentType.getInteger(c, "radius")))))))
                 .then(Commands.literal("seas").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("cells", IntegerArgumentType.integer(0, 12))
                                 .executes(c -> seas(c, IntegerArgumentType.getInteger(c, "cells")))))
@@ -424,6 +431,63 @@ public final class AtlasCommand {
     // written to atlas-seamap-<layout>.png in the server's folder: land grey-green, the coastal
     // shelf sand, each sea region its own colour with dark borders, islands yellow. Layout 2 can be
     // looked at this way on a world that still uses layout 1; nothing in the world changes.
+    // A picture of the great rivers (#100) within `radius` blocks of a point, written to
+    // atlas-rivermap.png in the server's folder: land green, valley sides darker, water blue, sea
+    // grey-blue. Drawn from the geometry alone, so it shows every continent's rivers whether or
+    // not the continent is one that gets them; the reply says which do, and lists each river.
+    private static int riverMap(CommandContext<CommandSourceStack> c, int cx, int cz, int radius) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
+        if (g == null || rolls == null) {
+            return 0;
+        }
+        final int size = 1000;
+        final double step = 2.0 * radius / size;
+        final java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(size, size,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        final java.util.Map<Long, AtlasGeometry.Plate> seen = new java.util.LinkedHashMap<>();
+        for (int px = 0; px < size; px++) {
+            for (int pz = 0; pz < size; pz++) {
+                final double x = cx - radius + (px + 0.5) * step;
+                final double z = cz - radius + (pz + 0.5) * step;
+                final AtlasGeometry.Sample s = g.sample(x, z);
+                int rgb = s.land() ? 0x6B8F5A : 0x5F7F99;
+                if (s.plate() != null && s.keep() <= 0) {
+                    seen.putIfAbsent(com.gonk.atlas.roll.RuleBook.key(s.plate().i(), s.plate().j()), s.plate());
+                    final com.gonk.atlas.geo.Rivers.At at = g.rivers().network(s.plate()).at(x, z);
+                    if (at != null && at.dist() <= Math.max(at.half() + 5, step * 0.8)) {
+                        rgb = 0x2F6FE0;
+                    } else if (at != null && s.land() && at.target() < 110) {
+                        rgb = 0x4F6F45;
+                    }
+                }
+                img.setRGB(px, pz, rgb);
+            }
+        }
+        final java.io.File file = new java.io.File("atlas-rivermap.png");
+        try {
+            javax.imageio.ImageIO.write(img, "png", file);
+        } catch (java.io.IOException e) {
+            c.getSource().sendFailure(Component.literal("Could not write " + file + ": " + e));
+            return 0;
+        }
+        final StringBuilder b = new StringBuilder("Wrote " + file.getAbsolutePath());
+        for (AtlasGeometry.Plate p : seen.values()) {
+            final var net = g.rivers().network(p);
+            b.append(String.format("\nplate %d,%d centre %d %d size %d x %d: %d rivers, %s", p.i(), p.j(), (int) p.cx(),
+                    (int) p.cz(), (int) p.a(), (int) p.b(), net.rivers().size(),
+                    rolls.features(p) >= com.gonk.atlas.roll.RuleSet.RIVERS ? "cut here" : "NOT cut (older rules)"));
+            for (var r : net.rivers()) {
+                b.append(String.format("\n  %s from %d %d to %d %d, %d blocks%s", r.trunk() ? "river" : "tributary",
+                        (int) r.sx(), (int) r.sz(), (int) r.ex(), (int) r.ez(), (int) r.length(),
+                        r.lake() ? ", source lake" : ""));
+            }
+        }
+        final String text = b.toString();
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
     private static int seaMap(CommandContext<CommandSourceStack> c, int radius, int layout) {
         final AtlasGeometry live = WorldgenState.geometry();
         if (live == null) {

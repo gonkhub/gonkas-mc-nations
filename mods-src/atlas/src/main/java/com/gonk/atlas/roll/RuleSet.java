@@ -22,7 +22,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 // frozen on LEGACY behaves exactly as it did under 1.5.0.
 public record RuleSet(int features, String presets, JsonObject config) {
     public static final int LEGACY = 1;
-    public static final int CURRENT = 2;
+    // 2: region effects, traits and intruders (atlas 1.6.0). 3: great rivers (atlas 1.24.0, #100).
+    public static final int EFFECTS = 2;
+    public static final int RIVERS = 3;
+    public static final int CURRENT = 3;
 
     // Built from the config as it is loaded right now.
     public static RuleSet fromConfig(int features, String presets) {

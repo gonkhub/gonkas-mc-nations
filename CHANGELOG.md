@@ -17,6 +17,12 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Great rivers.** Continents nobody has reached yet have one to three great rivers (none on the
+  smallest). Each rises inland, usually in a lake, and winds down to the sea with tributaries
+  joining on the way. The water is at sea level the whole way and six to eight blocks deep, the
+  main channel 30 to 70 blocks wide, so a ship can sail in from the ocean to the heart of the
+  continent. Through low country the banks are gentle; through high country the river runs in a
+  gorge. Land already explored, and the starter continent, keep their rivers as they are.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,

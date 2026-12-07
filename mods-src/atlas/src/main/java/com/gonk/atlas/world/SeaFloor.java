@@ -22,7 +22,26 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
 
     @Override
     public double compute(FunctionContext ctx) {
-        return at(ctx.blockX(), ctx.blockZ());
+        final double sea = at(ctx.blockX(), ctx.blockZ());
+        final com.gonk.atlas.geo.Rivers.At river = river(ctx.blockX(), ctx.blockZ());
+        return river == null ? sea : Math.min(sea, river.target());
+    }
+
+    // GREAT RIVERS (#100): the river cut at a column, or null. Only on continents generated under
+    // rules that have rivers (RuleBook, #39): a continent with chunks from before keeps its land as
+    // it is, so no river is ever cut off at the edge of an old chunk. Never on the starter continent.
+    public static com.gonk.atlas.geo.Rivers.At river(double x, double z) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
+        if (g == null || rolls == null) {
+            return null;
+        }
+        final AtlasGeometry.Sample s = g.sample(x, z);
+        if (s.plate() == null || s.keep() > 0 || AtlasGeometry.isIslands(s.plate())
+                || rolls.features(s.plate()) < com.gonk.atlas.roll.RuleSet.RIVERS) {
+            return null;
+        }
+        return g.rivers().network(s.plate()).at(x, z);
     }
 
     public static double at(double x, double z) {

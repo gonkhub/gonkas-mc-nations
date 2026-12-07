@@ -120,6 +120,7 @@ public final class AtlasGeometry {
     private final ConcurrentHashMap<Long, Plate> plates = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Body[]> tiles = new ConcurrentHashMap<>();
     private final SeaBodies bodies;
+    private final Rivers rivers = new Rivers(this);
 
     // Which sea layout this world uses (#95): 1 is the even cells of #58, 2 the irregular seas with
     // island chains. A world keeps the one its seas were generated under.
@@ -454,6 +455,22 @@ public final class AtlasGeometry {
         final double u = (dx * p.cos + dz * p.sin) / p.a;
         final double v = (-dx * p.sin + dz * p.cos) / p.b;
         return new Sample(p, d1, NO_BAND, regionOf(p, u, v));
+    }
+
+    // A varied-layout continent's own normalised distance at a world position, whichever continent
+    // is nearest there: what its rivers are traced through (#100).
+    public double dOf(Plate plate, double x, double z) {
+        final double wx = x + 900 * warpX1.sample(x / 3200.0, z / 3200.0)
+                + 260 * warpX2.sample(x / 900.0, z / 900.0)
+                + 70 * warpX3.sample(x / 260.0, z / 260.0);
+        final double wz = z + 900 * warpZ1.sample(x / 3200.0, z / 3200.0)
+                + 260 * warpZ2.sample(x / 900.0, z / 900.0)
+                + 70 * warpZ3.sample(x / 260.0, z / 260.0);
+        return distance(proposal(plate.i(), plate.j()), wx, wz);
+    }
+
+    public Rivers rivers() {
+        return rivers;
     }
 
     // Normalised distance to a body: the smooth minimum over its main ellipse and its lobes,
