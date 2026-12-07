@@ -40,6 +40,10 @@ public final class AtlasNames extends SavedData {
     // Seas (#58), keyed "i,j" by sea cell: renames and the first player to sail into each.
     private final Map<String, String> seas = new HashMap<>();
     private final Map<String, Finder> seaFinders = new HashMap<>();
+    // Sea regions (#87), keyed "i,j" by sea cell. `seas` above holds the name and finder of an
+    // ocean on its root cell, and of a sea that is a body on its own.
+    private final Map<String, String> seaRegions = new HashMap<>();
+    private final Map<String, Finder> seaRegionFinders = new HashMap<>();
     // BlockPos.asLong of a portal block in each overworld portal.
     private final Set<Long> portals = new HashSet<>();
 
@@ -58,6 +62,8 @@ public final class AtlasNames extends SavedData {
         readFinders(tag.getCompound("regionFinders"), n.regionFinders);
         readNames(tag.getCompound("seas"), n.seas);
         readFinders(tag.getCompound("seaFinders"), n.seaFinders);
+        readNames(tag.getCompound("seaRegions"), n.seaRegions);
+        readFinders(tag.getCompound("seaRegionFinders"), n.seaRegionFinders);
         for (long p : tag.getLongArray("portals")) {
             n.portals.add(p);
         }
@@ -93,6 +99,10 @@ public final class AtlasNames extends SavedData {
         seas.forEach(sn::putString);
         tag.put("seas", sn);
         tag.put("seaFinders", writeFinders(seaFinders));
+        final CompoundTag sr = new CompoundTag();
+        seaRegions.forEach(sr::putString);
+        tag.put("seaRegions", sr);
+        tag.put("seaRegionFinders", writeFinders(seaRegionFinders));
         tag.put("portals", new LongArrayTag(portals.stream().mapToLong(Long::longValue).toArray()));
         return tag;
     }
@@ -198,6 +208,34 @@ public final class AtlasNames extends SavedData {
 
     public void setSea(int i, int j, String name) {
         put(seas, continentKey(i, j), name);
+    }
+
+    public String seaRegion(int i, int j) {
+        return seaRegions.get(continentKey(i, j));
+    }
+
+    public void setSeaRegion(int i, int j, String name) {
+        put(seaRegions, continentKey(i, j), name);
+    }
+
+    public Map<String, String> seaRegions() {
+        return Collections.unmodifiableMap(seaRegions);
+    }
+
+    public Finder seaRegionFinder(int i, int j) {
+        return seaRegionFinders.get(continentKey(i, j));
+    }
+
+    public boolean findSeaRegion(int i, int j, Finder f) {
+        return find(seaRegionFinders, continentKey(i, j), f);
+    }
+
+    public void forgetSeaRegionFinder(int i, int j, java.util.UUID who) {
+        final Finder f = seaRegionFinders.get(continentKey(i, j));
+        if (f != null && f.id().equals(who)) {
+            seaRegionFinders.remove(continentKey(i, j));
+            setDirty();
+        }
     }
 
     public Map<String, String> seas() {

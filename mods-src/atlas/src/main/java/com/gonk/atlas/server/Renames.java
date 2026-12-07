@@ -72,8 +72,19 @@ public final class Renames {
     // cell the sea's name comes from (#70): its body's root, so the whole body is renamed.
     public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea at, String name,
             String who) {
-        final String old = RegionInfoService.sea(server, at).name();
-        final AtlasGeometry.Sea sea = RegionInfoService.named(server, g, at);
+        return applySea(server, g, at, name, who, false);
+    }
+
+    // `ocean` renames the ocean the sea region lies in (#87), kept on its body's root cell; else
+    // the sea region itself.
+    public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea at, String name,
+            String who, boolean ocean) {
+        if (ocean && !RegionInfoService.inOcean(g, at)) {
+            return new Result(false, "That sea is not part of an ocean");
+        }
+        final RegionInfo before = RegionInfoService.sea(server, at);
+        final String old = ocean ? before.continent() : before.name();
+        final AtlasGeometry.Sea sea = ocean ? g.bodies().root(at) : at;
         if (name != null) {
             name = clean(name);
             String problem = basic(name);
@@ -87,11 +98,17 @@ public final class Renames {
                 return new Result(false, "The sea is already called " + old);
             }
         }
-        AtlasNames.get(server).setSea(sea.i(), sea.j(), name);
+        if (ocean || !RegionInfoService.inOcean(g, at)) {
+            AtlasNames.get(server).setSea(sea.i(), sea.j(), name);
+        } else {
+            AtlasNames.get(server).setSeaRegion(sea.i(), sea.j(), name);
+        }
         final RegionInfo after = pushSea(server, at);
-        Atlas.LOGGER.info("{} renamed sea {} (cell {},{}) to {}", who, old, sea.i(), sea.j(), after.name());
-        return new Result(true, name == null ? "The sea " + old + " is back to its generated name, " + after.name()
-                : "Renamed the sea " + old + " to " + after.name());
+        final String now = ocean ? after.continent() : after.name();
+        Atlas.LOGGER.info("{} renamed {} {} (cell {},{}) to {}", who, ocean ? "ocean" : "sea", old, sea.i(), sea.j(),
+                now);
+        return new Result(true, name == null ? old + " is back to its generated name, " + now
+                : "Renamed " + old + " to " + now);
     }
 
     // Sends every online player the sea's info again, and that of every cell of its body (#70),
@@ -115,6 +132,11 @@ public final class Renames {
     private static String seaClash(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea sea, String name) {
         final AtlasNames names = AtlasNames.get(server);
         for (var e : names.seas().entrySet()) {
+            if (!e.getKey().equals(AtlasNames.continentKey(sea.i(), sea.j())) && e.getValue().equalsIgnoreCase(name)) {
+                return "Another sea is already called " + e.getValue();
+            }
+        }
+        for (var e : names.seaRegions().entrySet()) {
             if (!e.getKey().equals(AtlasNames.continentKey(sea.i(), sea.j())) && e.getValue().equalsIgnoreCase(name)) {
                 return "Another sea is already called " + e.getValue();
             }

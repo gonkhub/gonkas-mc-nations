@@ -133,7 +133,8 @@ final class RegionTab {
         final String title = info.name();
         // A preset region says so under its name: "Varrow, Great Desert (Rare)". A sea (#58) gives its
         // type and water instead: "Fishing Banks (Common), warm water".
-        final String sub = info.sea() ? seaLine(info) : info.preset().isEmpty() ? info.continent()
+        final String sub = info.sea() ? (info.continent().isEmpty() ? "" : info.continent() + ", ") + seaLine(info)
+                : info.preset().isEmpty() ? info.continent()
                 : info.continent() + ", " + info.preset() + " (" + info.tier() + ")";
         final String legend = info.sea() ? "" : "abundant in this region";
 

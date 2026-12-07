@@ -17,7 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Oceans are made of sea regions.** Every stretch of an ocean with its own sea type, water and
+  hazards is now a named sea region, and its card says which ocean it lies in. Zoom the world map
+  out for ocean names, in for sea regions, the same as continents and their regions.
+- The first player to sail into a sea region can rename it from its card; the ocean has its own
+  first finder. Oceans and seas already named keep their names.
 
 
 ## 0.21.1 - 2026-12-07

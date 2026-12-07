@@ -391,26 +391,27 @@ final class XaeroAtlasLayer {
                 if (info == null) {
                     continue;
                 }
-                // One label per body of water (#70), at its root; a cell renamed apart from its
-                // body shows its own name too.
-                float size = continents ? 1.1f : 0.9f;
-                if (!sea.home()) {
-                    // Found off the render thread; the label appears once it is known.
-                    final com.gonk.atlas.geo.SeaBodies.Known body = g.bodies().soon(sea);
-                    if (body == null) {
-                        continue;
-                    }
-                    final AtlasGeometry.Sea root = body.root();
-                    if (!root.equals(sea)) {
-                        final RegionInfo rootInfo = ClientAtlas.info(root.i(), root.j(), RegionInfo.SEA);
-                        if (rootInfo == null || rootInfo.name().equals(info.name())) {
+                // Like the land (#87): zoomed out, one name per ocean at its root cell (a sea on its
+                // own shows its name); zoomed in, every sea region's name.
+                float size = 0.9f;
+                String text = info.name();
+                if (continents) {
+                    size = 1.1f;
+                    if (!sea.home()) {
+                        // Found off the render thread; the label appears once it is known.
+                        final com.gonk.atlas.geo.SeaBodies.Known body = g.bodies().soon(sea);
+                        if (body == null || !body.root().equals(sea)) {
                             continue;
                         }
-                    } else if (body.size() >= 3) {
-                        size *= 1.25f;
+                        if (body.size() >= 3) {
+                            size *= 1.25f;
+                        }
+                    }
+                    if (!info.continent().isEmpty()) {
+                        text = info.continent().toUpperCase();
                     }
                 }
-                label(gg, font, info.name(), sx, sz, size, SEA_COLOUR, w, h);
+                label(gg, font, text, sx, sz, size, SEA_COLOUR, w, h);
             }
         }
     }

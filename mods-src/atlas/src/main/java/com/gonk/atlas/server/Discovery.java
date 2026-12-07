@@ -79,15 +79,23 @@ public final class Discovery {
         if (sea == null || WorldgenState.seas() == null) {
             return false;
         }
-        // The body's finder (#70): whoever first sails into any part of it.
-        final AtlasGeometry.Sea named = RegionInfoService.named(player.server, g, sea);
+        // The sea region's finder, and the ocean's (#87): whoever first sails into any part of it.
         final AtlasNames names = AtlasNames.get(player.server);
-        if (RegionInfoService.seaFinder(player.server, g, sea) != null
-                || !names.findSea(named.i(), named.j(), new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName()))) {
+        final AtlasNames.Finder me = new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName());
+        final boolean region = RegionInfoService.seaRegionFinder(player.server, sea) == null
+                && names.findSeaRegion(sea.i(), sea.j(), me);
+        boolean ocean = false;
+        if (RegionInfoService.inOcean(g, sea)) {
+            final AtlasGeometry.Sea root = g.bodies().root(sea);
+            ocean = names.findSea(root.i(), root.j(), me);
+        }
+        if (!region && !ocean) {
             return false;
         }
         final var info = Renames.pushSea(player.server, sea);
-        player.sendSystemMessage(Component.literal("You are the first to sail into " + info.name()
+        final String what = region && ocean ? info.name() + " and the " + info.continent()
+                : ocean ? "the " + info.continent() : info.name();
+        player.sendSystemMessage(Component.literal("You are the first to sail into " + what
                 + ". Open your world map and click the name on its card to rename it.")
                 .withStyle(ChatFormatting.AQUA));
         return true;

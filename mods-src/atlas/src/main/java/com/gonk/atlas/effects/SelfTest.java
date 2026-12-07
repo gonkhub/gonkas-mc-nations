@@ -403,7 +403,8 @@ public final class SelfTest {
             final var s = g.sample(a[0], a[1]);
             final var sea = g.sea(a[0], a[1], s);
             if (sea == null || sea.home()
-                    || com.gonk.atlas.server.RegionInfoService.seaFinder(level.getServer(), g, sea) != null) {
+                    || com.gonk.atlas.server.RegionInfoService.seaRegionFinder(level.getServer(), sea) != null
+                    || com.gonk.atlas.server.RegionInfoService.oceanFinder(level.getServer(), g, sea) != null) {
                 continue;
             }
             final net.neoforged.neoforge.common.util.FakePlayer p = net.neoforged.neoforge.common.util.FakePlayerFactory
@@ -417,8 +418,11 @@ public final class SelfTest {
                 out.add(check("the same sea is not found twice",
                         !com.gonk.atlas.server.Discovery.discoverSea(p, g, s)));
             } finally {
-                final var named = com.gonk.atlas.server.RegionInfoService.named(level.getServer(), g, sea);
-                names.forgetSeaFinder(named.i(), named.j(), p.getUUID());
+                names.forgetSeaRegionFinder(sea.i(), sea.j(), p.getUUID());
+                if (com.gonk.atlas.server.RegionInfoService.inOcean(g, sea)) {
+                    final var root = g.bodies().root(sea);
+                    names.forgetSeaFinder(root.i(), root.j(), p.getUUID());
+                }
                 com.gonk.atlas.server.Renames.pushSea(level.getServer(), sea);
             }
             return;

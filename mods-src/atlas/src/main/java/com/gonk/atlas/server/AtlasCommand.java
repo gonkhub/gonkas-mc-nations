@@ -81,10 +81,18 @@ public final class AtlasCommand {
                                 .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                         .then(Commands.argument("name", StringArgumentType.greedyString())
                                                 .executes(c -> renameSea(c, StringArgumentType.getString(c, "name"))))))
+                        .then(Commands.literal("ocean")
+                                .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                        .then(Commands.argument("name", StringArgumentType.greedyString())
+                                                .executes(c -> renameSea(c, StringArgumentType.getString(c, "name"),
+                                                        true)))))
                         .then(Commands.literal("reset")
                                 .then(Commands.literal("sea")
                                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                                 .executes(c -> renameSea(c, null))))
+                                .then(Commands.literal("ocean")
+                                        .then(Commands.argument("pos", ColumnPosArgument.columnPos())
+                                                .executes(c -> renameSea(c, null, true))))
                                 .then(Commands.literal("continent")
                                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                                 .executes(c -> rename(c, true, null))))
@@ -379,6 +387,10 @@ public final class AtlasCommand {
     }
 
     private static int renameSea(CommandContext<CommandSourceStack> c, String raw) {
+        return renameSea(c, raw, false);
+    }
+
+    private static int renameSea(CommandContext<CommandSourceStack> c, String raw, boolean ocean) {
         final AtlasGeometry g = WorldgenState.geometry();
         if (g == null || WorldgenState.seas() == null) {
             c.getSource().sendFailure(Component.literal("Atlas is not running on this server"));
@@ -391,7 +403,8 @@ public final class AtlasCommand {
                     + " - that is land or a coast's shelf"));
             return 0;
         }
-        final Renames.Result r = Renames.applySea(c.getSource().getServer(), g, sea, raw, c.getSource().getTextName());
+        final Renames.Result r = Renames.applySea(c.getSource().getServer(), g, sea, raw, c.getSource().getTextName(),
+                ocean);
         if (!r.ok()) {
             c.getSource().sendFailure(Component.literal(r.message()));
             return 0;

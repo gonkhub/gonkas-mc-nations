@@ -40,6 +40,7 @@ final class OceanSelfTest {
         }
         try {
             bodies(out, g);
+            seaRegions(out, level, g);
             ice(out, level, g, book);
             seabed(out, level, g, book);
             trenchLoot(out, level);
@@ -94,6 +95,52 @@ final class OceanSelfTest {
                         == com.gonk.atlas.geo.SeaBodies.Kind.HOME));
         out.add("INFO  " + cells + " sea cells make " + roots.size() + " bodies " + kinds + ", largest " + largest
                 + " cells, in " + ms + " ms");
+    }
+
+    // Sea regions (#87): in a body of several cells every cell has a name of its own under one
+    // shared ocean name; a body of one cell has no ocean line.
+    private static void seaRegions(List<String> out, ServerLevel level, AtlasGeometry g) {
+        final com.gonk.atlas.geo.SeaBodies b = g.bodies();
+        int oceans = 0;
+        int wrong = 0;
+        int lone = 0;
+        int loneWrong = 0;
+        String example = "";
+        for (int i = -8; i <= 8; i++) {
+            for (int j = -8; j <= 8; j++) {
+                final AtlasGeometry.Sea c = new AtlasGeometry.Sea(i, j);
+                if (c.home() || !b.root(c).equals(c)) {
+                    continue;
+                }
+                final List<AtlasGeometry.Sea> members = b.members(c);
+                if (members.size() < 2) {
+                    lone++;
+                    final var info = com.gonk.atlas.server.RegionInfoService.generatedSea(level.getServer(), c);
+                    if (!info.continent().isEmpty() || info.name().isEmpty()) {
+                        loneWrong++;
+                    }
+                    continue;
+                }
+                oceans++;
+                final java.util.Set<String> names = new java.util.HashSet<>();
+                final java.util.Set<String> ocean = new java.util.HashSet<>();
+                for (AtlasGeometry.Sea m : members) {
+                    final var info = com.gonk.atlas.server.RegionInfoService.generatedSea(level.getServer(), m);
+                    names.add(info.name());
+                    ocean.add(info.continent());
+                }
+                if (names.size() != members.size() || ocean.size() != 1 || ocean.contains("") || names.containsAll(ocean)) {
+                    wrong++;
+                } else if (example.isEmpty()) {
+                    example = ocean.iterator().next() + " holds " + names;
+                }
+            }
+        }
+        out.add(check("every sea region in an ocean has its own name under one ocean name (" + oceans + " oceans, "
+                + wrong + " wrong)", oceans > 0 && wrong == 0));
+        out.add(check("a sea on its own has a name and no ocean (" + lone + " seas, " + loneWrong + " wrong)",
+                loneWrong == 0));
+        out.add("INFO  " + example);
     }
 
     // Less ice at sea (#70): the bend keeps its ends, and how much fresh sea water is now frozen.
