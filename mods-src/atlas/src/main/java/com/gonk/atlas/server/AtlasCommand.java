@@ -99,6 +99,11 @@ public final class AtlasCommand {
                                 .then(Commands.literal("region")
                                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                                 .executes(c -> rename(c, false, null))))))
+                .then(Commands.literal("seamap").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("radius", IntegerArgumentType.integer(2000, 200000))
+                                .then(Commands.argument("layout", IntegerArgumentType.integer(1, 2))
+                                        .executes(c -> seaMap(c, IntegerArgumentType.getInteger(c, "radius"),
+                                                IntegerArgumentType.getInteger(c, "layout"))))))
                 .then(Commands.literal("seas").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("cells", IntegerArgumentType.integer(0, 12))
                                 .executes(c -> seas(c, IntegerArgumentType.getInteger(c, "cells")))))
@@ -415,6 +420,79 @@ public final class AtlasCommand {
 
     // Every sea within `cells` sea cells of the origin: its name, type, water and anchor point (open
     // water of its own, where its map label sits), then the count of each type.
+    // A picture of the seas within `radius` blocks of the origin under sea layout 1 or 2 (#95),
+    // written to atlas-seamap-<layout>.png in the server's folder: land grey-green, the coastal
+    // shelf sand, each sea region its own colour with dark borders, islands yellow. Layout 2 can be
+    // looked at this way on a world that still uses layout 1; nothing in the world changes.
+    private static int seaMap(CommandContext<CommandSourceStack> c, int radius, int layout) {
+        final AtlasGeometry live = WorldgenState.geometry();
+        if (live == null) {
+            return 0;
+        }
+        final AtlasGeometry g = new AtlasGeometry(live.seed, live.spacing, live.landChance, layout);
+        final int size = 1000;
+        final double step = 2.0 * radius / size;
+        final java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(size, size,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        final java.util.Set<AtlasGeometry.Sea> seen = new java.util.HashSet<>();
+        int islandPixels = 0;
+        for (int px = 0; px < size; px++) {
+            for (int pz = 0; pz < size; pz++) {
+                final double x = -radius + (px + 0.5) * step;
+                final double z = -radius + (pz + 0.5) * step;
+                final AtlasGeometry.Sample s = g.sample(x, z);
+                int rgb;
+                if (s.land()) {
+                    rgb = 0x6B8F5A;
+                } else if (g.islandLand(x, z) > 0.45) {
+                    rgb = 0xF2D24B;
+                    islandPixels++;
+                } else {
+                    final AtlasGeometry.SeaAt at = g.seaAt(x, z, s);
+                    if (at == null) {
+                        rgb = 0xC9C29A;
+                    } else if (at.sea().home()) {
+                        rgb = 0x9FC4E8;
+                    } else {
+                        seen.add(at.sea());
+                        final long h = com.gonk.atlas.geo.Hash.of(g.seed, 99, at.sea().i(), at.sea().j());
+                        final float hue = 0.48f + 0.2f * (float) com.gonk.atlas.geo.Hash.unit(h);
+                        final float sat = 0.35f + 0.4f * (float) com.gonk.atlas.geo.Hash.unit(h * 31 + 7);
+                        final float val = 0.55f + 0.35f * (float) com.gonk.atlas.geo.Hash.unit(h * 17 + 3);
+                        rgb = java.awt.Color.HSBtoRGB(hue, sat, val) & 0xFFFFFF;
+                        if (at.edge() < step * 0.9) {
+                            rgb = 0x101820;
+                        }
+                    }
+                }
+                img.setRGB(px, pz, rgb);
+            }
+        }
+        final java.io.File file = new java.io.File("atlas-seamap-" + layout + ".png");
+        try {
+            javax.imageio.ImageIO.write(img, "png", file);
+        } catch (java.io.IOException e) {
+            c.getSource().sendFailure(Component.literal("Could not write " + file + ": " + e));
+            return 0;
+        }
+        final int seas = seen.size();
+        final int isles = islandPixels;
+        // The largest few islands in view, to go and look at.
+        final java.util.List<AtlasGeometry.Island> big = new java.util.ArrayList<>();
+        for (AtlasGeometry.Sea sea : seen) {
+            big.addAll(java.util.List.of(g.islands(sea.i(), sea.j())));
+        }
+        big.sort(java.util.Comparator.comparingDouble(AtlasGeometry.Island::r).reversed());
+        final StringBuilder where = new StringBuilder();
+        for (int k = 0; k < Math.min(6, big.size()); k++) {
+            where.append(String.format(" [%d %d r%d]", (int) big.get(k).x(), (int) big.get(k).z(), (int) big.get(k).r()));
+        }
+        final String islandsAt = big.size() + " islands, largest:" + where;
+        c.getSource().sendSuccess(() -> Component.literal("Wrote " + file.getAbsolutePath() + ": " + seas
+                + " sea regions in view, " + isles + " island pixels at " + (int) step + " blocks a pixel; " + islandsAt), false);
+        return 1;
+    }
+
     private static int seas(CommandContext<CommandSourceStack> c, int cells) {
         final AtlasGeometry g = WorldgenState.geometry();
         if (g == null || WorldgenState.seas() == null) {

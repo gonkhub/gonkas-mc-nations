@@ -39,6 +39,19 @@ public final class ContinentShape {
         return varied(c0, s.d());
     }
 
+    // An island chain's land (#95) over whatever the layout gave: `land` is AtlasGeometry.islandLand,
+    // 0 away from islands and 1 on an island's heart. From the open-ocean floor up through the
+    // coast (about -0.15) to low inland, with a little of Continents' own value for relief.
+    public static double island(double c, double c0, double land) {
+        if (land <= 0) {
+            return c;
+        }
+        // The coast (about -0.15) falls where `land` is near 0.45; the heart reaches well inland
+        // (0.4), high enough that the terrain there stands clear of the water.
+        final double top = -0.62 + 1.02 * land + 0.06 * Math.max(-1, Math.min(1, c0)) * land;
+        return Math.max(c, top);
+    }
+
     public static double openOcean(double c0) {
         return Math.min(c0, -0.8);
     }

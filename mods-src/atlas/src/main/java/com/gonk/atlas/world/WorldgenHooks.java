@@ -120,7 +120,7 @@ public final class WorldgenHooks {
         final MinecraftServer server = event.getServer();
         final long seed = atlasSeed(server.getWorldData().worldGenOptions().seed());
         final AtlasGeometry geometry = new AtlasGeometry(seed, AtlasConfig.PLATE_SPACING.get(),
-                AtlasConfig.LAND_CHANCE.get());
+                AtlasConfig.LAND_CHANCE.get(), AtlasConfig.SEA_LAYOUT.get());
         final RegistryAccess access = server.registryAccess();
         final Registry<PlacedFeature> placed = access.registryOrThrow(Registries.PLACED_FEATURE);
         final Registry<ConfiguredFeature<?, ?>> configured = access.registryOrThrow(Registries.CONFIGURED_FEATURE);

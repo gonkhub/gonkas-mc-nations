@@ -41,15 +41,16 @@ public final class AtlasNetwork {
     private AtlasNetwork() {
     }
 
-    public record Params(long seed, int spacing, double landChance) implements CustomPacketPayload {
+    public record Params(long seed, int spacing, double landChance, int seaLayout) implements CustomPacketPayload {
         public static final Type<Params> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "params"));
         public static final StreamCodec<FriendlyByteBuf, Params> CODEC = StreamCodec.of(
                 (buf, p) -> {
                     buf.writeLong(p.seed);
                     buf.writeVarInt(p.spacing);
                     buf.writeDouble(p.landChance);
+                    buf.writeVarInt(p.seaLayout);
                 },
-                buf -> new Params(buf.readLong(), buf.readVarInt(), buf.readDouble()));
+                buf -> new Params(buf.readLong(), buf.readVarInt(), buf.readDouble(), buf.readVarInt()));
 
         @Override
         public Type<Params> type() {
@@ -228,9 +229,9 @@ public final class AtlasNetwork {
         // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
         // "6" since 1.9.0 (#61): Sky, the local weather.
         // "7" since 1.13.0 (#71): Air, the backpack air tank.
-        final PayloadRegistrar r = event.registrar("7").optional();
+        final PayloadRegistrar r = event.registrar("8").optional();
         r.playToClient(Params.TYPE, Params.CODEC,
-                (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance)));
+                (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance, p.seaLayout)));
         r.playToClient(Infos.TYPE, Infos.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p.infos)));
         r.playToClient(Stats.TYPE, Stats.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p)));
@@ -252,7 +253,7 @@ public final class AtlasNetwork {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         final AtlasGeometry g = WorldgenState.geometry();
         if (g != null && event.getEntity() instanceof ServerPlayer player) {
-            PacketDistributor.sendToPlayer(player, new Params(g.seed, g.spacing, g.landChance));
+            PacketDistributor.sendToPlayer(player, new Params(g.seed, g.spacing, g.landChance, g.seaLayout));
         }
     }
 

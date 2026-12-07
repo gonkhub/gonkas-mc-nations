@@ -373,7 +373,7 @@ final class XaeroAtlasLayer {
                 // The seed point first: the anchor search runs only for seas near the screen.
                 final double sx0 = (g.seaX(i, j) - ox) * k;
                 final double sz0 = (g.seaZ(i, j) - oz) * k;
-                final double reach = c * k;
+                final double reach = c * k * (g.seaLayout >= 2 ? 2.5 : 1);
                 if (sx0 < -200 - reach || sz0 < -50 - reach || sx0 > w + 200 + reach || sz0 > h + 50 + reach) {
                     continue;
                 }

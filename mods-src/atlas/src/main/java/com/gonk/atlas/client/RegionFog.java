@@ -74,7 +74,8 @@ public final class RegionFog {
         if (strength <= 0.001f) {
             return;
         }
-        final float far = Mth.lerp(strength, event.getFarPlaneDistance(), 48f);
+        // Ash is the thickest (#91): about a chunk and a half of sight. Sand and fog leave three.
+        final float far = Mth.lerp(strength, event.getFarPlaneDistance(), ClientRegion.hazard("ash_fall") ? 24f : 48f);
         event.setNearPlaneDistance(Mth.lerp(strength, event.getNearPlaneDistance(), 0f));
         event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), far));
         event.setCanceled(true);

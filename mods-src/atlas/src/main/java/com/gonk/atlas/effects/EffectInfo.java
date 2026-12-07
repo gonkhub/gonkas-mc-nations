@@ -31,6 +31,7 @@ public final class EffectInfo {
         hazard("tremors", Severity.MEDIUM, "Tremors",
                 "The ground shakes now and then: stone cracks to cobble, cobble to gravel, and loose earth slides.");
         hazard("sandstorm", Severity.MILD, "Sandstorms", "Sandstorms blow up often and cut how far you can see.");
+        hazard("ash_fall", Severity.MILD, "Ash Fall", "Ash hangs thick in the air. You cannot see far.");
         hazard("heat_exhaustion", Severity.MEDIUM, "Heat Exhaustion",
                 "Daytime sun drains hunger fast. Shade, water or fire resistance stop it.");
         hazard("thorns", Severity.MEDIUM, "Thorns", "Sprinting through leaves and brush cuts you. Leggings or walking stop it.");

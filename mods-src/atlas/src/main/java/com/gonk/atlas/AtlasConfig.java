@@ -15,6 +15,7 @@ public final class AtlasConfig {
 
     public static final ModConfigSpec.IntValue PLATE_SPACING;
     public static final ModConfigSpec.DoubleValue LAND_CHANCE;
+    public static final ModConfigSpec.IntValue SEA_LAYOUT;
     public static final ModConfigSpec.BooleanValue DISABLE_ORE_VEINS;
     public static final ModConfigSpec.BooleanValue LOCK_BIOME_LAYOUT;
     public static final ModConfigSpec.BooleanValue SEA_DEPTH;
@@ -72,6 +73,12 @@ public final class AtlasConfig {
                 "1.2 neighbours existed, and this decides that. It no longer sets how much of the",
                 "rest of the world is land. NEVER change on an existing world.")
                 .defineInRange("landChance", 0.72, 0.1, 1.0);
+        SEA_LAYOUT = b.comment(
+                "How the sea is divided into sea regions. 1: even cells, as every world before atlas",
+                "1.21 has. 2: irregular seas (wide basins, small seas, long channels) with island",
+                "chains. NEVER change on a world whose seas have been explored, unless its oceans are",
+                "being regenerated at the same time.")
+                .defineInRange("seaLayout", 1, 1, 2);
         DISABLE_ORE_VEINS = b.comment(
                 "Turn off vanilla's large copper and iron veins (the noise-driven ones, not the",
                 "ore features). They ignore regions entirely, so with them on every region has",

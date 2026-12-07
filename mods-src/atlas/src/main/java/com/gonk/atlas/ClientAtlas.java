@@ -28,8 +28,8 @@ public final class ClientAtlas {
         return geometry;
     }
 
-    public static void setParams(long seed, int spacing, double landChance) {
-        geometry = new AtlasGeometry(seed, spacing, landChance);
+    public static void setParams(long seed, int spacing, double landChance, int seaLayout) {
+        geometry = new AtlasGeometry(seed, spacing, landChance, seaLayout);
         infos.clear();
         asked.clear();
     }

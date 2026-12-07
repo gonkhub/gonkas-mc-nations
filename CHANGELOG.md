@@ -17,6 +17,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Ore bonus by distance grows more slowly.** Ores now gain 4% more drops per 1,600 blocks from spawn
+  instead of 10%, up to four times (was six): about double at 45,000 blocks, where it was nearly
+  fourfold. Ore experience follows the same slower curve, up to six times.
+- Ash Fall is back as its fog alone, thicker than before, with no coughing.
 - **Trenches in any deep sea.** Trench seas keep their canyons, and every other unexplored deep sea
   now has stretches of trench too, instead of none at all.
 - **Abyss seas.** The Abyssal Chasm is now a kind of sea region: an Abyss sea has the chasm under
@@ -25,7 +29,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Daily weather.** Every dawn each region and sea rolls for a day of its own weather: thunderstorms,
   rain or fog. You are told once when you meet it. Regions with storms of their own keep them, and
   Calm Waters and Hallowed Ground stay fair.
-- **Region hazards, a quality pass.** Venom, Whispers, Miasma, Pollen and Ash Fall are gone.
+- **Region hazards, a quality pass.** Venom, Whispers, Miasma and Pollen are gone.
   Tremors now crack stone to cobblestone, cobblestone to gravel and gravel to dirt or sand, and shake
   loose gravel, sand and dirt off ledges (never inside a colony). Gusts can push you off an edge.
   Gloom is kept off by a light held in your hand. Unending Dusk is phantoms at any hour, without the

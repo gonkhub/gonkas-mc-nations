@@ -78,7 +78,7 @@ public final class SeaDepth {
         if (at == null || at.sea().home() || !deepens.test(at.sea())) {
             return NONE;
         }
-        final double w = weight(s, at.edge()) * g.homeFade(x, z, EDGE_RAMP);
+        final double w = weight(s, at.edge()) * g.homeFade(x, z, EDGE_RAMP) * g.islandFade(x, z);
         if (w <= 0) {
             return NONE;
         }

@@ -30,7 +30,7 @@ public final class SeaBodies {
     }
 
     // Samples per axis over a cell's territory when it is classified.
-    static final int GRID = 9;
+    static final int GRID = 13;
     // Below this share of land and shelf a cell counts as open water.
     static final double OPEN_DRY = 0.06;
     // A cell touching two continents is a strait from this share of land and shelf.
@@ -91,13 +91,20 @@ public final class SeaBodies {
             return new long[] {Kind.HOME.ordinal(), 0};
         }
         final int c = g.seaCell();
+        // An absent cell of the irregular layout (#95) has no water and joins nothing.
+        if (!g.seaPresent(i, j)) {
+            return new long[] {Kind.STRAIT.ordinal(), 0};
+        }
+        // Irregular seas reach well past their own grid square.
+        final double from = g.seaLayout >= 2 ? -2.2 : -0.4;
+        final double span = g.seaLayout >= 2 ? 5.4 : 1.8;
         final Map<Long, Integer> plates = new HashMap<>();
         int n = 0;
         int dry = 0;
         for (int a = 0; a < GRID; a++) {
             for (int b = 0; b < GRID; b++) {
-                final double x = (i - 0.4 + 1.8 * a / (GRID - 1)) * c;
-                final double z = (j - 0.4 + 1.8 * b / (GRID - 1)) * c;
+                final double x = (i + from + span * a / (GRID - 1)) * c;
+                final double z = (j + from + span * b / (GRID - 1)) * c;
                 final AtlasGeometry.Sea at = g.seaCellAt(x, z);
                 if (at.i() != i || at.j() != j) {
                     continue;

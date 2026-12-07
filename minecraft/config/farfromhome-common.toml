@@ -56,19 +56,19 @@
 	#Ore drop multiplier increase per tier (default: 0.1 = 10%)
 	# Default: 0.1
 	# Range: 0.0 ~ 10.0
-	oreDropMultiplierPerTier = 0.1
+	oreDropMultiplierPerTier = 0.04
 	#Ore XP multiplier increase per tier (default: 0.15 = 15%)
 	# Default: 0.15
 	# Range: 0.0 ~ 10.0
-	oreXpMultiplierPerTier = 0.15
+	oreXpMultiplierPerTier = 0.06
 	#Maximum ore drop multiplier (default: 6.0 = 600%)
 	# Default: 6.0
 	# Range: 1.0 ~ 100.0
-	maxOreDropMultiplier = 6.0
+	maxOreDropMultiplier = 4.0
 	#Maximum ore XP multiplier (default: 10.0 = 1000%)
 	# Default: 10.0
 	# Range: 1.0 ~ 100.0
-	maxOreXpMultiplier = 10.0
+	maxOreXpMultiplier = 6.0
 	#Distance in chunks defining spawn penalty zone (default: 312 = ~5000 blocks). Within this zone: diamonds 99% fail, other ores 25% fail. Rates scale to 0% at this distance.
 	# Default: 312
 	# Range: 0 ~ 1000000

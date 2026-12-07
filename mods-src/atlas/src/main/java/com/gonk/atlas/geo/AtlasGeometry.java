@@ -121,7 +121,16 @@ public final class AtlasGeometry {
     private final ConcurrentHashMap<Long, Body[]> tiles = new ConcurrentHashMap<>();
     private final SeaBodies bodies;
 
+    // Which sea layout this world uses (#95): 1 is the even cells of #58, 2 the irregular seas with
+    // island chains. A world keeps the one its seas were generated under.
+    public final int seaLayout;
+
     public AtlasGeometry(long seed, int spacing, double landChance) {
+        this(seed, spacing, landChance, 1);
+    }
+
+    public AtlasGeometry(long seed, int spacing, double landChance, int seaLayout) {
+        this.seaLayout = seaLayout;
         this.seed = seed;
         this.spacing = spacing;
         this.landChance = landChance;
@@ -564,6 +573,9 @@ public final class AtlasGeometry {
         if (s.keep() > 0) {
             return new SeaAt(HOME, Double.POSITIVE_INFINITY);
         }
+        if (seaLayout >= 2) {
+            return irregularAt(x, z);
+        }
         final int c = seaCell();
         final double wx = x + 0.22 * c * seaWarpX.sample(x / (c * 0.45), z / (c * 0.45));
         final double wz = z + 0.22 * c * seaWarpZ.sample(x / (c * 0.45), z / (c * 0.45));
@@ -615,6 +627,9 @@ public final class AtlasGeometry {
     // The sea cell whose territory holds a point, on land and shelf as well as at sea (#70): the
     // cell seaAt would give it if it were open water. Cell (0, 0) comes back as itself (home()).
     public Sea seaCellAt(double x, double z) {
+        if (seaLayout >= 2) {
+            return irregularAt(x, z).sea();
+        }
         final int c = seaCell();
         final double wx = x + 0.22 * c * seaWarpX.sample(x / (c * 0.45), z / (c * 0.45));
         final double wz = z + 0.22 * c * seaWarpZ.sample(x / (c * 0.45), z / (c * 0.45));
@@ -659,7 +674,7 @@ public final class AtlasGeometry {
             return new double[] {x0, z0};
         }
         final int c = seaCell();
-        for (double r = 0.08; r <= 0.5; r += 0.06) {
+        for (double r = 0.08; r <= (seaLayout >= 2 ? 2.0 : 0.5); r += 0.06) {
             for (int a = 0; a < 12; a++) {
                 final double ang = a * Math.PI / 6 + r * 7;
                 final double x = x0 + Math.cos(ang) * r * c;
@@ -683,11 +698,243 @@ public final class AtlasGeometry {
 
     // A sea's seed point: the Voronoi site its cell is cut around.
     public double seaX(int i, int j) {
+        if (seaLayout >= 2 && !(i == 0 && j == 0)) {
+            return (i + 0.04 + 0.92 * Hash.unit(Hash.of(seed, 21, i, j))) * seaCell();
+        }
         return (i + 0.15 + 0.7 * Hash.unit(Hash.of(seed, 21, i, j))) * seaCell();
     }
 
     public double seaZ(int i, int j) {
+        if (seaLayout >= 2 && !(i == 0 && j == 0)) {
+            return (j + 0.04 + 0.92 * Hash.unit(Hash.of(seed, 22, i, j))) * seaCell();
+        }
         return (j + 0.15 + 0.7 * Hash.unit(Hash.of(seed, 22, i, j))) * seaCell();
+    }
+
+    // ---- irregular seas (#95, sea layout 2) -----------------------------------------------
+    //
+    // The even cells read as a grid on the map: every sea the same size, borders about the same
+    // distance apart. Layout 2 keeps the grid of seed points (so a sea is still addressed by its
+    // cell and everything keyed by cell goes on working) and changes how the water is shared out:
+    //
+    //   size      each seed has a weight - small 0.6, medium 1, large 1.5 - and distance to it is
+    //             divided by the weight, so a large sea pushes its borders out over its neighbours
+    //             and a small one is a cove between them
+    //   shape     each seed has an axis and a stretch up to 1.8: distance counts for less along the
+    //             axis, which makes long seas and channels
+    //   gaps      one seed in five is absent, and its water goes to whoever is nearest
+    //   borders   a second, finer warp on top of the first, so no border runs straight
+    //
+    // Home waters (cell 0, 0) are always present, medium and round. An absent cell has no water:
+    // nothing ever returns it.
+
+    private record Site(double x, double z, double w, double cos, double sin, double stretch, boolean present) {
+    }
+
+    private final ConcurrentHashMap<Long, Site> sites = new ConcurrentHashMap<>();
+    private static final int SITE_REACH = 3;
+
+    private Site site(int i, int j) {
+        final long k = key(i, j);
+        final Site cached = sites.get(k);
+        if (cached != null) {
+            return cached;
+        }
+        final Site made;
+        if (i == 0 && j == 0) {
+            made = new Site(seaX(i, j), seaZ(i, j), 1, 1, 0, 1, true);
+        } else {
+            final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 26, i, j));
+            final boolean present = rng.nextDouble() >= 0.2;
+            final double size = rng.nextDouble();
+            final double w = size < 0.28 ? 0.6 : size < 0.74 ? 1.0 : 1.5;
+            final double angle = rng.nextDouble() * Math.PI;
+            final double stretch = 1 + 0.8 * rng.nextDouble() * rng.nextDouble();
+            made = new Site(seaX(i, j), seaZ(i, j), w, Math.cos(angle), Math.sin(angle), stretch, present);
+        }
+        sites.put(k, made);
+        return made;
+    }
+
+    // Whether cell (i, j) is a sea at all in this layout (always, in layout 1).
+    public boolean seaPresent(int i, int j) {
+        return seaLayout < 2 || site(i, j).present();
+    }
+
+    private static double measure(Site s, double wx, double wz) {
+        final double dx = wx - s.x();
+        final double dz = wz - s.z();
+        final double along = dx * s.cos() + dz * s.sin();
+        final double across = dz * s.cos() - dx * s.sin();
+        return Math.sqrt(along * along / s.stretch() + across * across * s.stretch()) / s.w();
+    }
+
+    private SeaAt irregularAt(double x, double z) {
+        final int c = seaCell();
+        double wx = x + 0.22 * c * seaWarpX.sample(x / (c * 0.45), z / (c * 0.45));
+        double wz = z + 0.22 * c * seaWarpZ.sample(x / (c * 0.45), z / (c * 0.45));
+        wx += 0.035 * c * seaWarpZ.sample(x / (c * 0.16) + 31.7, z / (c * 0.16) - 12.3);
+        wz += 0.035 * c * seaWarpX.sample(x / (c * 0.16) - 5.9, z / (c * 0.16) + 44.1);
+        final int ci = (int) Math.floor(wx / c);
+        final int cj = (int) Math.floor(wz / c);
+        Site bestSite = null;
+        int bi = ci;
+        int bj = cj;
+        double best = Double.MAX_VALUE;
+        for (int di = -SITE_REACH; di <= SITE_REACH; di++) {
+            for (int dj = -SITE_REACH; dj <= SITE_REACH; dj++) {
+                final Site s = site(ci + di, cj + dj);
+                if (!s.present()) {
+                    continue;
+                }
+                final double m = measure(s, wx, wz);
+                if (m < best) {
+                    best = m;
+                    bestSite = s;
+                    bi = ci + di;
+                    bj = cj + dj;
+                }
+            }
+        }
+        if (bestSite == null) {
+            return new SeaAt(new Sea(ci, cj), 0);
+        }
+        // How far inside: along the line to another seed the two measures meet where they are
+        // equal, and each grows by 1 / weight per block, so the gap closes at the sum of those.
+        double edge = Double.POSITIVE_INFINITY;
+        for (int di = -SITE_REACH; di <= SITE_REACH; di++) {
+            for (int dj = -SITE_REACH; dj <= SITE_REACH; dj++) {
+                if (ci + di == bi && cj + dj == bj) {
+                    continue;
+                }
+                final Site s = site(ci + di, cj + dj);
+                if (!s.present()) {
+                    continue;
+                }
+                edge = Math.min(edge, (measure(s, wx, wz) - best) / (1 / bestSite.w() + 1 / s.w()));
+            }
+        }
+        final Sea sea = bi == 0 && bj == 0 ? HOME : new Sea(bi, bj);
+        return new SeaAt(sea, sea.home() ? Double.POSITIVE_INFINITY : edge);
+    }
+
+    // ---- island chains (#95, sea layout 2) ------------------------------------------------
+    //
+    // Two seas in five have a chain of islands: four to nine of them strung along a gentle arc
+    // that starts near the sea's seed point, each 110 to 490 blocks in radius (most toward the
+    // small end, the odd one large), several hundred blocks apart. An island is only kept where its centre is open water far from any continent
+    // and outside the starter continent's zone. They are terrain, not regions: an island belongs
+    // to the sea it stands in, and PlateContinents raises the land for it.
+
+    public record Island(double x, double z, double r) {
+    }
+
+    private static final Island[] NO_ISLANDS = new Island[0];
+    private final ConcurrentHashMap<Long, Island[]> islands = new ConcurrentHashMap<>();
+    // Past this many radii from an island's centre there is no trace of it in the sea floor.
+    static final double ISLAND_SHELF = 1.6;
+
+    public Island[] islands(int i, int j) {
+        if (seaLayout < 2 || (i == 0 && j == 0)) {
+            return NO_ISLANDS;
+        }
+        final long k = key(i, j);
+        final Island[] cached = islands.get(k);
+        if (cached != null) {
+            return cached;
+        }
+        final Island[] made = makeIslands(i, j);
+        islands.put(k, made);
+        return made;
+    }
+
+    private Island[] makeIslands(int i, int j) {
+        final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 27, i, j));
+        if (!site(i, j).present() || rng.nextDouble() >= 0.4) {
+            return NO_ISLANDS;
+        }
+        final int c = seaCell();
+        final int count = 4 + rng.nextInt(6);
+        double x = seaX(i, j) + (rng.nextDouble() - 0.5) * 0.3 * c;
+        double z = seaZ(i, j) + (rng.nextDouble() - 0.5) * 0.3 * c;
+        double heading = rng.nextDouble() * Math.PI * 2;
+        final double bend = (rng.nextDouble() - 0.5) * 0.9;
+        final java.util.List<Island> out = new java.util.ArrayList<>();
+        for (int n = 0; n < count; n++) {
+            final double r = 110 + 380 * rng.nextDouble() * rng.nextDouble();
+            final double reach = Math.hypot(x - seaX(i, j), z - seaZ(i, j));
+            if (reach < 0.85 * c && islandFits(x, z, r)) {
+                out.add(new Island(x, z, r));
+            }
+            final double step = r * 2.3 + 250 + 550 * rng.nextDouble();
+            heading += bend + (rng.nextDouble() - 0.5) * 0.5;
+            x += Math.cos(heading) * step;
+            z += Math.sin(heading) * step;
+        }
+        return out.toArray(NO_ISLANDS);
+    }
+
+    private boolean islandFits(double x, double z, double r) {
+        final double out = Math.sqrt(x * x + z * z);
+        if (out < zoneRadius + 1500) {
+            return false;
+        }
+        for (int a = 0; a < 4; a++) {
+            final Sample s = sample(x + Math.cos(a * Math.PI / 2) * r * 2.5, z + Math.sin(a * Math.PI / 2) * r * 2.5);
+            if (s.keep() > 0 || (s.plate() != null && s.d() < 1.75)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // How strongly an island raises the land at a point: 0 away from every island, 1 on its heart.
+    // The coast is ragged by a fine noise on the distance.
+    public double islandLand(double x, double z) {
+        if (seaLayout < 2) {
+            return 0;
+        }
+        final int c = seaCell();
+        final int ci = (int) Math.floor(x / c);
+        final int cj = (int) Math.floor(z / c);
+        double best = 0;
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                for (Island isle : islands(ci + di, cj + dj)) {
+                    final double dx = x - isle.x();
+                    final double dz = z - isle.z();
+                    final double far = isle.r() * ISLAND_SHELF * 1.3;
+                    if (Math.abs(dx) > far || Math.abs(dz) > far) {
+                        continue;
+                    }
+                    final double rag = 1 + 0.22 * seaWarpX.sample(x / 70.0 + 9.1, z / 70.0 - 3.7)
+                            + 0.1 * seaWarpZ.sample(x / 23.0, z / 23.0);
+                    final double d = Math.sqrt(dx * dx + dz * dz) / (isle.r() * rag);
+                    best = Math.max(best, smooth((ISLAND_SHELF - d) / (ISLAND_SHELF - 0.35)));
+                }
+            }
+        }
+        return best;
+    }
+
+    // 1 in open water, falling to 0 over an island and its shelf: the sea is not deepened there.
+    public double islandFade(double x, double z) {
+        if (seaLayout < 2) {
+            return 1;
+        }
+        final int c = seaCell();
+        final int ci = (int) Math.floor(x / c);
+        final int cj = (int) Math.floor(z / c);
+        double fade = 1;
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                for (Island isle : islands(ci + di, cj + dj)) {
+                    final double d = Math.hypot(x - isle.x(), z - isle.z());
+                    fade = Math.min(fade, smooth((d - isle.r() * ISLAND_SHELF * 1.2) / 350));
+                }
+            }
+        }
+        return fade;
     }
 
     private int regionOf(Plate p, double u, double v) {
