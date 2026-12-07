@@ -478,9 +478,9 @@ public final class AtlasCommand {
                     (int) p.cz(), (int) p.a(), (int) p.b(), net.rivers().size(),
                     rolls.features(p) >= com.gonk.atlas.roll.RuleSet.RIVERS ? "cut here" : "NOT cut (older rules)"));
             for (var r : net.rivers()) {
-                b.append(String.format("\n  %s from %d %d to %d %d, %d blocks%s", r.trunk() ? "river" : "tributary",
+                b.append(String.format("\n  %s from %d %d to %d %d, %d blocks%s%s", r.kind(),
                         (int) r.sx(), (int) r.sz(), (int) r.ex(), (int) r.ez(), (int) r.length(),
-                        r.lake() ? ", source lake" : ""));
+                        r.mouths() > 0 ? ", " + r.mouths() + " mouths" : "", r.notes().isEmpty() ? "" : ", " + r.notes()));
             }
         }
         final String text = b.toString();

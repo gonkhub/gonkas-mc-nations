@@ -138,6 +138,7 @@ public final class WorldgenHooks {
         WorldgenState.set(geometry, rolls, seas, depth);
 
         wrapContinents(access);
+        wrapRidges(access);
         wrapClimate(access);
         indexOres(access, rolls);
         indexPlants(placed, rolls);
@@ -175,6 +176,26 @@ public final class WorldgenHooks {
             return;
         }
         holder.get().bindValue(DensityFunctions.flatCache(DensityFunctions.cache2d(new PlateContinents(current))));
+    }
+
+    // The old small rivers come off continents with great rivers (#100); see RiverlessRidges.
+    private static final ResourceKey<DensityFunction> RIDGES = ResourceKey.create(
+            Registries.DENSITY_FUNCTION, ResourceLocation.withDefaultNamespace("overworld/ridges"));
+
+    private static void wrapRidges(RegistryAccess access) {
+        final Optional<Holder.Reference<DensityFunction>> holder =
+                access.registryOrThrow(Registries.DENSITY_FUNCTION).getHolder(RIDGES);
+        if (holder.isEmpty()) {
+            Atlas.LOGGER.error("[atlas] no {} density function - the old rivers stay", RIDGES.location());
+            return;
+        }
+        final DensityFunction current = holder.get().value();
+        if (current instanceof DensityFunctions.MarkerOrMarked m && m.wrapped() instanceof RiverlessRidges) {
+            return;
+        }
+        holder.get().bindValue(DensityFunctions.flatCache(new RiverlessRidges(current)));
+        Atlas.LOGGER.info("[atlas] ridges wrapped ({}): no small rivers on continents with great rivers",
+                current.getClass().getSimpleName());
     }
 
     private static void wrapClimate(RegistryAccess access) {
