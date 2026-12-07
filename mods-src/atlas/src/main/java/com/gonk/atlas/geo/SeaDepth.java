@@ -78,7 +78,13 @@ public final class SeaDepth {
         if (at == null || at.sea().home() || !deepens.test(at.sea())) {
             return NONE;
         }
-        final double w = weight(s, at.edge()) * g.homeFade(x, z, EDGE_RAMP) * g.islandFade(x, z);
+        // Off an island (#97) the floor eases down over a fixed run of blocks, not a share of its
+        // radius: 40% of a small island's radius is a cliff.
+        final double own = AtlasGeometry.isIslands(s.plate())
+                ? smooth((s.d() - AtlasGeometry.ISLAND_SLOPE_FROM) * g.islandRadius(s) / AtlasGeometry.ISLAND_APRON)
+                        * smooth(at.edge() / EDGE_RAMP)
+                : weight(s, at.edge());
+        final double w = own * g.homeFade(x, z, EDGE_RAMP);
         if (w <= 0) {
             return NONE;
         }

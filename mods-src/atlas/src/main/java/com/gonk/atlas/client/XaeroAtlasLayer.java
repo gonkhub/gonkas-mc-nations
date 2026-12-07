@@ -330,29 +330,53 @@ final class XaeroAtlasLayer {
         drawSeaLabels(gg, font, g, k, ox, oz, w, h, continents);
         for (int i = g.cellOf(x0) - 1; i <= g.cellOf(x1) + 1; i++) {
             for (int j = g.cellOf(z0) - 1; j <= g.cellOf(z1) + 1; j++) {
-                final AtlasGeometry.Plate p = g.plate(i, j);
-                if (!p.exists()) {
-                    continue;
-                }
-                if (continents) {
-                    final RegionInfo info = ClientAtlas.info(i, j, 0);
-                    if (info != null) {
-                        label(gg, font, info.continent().toUpperCase(), (p.cx() - ox) * k, (p.cz() - oz) * k,
-                                2.0f, 0xFFF2D27A, w, h);
-                    }
-                    continue;
-                }
-                for (int r = 0; r < p.regionCount(); r++) {
-                    final double sx = (p.regionX(r) - ox) * k;
-                    final double sz = (p.regionZ(r) - oz) * k;
-                    if (sx < -200 || sz < -50 || sx > w + 200 || sz > h + 50) {
-                        continue;
-                    }
-                    final RegionInfo info = ClientAtlas.info(i, j, r);
-                    if (info != null) {
-                        label(gg, font, info.name(), sx, sz, 1.25f, 0xFFFFFFFF, w, h);
+                labelPlate(gg, font, g.plate(i, j), k, ox, oz, w, h, continents, 2.0f, 1.25f);
+            }
+        }
+        // Island chains (#97): the chain's name zoomed out, each island's zoomed in, smaller than a
+        // continent's.
+        if (g.seaLayout >= 2) {
+            final int c = g.seaCell();
+            final int i0 = (int) Math.floor(x0 / c) - 1;
+            final int i1 = (int) Math.floor(x1 / c) + 1;
+            final int j0 = (int) Math.floor(z0 / c) - 1;
+            final int j1 = (int) Math.floor(z1 / c) + 1;
+            if ((long) (i1 - i0 + 1) * (j1 - j0 + 1) <= 400) {
+                for (int i = i0; i <= i1; i++) {
+                    for (int j = j0; j <= j1; j++) {
+                        labelPlate(gg, font, g.islandPlate(i, j), k, ox, oz, w, h, continents, 1.2f, 0.85f);
                     }
                 }
+            }
+        }
+    }
+
+    private static void labelPlate(GuiGraphics gg, Font font, AtlasGeometry.Plate p, double k, double ox, double oz,
+            int w, int h, boolean continents, float big, float small) {
+        if (!p.exists()) {
+            return;
+        }
+        if (continents) {
+            final double sx = (p.cx() - ox) * k;
+            final double sz = (p.cz() - oz) * k;
+            if (sx < -300 || sz < -50 || sx > w + 300 || sz > h + 50) {
+                return;
+            }
+            final RegionInfo info = ClientAtlas.info(p.i(), p.j(), 0);
+            if (info != null) {
+                label(gg, font, info.continent().toUpperCase(), sx, sz, big, 0xFFF2D27A, w, h);
+            }
+            return;
+        }
+        for (int r = 0; r < p.regionCount(); r++) {
+            final double sx = (p.regionX(r) - ox) * k;
+            final double sz = (p.regionZ(r) - oz) * k;
+            if (sx < -200 || sz < -50 || sx > w + 200 || sz > h + 50) {
+                continue;
+            }
+            final RegionInfo info = ClientAtlas.info(p.i(), p.j(), r);
+            if (info != null) {
+                label(gg, font, info.name(), sx, sz, small, 0xFFFFFFFF, w, h);
             }
         }
     }

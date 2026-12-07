@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
+  different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
+  island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,
+  animals, monsters and climate, a name, a first finder, and a card on the map. The chain is named
+  like a continent.
 - **Ore bonus by distance grows more slowly.** Ores now gain 4% more drops per 1,600 blocks from spawn
   instead of 10%, up to four times (was six): about double at 45,000 blocks, where it was nearly
   fourfold. Ore experience follows the same slower curve, up to six times.

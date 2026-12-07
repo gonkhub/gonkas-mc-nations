@@ -29,9 +29,7 @@ public record PlateContinents(DensityFunction argument) implements DensityFuncti
         if (geometry == null) {
             return c0;
         }
-        final double c = ContinentShape.of(c0, geometry.sample(ctx.blockX(), ctx.blockZ()));
-        return geometry.seaLayout < 2 ? c
-                : ContinentShape.island(c, c0, geometry.islandLand(ctx.blockX(), ctx.blockZ()));
+        return ContinentShape.of(c0, geometry.sample(ctx.blockX(), ctx.blockZ()));
     }
 
     @Override

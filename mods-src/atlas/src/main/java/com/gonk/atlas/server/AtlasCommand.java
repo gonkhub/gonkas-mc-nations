@@ -442,11 +442,11 @@ public final class AtlasCommand {
                 final double z = -radius + (pz + 0.5) * step;
                 final AtlasGeometry.Sample s = g.sample(x, z);
                 int rgb;
-                if (s.land()) {
-                    rgb = 0x6B8F5A;
-                } else if (g.islandLand(x, z) > 0.45) {
+                if (s.land() && AtlasGeometry.isIslands(s.plate())) {
                     rgb = 0xF2D24B;
                     islandPixels++;
+                } else if (s.land()) {
+                    rgb = 0x6B8F5A;
                 } else {
                     final AtlasGeometry.SeaAt at = g.seaAt(x, z, s);
                     if (at == null) {

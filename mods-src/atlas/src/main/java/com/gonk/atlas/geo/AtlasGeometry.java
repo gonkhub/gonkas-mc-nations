@@ -203,6 +203,9 @@ public final class AtlasGeometry {
         if (i == 0 && j == 0) {
             return origin;
         }
+        if (i >= ISLE / 2) {
+            return islandPlate(i - ISLE, j - ISLE);
+        }
         final long key = key(i, j);
         Plate p = plates.get(key);
         if (p == null) {
@@ -388,7 +391,7 @@ public final class AtlasGeometry {
                 return new Sample(old.plate(), old.d(), old.edge(), old.region(), keep, varied(x, z));
             }
         }
-        return varied(x, z);
+        return seaLayout >= 2 ? islandOr(varied(x, z), x, z) : varied(x, z);
     }
 
     // 0 anywhere inside the starter continent's zone (which holds home waters and its fading
@@ -825,6 +828,15 @@ public final class AtlasGeometry {
     // small end, the odd one large), several hundred blocks apart. An island is only kept where its centre is open water far from any continent
     // and outside the starter continent's zone. They are terrain, not regions: an island belongs
     // to the sea it stands in, and PlateContinents raises the land for it.
+    //
+    // ISLANDS AS REGIONS (#97). That last sentence held for one draft. A chain is now a land of its
+    // own in everything but size: a Plate, addressed (sea i + ISLE, sea j + ISLE) so it can never
+    // meet a continent's cell, whose regions are its islands, one each. sample() names that plate
+    // and the island's index wherever a point lies within INFLUENCE radii of an island, with d the
+    // distance in island radii, so the continent arithmetic shapes it (land to about d 0.95, the
+    // shelf, then the sea easing down from 1.35) and every system keyed by plate and region - rolls,
+    // stone, ores, plants, trees, mobs, climate, names, finders, the map card - treats an island as
+    // a region with no code of its own.
 
     public record Island(double x, double z, double r) {
     }
@@ -833,6 +845,102 @@ public final class AtlasGeometry {
     private final ConcurrentHashMap<Long, Island[]> islands = new ConcurrentHashMap<>();
     // Past this many radii from an island's centre there is no trace of it in the sea floor.
     static final double ISLAND_SHELF = 1.6;
+
+    public static final int ISLE = 1 << 20;
+    // Off an island the sea floor starts down at ISLAND_SLOPE_FROM radii (the same d as off a continent) and is at full depth
+    // ISLAND_APRON blocks farther out, whatever the island's size.
+    public static final double ISLAND_SLOPE_FROM = 1.35;
+    public static final double ISLAND_APRON = 420;
+
+    // The radius in blocks of the island a sample names. `s.plate()` must be an island chain.
+    public double islandRadius(Sample s) {
+        final Island[] isles = islands(s.plate().i() - ISLE, s.plate().j() - ISLE);
+        return s.region() >= 0 && s.region() < isles.length ? isles[s.region()].r() : 100;
+    }
+
+    public static boolean isIslands(Plate plate) {
+        return plate != null && plate.i() >= ISLE / 2;
+    }
+
+    private final ConcurrentHashMap<Long, Plate> islandPlates = new ConcurrentHashMap<>();
+
+    // The island chain of sea cell (si, sj) as a plate; `exists` is false when the sea has none.
+    public Plate islandPlate(int si, int sj) {
+        final long k = key(si, sj);
+        final Plate cached = islandPlates.get(k);
+        if (cached != null) {
+            return cached;
+        }
+        final Island[] isles = islands(si, sj);
+        final int n = isles.length;
+        double cx = 0;
+        double cz = 0;
+        for (Island isle : isles) {
+            cx += isle.x() / Math.max(1, n);
+            cz += isle.z() / Math.max(1, n);
+        }
+        double a = 1;
+        for (Island isle : isles) {
+            a = Math.max(a, Math.hypot(isle.x() - cx, isle.z() - cz) + isle.r());
+        }
+        final double[] su = new double[n];
+        final double[] sv = new double[n];
+        final int[] temp = new int[n];
+        final int[] hum = new int[n];
+        final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 28, si, sj));
+        // One climate for the chain, and the odd island a step off it.
+        final int chainTemp = weighted(rng.nextDouble(), TEMPERATURE_WEIGHT);
+        final int chainHum = rng.nextInt(5);
+        for (int r = 0; r < n; r++) {
+            su[r] = (isles[r].x() - cx) / a;
+            sv[r] = (isles[r].z() - cz) / a;
+            final boolean off = rng.nextDouble() < 0.25;
+            temp[r] = off ? Math.max(0, Math.min(4, chainTemp + (rng.nextDouble() < 0.5 ? -1 : 1))) : chainTemp;
+            hum[r] = off ? rng.nextInt(5) : chainHum;
+        }
+        final Plate made = new Plate(si + ISLE, sj + ISLE, n > 0, cx, cz, a, a, 1, 0, n, su, sv, temp, hum);
+        islandPlates.putIfAbsent(k, made);
+        return islandPlates.get(k);
+    }
+
+    // The island a point belongs to, if it is within INFLUENCE radii of one; else `v` as it came.
+    private Sample islandOr(Sample v, double x, double z) {
+        final int c = seaCell();
+        final int ci = (int) Math.floor(x / c);
+        final int cj = (int) Math.floor(z / c);
+        double best = Double.MAX_VALUE;
+        int bi = 0;
+        int bj = 0;
+        int index = -1;
+        for (int di = -1; di <= 1; di++) {
+            for (int dj = -1; dj <= 1; dj++) {
+                final Island[] isles = islands(ci + di, cj + dj);
+                for (int n = 0; n < isles.length; n++) {
+                    final Island isle = isles[n];
+                    final double dx = x - isle.x();
+                    final double dz = z - isle.z();
+                    // An island's sample reaches past the coast by ISLAND_APRON blocks at least, so
+                    // the sea floor has room to ease down from a small island (SeaDepth).
+                    final double limit = Math.max(INFLUENCE, ISLAND_SLOPE_FROM + (ISLAND_APRON + 40) / isle.r());
+                    final double far = isle.r() * limit * 1.4;
+                    if (Math.abs(dx) > far || Math.abs(dz) > far) {
+                        continue;
+                    }
+                    // A ragged coast: the radius wobbles with two fine noises.
+                    final double rag = 1 + 0.2 * seaWarpX.sample(x / 70.0 + 9.1, z / 70.0 - 3.7)
+                            + 0.09 * seaWarpZ.sample(x / 23.0, z / 23.0);
+                    final double d = Math.sqrt(dx * dx + dz * dz) / (isle.r() * rag);
+                    if (d < limit && d < best) {
+                        best = d;
+                        bi = ci + di;
+                        bj = cj + dj;
+                        index = n;
+                    }
+                }
+            }
+        }
+        return index < 0 ? v : new Sample(islandPlate(bi, bj), best, NO_BAND, index);
+    }
 
     public Island[] islands(int i, int j) {
         if (seaLayout < 2 || (i == 0 && j == 0)) {
@@ -880,61 +988,13 @@ public final class AtlasGeometry {
             return false;
         }
         for (int a = 0; a < 4; a++) {
-            final Sample s = sample(x + Math.cos(a * Math.PI / 2) * r * 2.5, z + Math.sin(a * Math.PI / 2) * r * 2.5);
-            if (s.keep() > 0 || (s.plate() != null && s.d() < 1.75)) {
+            // varied(), not sample(): sample() asks for islands, and would come back here.
+            final Sample s = varied(x + Math.cos(a * Math.PI / 2) * r * 2.5, z + Math.sin(a * Math.PI / 2) * r * 2.5);
+            if (s.plate() != null && s.d() < 1.75) {
                 return false;
             }
         }
         return true;
-    }
-
-    // How strongly an island raises the land at a point: 0 away from every island, 1 on its heart.
-    // The coast is ragged by a fine noise on the distance.
-    public double islandLand(double x, double z) {
-        if (seaLayout < 2) {
-            return 0;
-        }
-        final int c = seaCell();
-        final int ci = (int) Math.floor(x / c);
-        final int cj = (int) Math.floor(z / c);
-        double best = 0;
-        for (int di = -1; di <= 1; di++) {
-            for (int dj = -1; dj <= 1; dj++) {
-                for (Island isle : islands(ci + di, cj + dj)) {
-                    final double dx = x - isle.x();
-                    final double dz = z - isle.z();
-                    final double far = isle.r() * ISLAND_SHELF * 1.3;
-                    if (Math.abs(dx) > far || Math.abs(dz) > far) {
-                        continue;
-                    }
-                    final double rag = 1 + 0.22 * seaWarpX.sample(x / 70.0 + 9.1, z / 70.0 - 3.7)
-                            + 0.1 * seaWarpZ.sample(x / 23.0, z / 23.0);
-                    final double d = Math.sqrt(dx * dx + dz * dz) / (isle.r() * rag);
-                    best = Math.max(best, smooth((ISLAND_SHELF - d) / (ISLAND_SHELF - 0.35)));
-                }
-            }
-        }
-        return best;
-    }
-
-    // 1 in open water, falling to 0 over an island and its shelf: the sea is not deepened there.
-    public double islandFade(double x, double z) {
-        if (seaLayout < 2) {
-            return 1;
-        }
-        final int c = seaCell();
-        final int ci = (int) Math.floor(x / c);
-        final int cj = (int) Math.floor(z / c);
-        double fade = 1;
-        for (int di = -1; di <= 1; di++) {
-            for (int dj = -1; dj <= 1; dj++) {
-                for (Island isle : islands(ci + di, cj + dj)) {
-                    final double d = Math.hypot(x - isle.x(), z - isle.z());
-                    fade = Math.min(fade, smooth((d - isle.r() * ISLAND_SHELF * 1.2) / 350));
-                }
-            }
-        }
-        return fade;
     }
 
     private int regionOf(Plate p, double u, double v) {
