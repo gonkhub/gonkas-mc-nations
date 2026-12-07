@@ -4,6 +4,7 @@
     "atlas:deep_chitin_ore",
     "atlas:reinforced_hull_plate",
     "atlas:reinforced_glass",
-    "atlas:abyssal_lamp"
+    "atlas:abyssal_lamp",
+    "atlas:chitin_block"
   ]
 }

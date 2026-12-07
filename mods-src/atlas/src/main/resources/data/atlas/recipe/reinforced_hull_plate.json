@@ -2,20 +2,20 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "pattern": [
-    "III",
-    "ICI",
-    "III"
+    "PPP",
+    "PBP",
+    "PPP"
   ],
   "key": {
-    "C": {
-      "item": "atlas:deep_chitin"
+    "B": {
+      "item": "atlas:chitin_block"
     },
-    "I": {
-      "item": "minecraft:iron_ingot"
+    "P": {
+      "tag": "c:plates/iron"
     }
   },
   "result": {
     "id": "atlas:reinforced_hull_plate",
-    "count": 4
+    "count": 8
   }
 }

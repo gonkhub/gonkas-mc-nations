@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "atlas:block/chitin_block"
+    }
+  }
+}

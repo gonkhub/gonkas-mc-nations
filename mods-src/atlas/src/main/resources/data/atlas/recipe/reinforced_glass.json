@@ -2,9 +2,9 @@
   "type": "minecraft:crafting_shaped",
   "category": "building",
   "pattern": [
+    "CGC",
     "GGG",
-    "GCG",
-    "GGG"
+    "CGC"
   ],
   "key": {
     "C": {
@@ -16,6 +16,6 @@
   },
   "result": {
     "id": "atlas:reinforced_glass",
-    "count": 8
+    "count": 5
   }
 }

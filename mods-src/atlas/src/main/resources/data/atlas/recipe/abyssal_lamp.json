@@ -2,8 +2,15 @@
   "type": "minecraft:crafting_shapeless",
   "category": "building",
   "ingredients": [
-    {"item": "atlas:deep_chitin"},
-    {"item": "minecraft:glow_ink_sac"}
+    {
+      "item": "atlas:deep_chitin"
+    },
+    {
+      "item": "minecraft:glow_ink_sac"
+    }
   ],
-  "result": {"id": "atlas:abyssal_lamp", "count": 2}
+  "result": {
+    "id": "atlas:abyssal_lamp",
+    "count": 1
+  }
 }

@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "atlas:chitin_block"
+    }
+  ],
+  "result": {
+    "id": "atlas:deep_chitin",
+    "count": 9
+  }
+}

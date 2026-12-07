@@ -17,6 +17,12 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Chitin Block.** Nine Deep Chitin craft into a Chitin Block, and back.
+- Reinforced Hull Plate is now a Chitin Block ringed with eight iron sheets, making eight plates. It
+  weighs the same as other metal blocks on a ship now, and is as tough as before.
+- Reinforced Glass takes four Deep Chitin and five glass for five; an Abyssal Lamp takes one Deep
+  Chitin and a glow ink sac for one.
+- Deep Chitin mounds also form on the floor of unexplored Abyssal Chasms, more thickly than at sea.
 - **Colony trade panel on the world map.** Click anywhere inside a trading colony's borders to open
   its panel at the side of the map: its caravan station and dock, and a scrolling list of everything
   it has for sale. It replaces the small card that only showed while pointing at the colony's square.

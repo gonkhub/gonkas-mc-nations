@@ -2,6 +2,7 @@
   "block.atlas.deep_chitin_ore": "Deep Chitin Ore",
   "item.atlas.deep_chitin": "Deep Chitin",
   "block.atlas.reinforced_hull_plate": "Reinforced Hull Plate",
+  "block.atlas.chitin_block": "Chitin Block",
   "block.atlas.trawl_net": "Trawl Net",
   "item.atlas.trench_map": "Trench Map",
   "death.attack.atlas.pressure": "%1$s was crushed by the deep",

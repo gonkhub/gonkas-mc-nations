@@ -46,6 +46,10 @@ public final class OceanContent {
             () -> new DropExperienceBlock(UniformInt.of(2, 5), BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_CYAN).strength(4.5f, 6.0f).requiresCorrectToolForDrops()
                     .sound(SoundType.DEEPSLATE)));
+    // Nine Deep Chitin as a block (#89): storage, and what a hull plate is forged from.
+    public static final DeferredBlock<Block> CHITIN_BLOCK = BLOCKS.register("chitin_block",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN)
+                    .strength(5.0f, 6.0f).requiresCorrectToolForDrops().sound(SoundType.DEEPSLATE)));
     public static final DeferredBlock<Block> REINFORCED_HULL_PLATE = BLOCKS.register("reinforced_hull_plate",
             () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.WARPED_STEM)
                     .strength(6.0f, 1200.0f).requiresCorrectToolForDrops().sound(SoundType.METAL)));
@@ -62,6 +66,7 @@ public final class OceanContent {
 
     public static final DeferredItem<Item> DEEP_CHITIN = ITEMS.registerSimpleItem("deep_chitin");
     public static final DeferredItem<BlockItem> DEEP_CHITIN_ORE_ITEM = ITEMS.registerSimpleBlockItem(DEEP_CHITIN_ORE);
+    public static final DeferredItem<BlockItem> CHITIN_BLOCK_ITEM = ITEMS.registerSimpleBlockItem(CHITIN_BLOCK);
     public static final DeferredItem<BlockItem> REINFORCED_HULL_PLATE_ITEM =
             ITEMS.registerSimpleBlockItem(REINFORCED_HULL_PLATE);
     public static final DeferredItem<BlockItem> REINFORCED_GLASS_ITEM = ITEMS.registerSimpleBlockItem(REINFORCED_GLASS);
@@ -70,6 +75,9 @@ public final class OceanContent {
 
     public static final DeferredHolder<Feature<?>, ChitinDepositFeature> CHITIN_DEPOSIT = FEATURES.register(
             "chitin_deposit", () -> new ChitinDepositFeature(NoneFeatureConfiguration.CODEC));
+    // Chitin mounds on the floor of the Abyssal Chasm (#89).
+    public static final DeferredHolder<Feature<?>, ChasmChitinFeature> CHITIN_CHASM_DEPOSIT = FEATURES.register(
+            "chitin_chasm_deposit", () -> new ChasmChitinFeature(NoneFeatureConfiguration.CODEC));
     public static final DeferredHolder<Feature<?>, TrenchFeature> TRENCH_SPOILS = FEATURES.register(
             "trench_spoils", () -> new TrenchFeature(NoneFeatureConfiguration.CODEC));
 
@@ -96,6 +104,7 @@ public final class OceanContent {
         } else if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) {
             e.accept(DEEP_CHITIN.get());
         } else if (e.getTabKey() == CreativeModeTabs.BUILDING_BLOCKS) {
+            e.accept(CHITIN_BLOCK_ITEM.get());
             e.accept(REINFORCED_HULL_PLATE_ITEM.get());
             e.accept(REINFORCED_GLASS_ITEM.get());
         } else if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
