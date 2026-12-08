@@ -232,7 +232,7 @@ public final class WorldgenHooks {
                 DensityFunctions.flatCache(new RegionClimate(r.temperature(), true)),
                 DensityFunctions.flatCache(new RegionClimate(r.vegetation(), false)),
                 r.continents(), r.erosion(),
-                new SeaDepthShift(r.depth(), DensityFunctions.flatCache(DensityFunctions.cache2d(SeaFloor.INSTANCE))),
+                new SeaDepthShift(r.depth(), DensityFunctions.flatCache(DensityFunctions.cache2d(SeaFloor.Sea.INSTANCE))),
                 r.ridges(), seaCut(r.initialDensityWithoutJaggedness()),
                 seaCut(r.finalDensity()), r.veinToggle(), r.veinRidged(), r.veinGap());
         final boolean veins = s.oreVeinsEnabled() && !AtlasConfig.DISABLE_ORE_VEINS.get();

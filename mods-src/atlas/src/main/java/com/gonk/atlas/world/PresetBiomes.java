@@ -162,7 +162,10 @@ public final class PresetBiomes {
         // river as if it ran at sea level (see SeaFloor.riverLayout), so under a raised reach the
         // rock between sea level and the bed counts as river too: harmless, and far cheaper.
         final com.gonk.atlas.geo.Rivers.At river = SeaFloor.riverLayout((qx << 2) + 2, (qz << 2) + 2);
-        final boolean cut = river != null && (qy << 2) >= river.target() - 12 && isOverworldSource(source);
+        // In and beside the channel the reach goes far deeper: a plunge pool's floor is up to ten
+        // blocks under the river's bed, and the layout knows nothing of pools.
+        final boolean cut = river != null && isOverworldSource(source) && (qy << 2) >= river.target()
+                - (river.target() <= com.gonk.atlas.geo.Rivers.SEA + 6 ? 30 : 12);
         final RegionPresets.Preset preset = rolls.presets().at(s.plate(), s.region());
         final boolean themed = preset != null && !preset.biomes().isEmpty() && isOverworldSource(source);
         if (!cut && !themed) {

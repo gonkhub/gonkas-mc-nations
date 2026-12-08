@@ -73,7 +73,7 @@ public final class RiverWater {
             }
 
             @Override
-            public void save(com.gonk.atlas.geo.AtlasGeometry.Plate p, Rivers.Network network) {
+            public void save(com.gonk.atlas.geo.AtlasGeometry.Plate p, Rivers.Network network, long millis) {
                 final java.nio.file.Path file = file(p);
                 final java.nio.file.Path part = file.resolveSibling(file.getFileName() + ".part");
                 try {
@@ -88,6 +88,11 @@ public final class RiverWater {
                         network.write(out);
                     }
                     java.nio.file.Files.move(part, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    com.gonk.atlas.Atlas.LOGGER.info("[atlas] worked out the rivers of continent {},{} in {} ms: {}"
+                            + " rivers and lakes, {} falls", p.i(), p.j(), millis, network.rivers().size(),
+                            network.falls().size());
+                    com.gonk.atlas.Atlas.LOGGER.debug("[atlas] rivers of {},{} were asked for by", p.i(), p.j(),
+                            new Throwable());
                 } catch (java.io.IOException e) {
                     com.gonk.atlas.Atlas.LOGGER.error("[atlas] could not keep the rivers of continent {},{} in {}: they"
                             + " will be worked out again next run", p.i(), p.j(), file, e);

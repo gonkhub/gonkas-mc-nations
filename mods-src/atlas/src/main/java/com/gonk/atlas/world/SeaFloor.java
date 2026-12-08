@@ -27,6 +27,41 @@ public final class SeaFloor implements DensityFunction.SimpleFunction {
         return river == null ? sea : Math.min(sea, river.target());
     }
 
+    // The sea floor alone, without rivers: for SeaDepthShift, which only cares about floors far
+    // deeper than any river bed. It matters which one that asks: depth is a climate parameter, so
+    // every biome lookup anywhere computes it (a stronghold ring at world load, a /locate, an
+    // explorer map), and through the full floor each of those worked out the whole river network
+    // of whatever continent it landed on: eighteen seconds of it before the first chunk of a new
+    // world.
+    public static final class Sea implements DensityFunction.SimpleFunction {
+        public static final Sea INSTANCE = new Sea();
+        public static final MapCodec<Sea> MAP_CODEC = MapCodec.unit(INSTANCE);
+        public static final KeyDispatchDataCodec<Sea> CODEC = KeyDispatchDataCodec.of(MAP_CODEC);
+
+        private Sea() {
+        }
+
+        @Override
+        public double compute(FunctionContext ctx) {
+            return at(ctx.blockX(), ctx.blockZ());
+        }
+
+        @Override
+        public double minValue() {
+            return SeaFloor.INSTANCE.minValue();
+        }
+
+        @Override
+        public double maxValue() {
+            return OFF;
+        }
+
+        @Override
+        public KeyDispatchDataCodec<? extends DensityFunction> codec() {
+            return CODEC;
+        }
+    }
+
     // GREAT RIVERS (#100): the river cut at a column, or null. Only on continents generated under
     // rules that have rivers (RuleBook, #39): a continent with chunks from before keeps its land as
     // it is, so no river is ever cut off at the edge of an old chunk. Never on the starter continent.

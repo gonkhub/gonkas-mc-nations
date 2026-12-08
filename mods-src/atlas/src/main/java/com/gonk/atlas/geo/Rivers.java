@@ -205,7 +205,8 @@ public final class Rivers {
     public interface Store {
         Network load(AtlasGeometry.Plate plate);
 
-        void save(AtlasGeometry.Plate plate, Network network);
+        // `millis`: how long working it out took.
+        void save(AtlasGeometry.Plate plate, Network network, long millis);
     }
 
     public static final class Network {
@@ -369,7 +370,8 @@ public final class Rivers {
                 double t = len2 < 1e-9 ? 0 : ((x - s.x0) * dx + (z - s.z0) * dz) / len2;
                 t = t < 0 ? 0 : t > 1 ? 1 : t;
                 final double dist = Math.hypot(x - (s.x0 + dx * t), z - (s.z0 + dz * t));
-                final double half = s.h0 + (s.h1 - s.h0) * t;
+                // A plunge pool's wall wanders in and out by a few blocks, so it is not a drawn circle.
+                final double half = s.pool ? s.h0 + 4 * noise(x / 9, z / 9, 9) : s.h0 + (s.h1 - s.h0) * t;
                 if (dist > half + REACH) {
                     continue;
                 }
@@ -457,9 +459,10 @@ public final class Rivers {
             final Store kept = store;
             Network network = kept == null ? null : kept.load(plate);
             if (network == null) {
+                final long began = System.nanoTime();
                 network = build(plate, heights, true);
                 if (kept != null) {
-                    kept.save(plate, network);
+                    kept.save(plate, network, (System.nanoTime() - began) / 1_000_000);
                 }
             }
             return network;
