@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Ocean names and sea names no longer share the map.** Zoomed out, the map shows only ocean
+  names, in blue capitals. Zoomed in, it shows only the sea regions, in white like every other
+  region. A sea card's title is white too. (atlas 1.32.2)
+- **Frontier tier no longer shown.** The continent card and the region card no longer name a
+  frontier tier. The tiers still work as before.
 - **Shorter wait at a new continent.** The first time anyone reaches a continent with great
   rivers, the world works out where they run before it can make any land there. That pause was
   about fourteen seconds and is now two or three. The rivers themselves come out exactly the

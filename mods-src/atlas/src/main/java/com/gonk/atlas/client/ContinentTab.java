@@ -69,9 +69,6 @@ final class ContinentTab {
         }
         final AtlasNetwork.Stats st = ClientAtlas.stats(plate.i(), plate.j());
         final List<Stat> stats = new ArrayList<>(stats(st));
-        if (!first.frontier().isEmpty()) {
-            stats.add(0, new Stat("Frontier: " + first.frontier(), 0xFFF2D27A, false));
-        }
 
         final String title = first.continent();
         final boolean mine = NameEdit.mine(first, true);

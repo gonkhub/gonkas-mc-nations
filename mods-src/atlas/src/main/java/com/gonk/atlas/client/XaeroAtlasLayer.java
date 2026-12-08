@@ -423,11 +423,16 @@ final class XaeroAtlasLayer {
                 if (info == null) {
                     continue;
                 }
-                // Like the land (#87): zoomed out, one name per ocean at its root cell (a sea on its
-                // own shows its name); zoomed in, every sea region's name.
+                // Like the land (#87): zoomed out, one name per ocean at its root cell, in capitals
+                // and the sea's blue (a sea on its own is its own ocean, so its name is written the
+                // same way); zoomed in, every sea region's name in white like any region's. The two
+                // are never on the map together and never look alike.
                 float size = 0.9f;
                 String text = info.name();
+                int colour = 0xFFFFFFFF;
                 if (continents) {
+                    colour = SEA_COLOUR;
+                    text = text.toUpperCase();
                     size = 1.1f;
                     if (!sea.home()) {
                         // Found off the render thread; the label appears once it is known.
@@ -443,7 +448,7 @@ final class XaeroAtlasLayer {
                         text = info.continent().toUpperCase();
                     }
                 }
-                label(gg, font, text, sx, sz, size, SEA_COLOUR, w, h);
+                label(gg, font, text, sx, sz, size, colour, w, h);
             }
         }
     }
@@ -490,7 +495,7 @@ final class XaeroAtlasLayer {
             y = my - 8 - ch;
         }
         gg.fill(x, y, x + cw, y + ch, 0xD0141414);
-        gg.drawString(font, title, x + 4, y + 3, info.sea() ? SEA_COLOUR : 0xFFFFFFFF, true);
+        gg.drawString(font, title, x + 4, y + 3, 0xFFFFFFFF, true);
     }
 
     // ---- the probe renderer ------------------------------------------------------------
