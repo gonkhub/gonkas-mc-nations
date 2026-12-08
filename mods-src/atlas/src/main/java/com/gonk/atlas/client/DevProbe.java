@@ -21,6 +21,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 //   shot <name>      save screenshots/<name>.png
 //   shaders <on|off> turn the shader pack on or off, if Iris is there
 //   fps              write the frame rate to atlas-probe-out.txt
+//   map [zoom]       open Xaero's World Map on the player, at that zoom if given
+//   pin              click the middle of the open map, as a player would
+//   close            close whatever screen is open
 // Nothing here runs in a player's game.
 public final class DevProbe {
     private static int sky = -1;
@@ -76,11 +79,27 @@ public final class DevProbe {
                     }
                     case "fps" -> Files.writeString(mc.gameDirectory.toPath().resolve("atlas-probe-out.txt"),
                             mc.getFps() + " fps, " + FogBank.state() + "\n");
+                    case "map" -> MapProbe.open(mc, w.length < 2 ? -1 : Double.parseDouble(w[1]));
+                    case "pin" -> XaeroAtlasLayer.pinAt(mc.screen.width / 2.0, mc.screen.height / 2.0);
+                    case "close" -> mc.setScreen(null);
                     default -> Atlas.LOGGER.warn("[atlas] probe: unknown line {}", line);
                 }
             }
         } catch (Exception | LinkageError ex) {
             Atlas.LOGGER.warn("[atlas] probe failed", ex);
+        }
+    }
+
+    // On its own so the probe still loads without Xaero's map.
+    private static final class MapProbe {
+        static void open(Minecraft mc, double zoom) throws ReflectiveOperationException {
+            final xaero.map.WorldMapSession session = xaero.map.WorldMapSession.getCurrentSession();
+            mc.setScreen(new xaero.map.gui.GuiMap(null, null, session.getMapProcessor(), mc.getCameraEntity()));
+            if (zoom > 0) {
+                final java.lang.reflect.Field f = xaero.map.gui.GuiMap.class.getDeclaredField("destScale");
+                f.setAccessible(true);
+                f.setDouble(null, zoom);
+            }
         }
     }
 }

@@ -106,6 +106,7 @@ final class XaeroAtlasLayer {
     private static void onScreenClosing(ScreenEvent.Closing event) {
         if (event.getScreen() instanceof GuiMap) {
             unpin();
+            ARROWS.clear();
         }
     }
 
@@ -249,7 +250,7 @@ final class XaeroAtlasLayer {
         }
     }
 
-    private static void pinAt(double mx, double my) {
+    static void pinAt(double mx, double my) {
         final View v = view;
         final AtlasGeometry g = ClientAtlas.geometry();
         if (v == null || g == null) {
@@ -321,55 +322,76 @@ final class XaeroAtlasLayer {
 
     // ---- drawing -------------------------------------------------------------------------
 
-    // OCEAN CURRENTS (#101): an arrowhead every 14 pixels or so along each current, pointing the
+    // OCEAN CURRENTS (#101): an arrowhead every 10 pixels or so along each current, pointing the
     // way it runs, fainter toward its edges. The arrows sit on a grid fixed to the world (a power
-    // of two in blocks), so they stay put while the map is dragged. Zoomed far out a grid square is
-    // wider than a current, so each square is searched at a few points and marked at the strongest.
+    // of two in blocks), so they stay put while the map is dragged. Zoomed out a grid square is
+    // wider than a current, so each square is searched every 64 blocks or so and marked at the
+    // strongest; searched any coarser, a current slips between the points and its line of arrows
+    // breaks up. That search is remembered per square until the zoom changes or the map closes.
     // Past about 400 tiles of the stream in view nothing is drawn: too much to ask the server for.
+    private static final java.util.HashMap<Long, double[]> ARROWS = new java.util.HashMap<>();
+    private static final double[] NO_ARROW = new double[0];
+    private static int arrowStep;
+
+    // The arrow for one grid square: {x, z, heading, strength}, NO_ARROW for still water, null
+    // while the server has not yet said what flows there.
+    private static double[] arrow(long i, long j, int step, int sub) {
+        double best = 0.25;
+        double[] found = NO_ARROW;
+        for (int a = 0; a < sub; a++) {
+            for (int b = 0; b < sub; b++) {
+                final double x = (i + (a + 0.5) / sub) * step;
+                final double z = (j + (b + 0.5) / sub) * step;
+                final double[] f = ClientAtlas.flow(x, z, true);
+                if (f == null) {
+                    return null;
+                }
+                final double s = Math.hypot(f[0], f[1]);
+                if (s > best) {
+                    best = s;
+                    found = new double[] {x, z, Math.atan2(f[1], f[0]), s};
+                }
+            }
+        }
+        return found;
+    }
+
     private static void drawCurrents(GuiGraphics gg, Font font, double k, double ox, double oz, int w, int h) {
         final double tile = com.gonk.atlas.geo.Currents.CELL * (double) com.gonk.atlas.geo.Currents.TILE;
         if ((w / k / tile + 1) * (h / k / tile + 1) > 400) {
             return;
         }
         int step = 16;
-        while (step * k < 14) {
+        while (step * k < 10) {
             step <<= 1;
         }
-        final int sub = step <= 128 ? 1 : step <= 512 ? 2 : 4;
+        final int sub = Math.min(8, Math.max(1, step / 64));
+        if (step != arrowStep || ARROWS.size() > 40000) {
+            ARROWS.clear();
+            arrowStep = step;
+        }
         final long i0 = (long) Math.floor(ox / step);
         final long i1 = (long) Math.floor((ox + w / k) / step);
         final long j0 = (long) Math.floor(oz / step);
         final long j1 = (long) Math.floor((oz + h / k) / step);
         for (long i = i0; i <= i1; i++) {
             for (long j = j0; j <= j1; j++) {
-                double best = 0.25;
-                double bx = 0;
-                double bz = 0;
-                double[] flow = null;
-                for (int a = 0; a < sub; a++) {
-                    for (int b = 0; b < sub; b++) {
-                        final double x = (i + (a + 0.5) / sub) * step;
-                        final double z = (j + (b + 0.5) / sub) * step;
-                        final double[] f = ClientAtlas.flow(x, z, true);
-                        if (f == null) {
-                            continue;
-                        }
-                        final double s = Math.hypot(f[0], f[1]);
-                        if (s > best) {
-                            best = s;
-                            bx = x;
-                            bz = z;
-                            flow = f;
-                        }
+                final long key = (i << 32) ^ (j & 0xFFFFFFFFL);
+                double[] at = ARROWS.get(key);
+                if (at == null) {
+                    at = arrow(i, j, step, sub);
+                    if (at == null) {
+                        continue;
                     }
+                    ARROWS.put(key, at);
                 }
-                if (flow == null) {
+                if (at.length == 0) {
                     continue;
                 }
-                final int alpha = (int) (70 + 150 * Math.min(1, best));
+                final int alpha = (int) (110 + 145 * Math.min(1, at[3]));
                 gg.pose().pushPose();
-                gg.pose().translate((float) ((bx - ox) * k), (float) ((bz - oz) * k), 0);
-                gg.pose().mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.atan2(flow[1], flow[0])));
+                gg.pose().translate((float) ((at[0] - ox) * k), (float) ((at[1] - oz) * k), 0);
+                gg.pose().mulPose(com.mojang.math.Axis.ZP.rotation((float) at[2]));
                 gg.pose().scale(0.8f, 0.8f, 1);
                 gg.drawString(font, ">", -3, -4, (alpha << 24) | 0xC8F0FF, false);
                 gg.pose().popPose();
