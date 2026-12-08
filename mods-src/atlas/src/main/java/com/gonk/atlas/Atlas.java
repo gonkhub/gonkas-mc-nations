@@ -32,6 +32,12 @@ public final class Atlas {
     private static final DeferredRegister<MapCodec<? extends DensityFunction>> DENSITY_TYPES =
             DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, MODID);
 
+    // The foam that drifts along an ocean current (#101); only ever made by a client for itself.
+    private static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, MODID);
+    public static final java.util.function.Supplier<net.minecraft.core.particles.SimpleParticleType> CURRENT_FOAM =
+            PARTICLES.register("current_foam", () -> new net.minecraft.core.particles.SimpleParticleType(false));
+
     static {
         // Registered so the wrapped functions can be encoded if anything ever asks; nothing in
         // a datapack uses these types.
@@ -48,6 +54,7 @@ public final class Atlas {
     public Atlas(IEventBus modBus, ModContainer container, Dist dist) {
         container.registerConfig(ModConfig.Type.COMMON, AtlasConfig.SPEC);
         DENSITY_TYPES.register(modBus);
+        PARTICLES.register(modBus);
         // The deep ocean's blocks and items (#59).
         com.gonk.atlas.content.OceanContent.register(modBus);
         // What Deep Chitin makes besides hull blocks (#71).

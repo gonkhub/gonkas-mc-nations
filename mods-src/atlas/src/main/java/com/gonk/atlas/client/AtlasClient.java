@@ -20,6 +20,9 @@ public final class AtlasClient {
                 e.registerEntityRenderer(com.gonk.atlas.content.ChitinGear.CHITIN_ARROW_ENTITY.get(),
                         ChitinArrowRenderer::new));
         modBus.addListener(AirHud::register);
+        // Ocean currents (#101): foam on the water, and the push on a vanilla boat.
+        modBus.addListener(CurrentsClient::onProviders);
+        NeoForge.EVENT_BUS.addListener(CurrentsClient::onTick);
         // Connected textures on the hull plate and reinforced glass (#78): Create's CT model.
         if (ModList.get().isLoaded("create")) {
             HullConnectedTextures.init();

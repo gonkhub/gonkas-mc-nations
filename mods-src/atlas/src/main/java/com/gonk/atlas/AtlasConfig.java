@@ -57,6 +57,8 @@ public final class AtlasConfig {
     public static final ModConfigSpec.DoubleValue MOB_ABUNDANT_CHANCE;
     public static final ModConfigSpec.IntValue MOB_ABUNDANT_MULTIPLIER;
     public static final ModConfigSpec.DoubleValue MONSTER_CAP_SCALE;
+    public static final ModConfigSpec.BooleanValue CURRENTS;
+    public static final ModConfigSpec.DoubleValue CURRENT_SPEED;
 
     static {
         final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -326,6 +328,16 @@ public final class AtlasConfig {
                 "spawn rate. 1 = vanilla. By day the whole cap fills the caves around a miner, so",
                 "this is how many monsters a cave holds at once. Mob farms scale with it too.")
                 .defineInRange("monsterCapScale", 0.5, 0.05, 1.0);
+        b.pop();
+
+        b.push("currents");
+        CURRENTS = b.comment(
+                "Ocean currents: bands of moving water that circle the open oceans and run along",
+                "coasts, keeping clear of land, islands and ice. They push ships and boats, drift",
+                "foam on the water and are drawn on the world map. Nothing in the world changes.")
+                .define("enabled", true);
+        CURRENT_SPEED = b.comment("Blocks a second in the middle of a current.")
+                .defineInRange("speed", 3.0, 0.5, 10.0);
         b.pop();
 
         SPEC = b.build();

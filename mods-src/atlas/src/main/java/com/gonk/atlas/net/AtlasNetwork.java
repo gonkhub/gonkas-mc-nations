@@ -148,6 +148,72 @@ public final class AtlasNetwork {
         }
     }
 
+    // Ocean currents (#101): the client asks for a tile of the stream (see geo/Currents) and gets
+    // it once the server has worked it out; `known` false means ask again shortly. The values are
+    // sent as shorts, 1/16000 of the stream each. `speed` is blocks a second mid-current; 0 when
+    // currents are off.
+    public record FlowRequest(int tx, int tz) implements CustomPacketPayload {
+        public static final Type<FlowRequest> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "flow_request"));
+        public static final StreamCodec<FriendlyByteBuf, FlowRequest> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.tx);
+                    buf.writeVarInt(p.tz);
+                },
+                buf -> new FlowRequest(buf.readVarInt(), buf.readVarInt()));
+
+        @Override
+        public Type<FlowRequest> type() {
+            return TYPE;
+        }
+    }
+
+    public record FlowTile(int tx, int tz, boolean known, float speed, float[] values) implements CustomPacketPayload {
+        public static final Type<FlowTile> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "flow_tile"));
+        public static final StreamCodec<FriendlyByteBuf, FlowTile> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.tx);
+                    buf.writeVarInt(p.tz);
+                    buf.writeBoolean(p.known);
+                    buf.writeFloat(p.speed);
+                    buf.writeVarInt(p.values.length);
+                    for (float v : p.values) {
+                        buf.writeShort(Math.round(Math.max(-2f, Math.min(2f, v)) * 16000f));
+                    }
+                },
+                buf -> {
+                    final int tx = buf.readVarInt();
+                    final int tz = buf.readVarInt();
+                    final boolean known = buf.readBoolean();
+                    final float speed = buf.readFloat();
+                    final int n = buf.readVarInt();
+                    if (n < 0 || n > com.gonk.atlas.geo.Currents.SIDE * com.gonk.atlas.geo.Currents.SIDE) {
+                        throw new IllegalArgumentException("flow tile of " + n + " values");
+                    }
+                    final float[] values = new float[n];
+                    for (int k = 0; k < n; k++) {
+                        values[k] = buf.readShort() / 16000f;
+                    }
+                    return new FlowTile(tx, tz, known, speed, values);
+                });
+
+        @Override
+        public Type<FlowTile> type() {
+            return TYPE;
+        }
+    }
+
+    private static void flow(ServerPlayer player, FlowRequest p) {
+        if (!com.gonk.atlas.server.CurrentField.enabled()) {
+            PacketDistributor.sendToPlayer(player, new FlowTile(p.tx, p.tz, true, 0f, new float[0]));
+            return;
+        }
+        final com.gonk.atlas.geo.Currents.Tile t = com.gonk.atlas.server.CurrentField.tile(p.tx, p.tz);
+        PacketDistributor.sendToPlayer(player, new FlowTile(p.tx, p.tz, t != null,
+                (float) com.gonk.atlas.server.CurrentField.speed(), t == null ? new float[0] : t.values()));
+    }
+
     private static void rivers(ServerPlayer player, RiversRequest p) {
         final AtlasGeometry g = WorldgenState.geometry();
         final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
@@ -312,7 +378,7 @@ public final class AtlasNetwork {
         // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
         // "6" since 1.9.0 (#61): Sky, the local weather.
         // "7" since 1.13.0 (#71): Air, the backpack air tank.
-        final PayloadRegistrar r = event.registrar("10").optional();
+        final PayloadRegistrar r = event.registrar("11").optional();
         r.playToClient(Params.TYPE, Params.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance, p.seaLayout)));
         r.playToClient(Infos.TYPE, Infos.CODEC,
@@ -328,6 +394,9 @@ public final class AtlasNetwork {
         r.playToServer(Request.TYPE, Request.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> answer((ServerPlayer) ctx.player(), p.triples)));
         r.playToClient(RiverNames.TYPE, RiverNames.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p)));
+        r.playToClient(FlowTile.TYPE, FlowTile.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p)));
+        r.playToServer(FlowRequest.TYPE, FlowRequest.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> flow((ServerPlayer) ctx.player(), p)));
         r.playToServer(RiversRequest.TYPE, RiversRequest.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> rivers((ServerPlayer) ctx.player(), p)));
         r.playToServer(StatsRequest.TYPE, StatsRequest.CODEC,

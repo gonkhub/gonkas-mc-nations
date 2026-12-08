@@ -17,6 +17,13 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Ocean currents.** Bands of moving water about 300 blocks wide now circle the open oceans
+  and run along coasts some 700 blocks out. They bend around land, islands and ice fields and
+  never run through them, and they leave narrow straits alone. A current carries a ship or a
+  boat along at 3 blocks a second: drift with it, or sail with it for the extra speed. On the
+  water it shows as lines of foam drifting the way it runs, and the world map marks every
+  current with arrowheads. Nothing in the world itself changes, so they are in every sea,
+  explored or not. (atlas 1.33.0)
 - **Ocean names and sea names no longer share the map.** Zoomed out, the map shows only ocean
   names, in blue capitals. Zoomed in, it shows only the sea regions, in white like every other
   region. A sea card's title is white too. (atlas 1.32.2)

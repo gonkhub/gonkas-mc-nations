@@ -137,6 +137,7 @@ public final class WorldgenHooks {
                 ? com.gonk.atlas.roll.DepthBook.open(server, geometry) : null;
         WorldgenState.set(geometry, rolls, seas, depth);
         RiverWater.start(server);
+        com.gonk.atlas.server.CurrentField.start(server);
         geometry.rivers().store(RiverWater.store(server, seed));
 
         wrapContinents(access);
@@ -155,6 +156,7 @@ public final class WorldgenHooks {
     public static void onServerStopped(ServerStoppedEvent event) {
         WorldgenState.clear();
         RiverWater.start(null);
+        com.gonk.atlas.server.CurrentField.start(null);
         RegionStats.reset();
         TerraBlenderLayout.start(null, false);
         PresetBiomes.start(null);

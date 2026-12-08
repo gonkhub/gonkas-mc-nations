@@ -104,6 +104,18 @@ public final class AtlasCommand {
                                 .then(Commands.argument("layout", IntegerArgumentType.integer(1, 2))
                                         .executes(c -> seaMap(c, IntegerArgumentType.getInteger(c, "radius"),
                                                 IntegerArgumentType.getInteger(c, "layout"))))))
+                .then(Commands.literal("current").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .executes(c -> current(c, IntegerArgumentType.getInteger(c, "x"),
+                                                IntegerArgumentType.getInteger(c, "z"))))))
+                .then(Commands.literal("currentmap").requires(s -> s.hasPermission(2))
+                        .then(Commands.argument("x", IntegerArgumentType.integer())
+                                .then(Commands.argument("z", IntegerArgumentType.integer())
+                                        .then(Commands.argument("radius", IntegerArgumentType.integer(500, 60000))
+                                                .executes(c -> currentMap(c, IntegerArgumentType.getInteger(c, "x"),
+                                                        IntegerArgumentType.getInteger(c, "z"),
+                                                        IntegerArgumentType.getInteger(c, "radius")))))))
                 .then(Commands.literal("rivermap").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("x", IntegerArgumentType.integer())
                                 .then(Commands.argument("z", IntegerArgumentType.integer())
@@ -431,6 +443,118 @@ public final class AtlasCommand {
     // written to atlas-seamap-<layout>.png in the server's folder: land grey-green, the coastal
     // shelf sand, each sea region its own colour with dark borders, islands yellow. Layout 2 can be
     // looked at this way on a world that still uses layout 1; nothing in the world changes.
+    // The ocean current (#101) at a point: its speed and heading, and where the nearest strong
+    // current is within 4,000 blocks if this is not one.
+    private static int current(CommandContext<CommandSourceStack> c, int x, int z) {
+        final double[] f = com.gonk.atlas.server.CurrentField.now(x, z);
+        if (f == null) {
+            c.getSource().sendFailure(Component.literal("Atlas is not running on this server"));
+            return 0;
+        }
+        final double top = com.gonk.atlas.server.CurrentField.speed();
+        final StringBuilder b = new StringBuilder(String.format("Current at %d %d: %.2f blocks/s toward %.2f %.2f", x, z,
+                Math.hypot(f[0], f[1]), f[0], f[1]));
+        b.append("\n").append(com.gonk.atlas.server.CurrentField.probe(x, z));
+        if (Math.hypot(f[0], f[1]) < 0.9 * top) {
+            double best = Double.MAX_VALUE;
+            int bx = 0;
+            int bz = 0;
+            for (int dx = -4000; dx <= 4000; dx += 50) {
+                for (int dz = -4000; dz <= 4000; dz += 50) {
+                    if ((double) dx * dx + (double) dz * dz >= best) {
+                        continue;
+                    }
+                    final double[] q = com.gonk.atlas.server.CurrentField.now(x + dx, z + dz);
+                    if (q != null && Math.hypot(q[0], q[1]) >= 0.9 * top) {
+                        best = (double) dx * dx + (double) dz * dz;
+                        bx = x + dx;
+                        bz = z + dz;
+                    }
+                }
+            }
+            b.append(best == Double.MAX_VALUE ? "\nNo strong current within 4000 blocks"
+                    : String.format("\nNearest strong current: %d %d", bx, bz));
+        }
+        c.getSource().sendSuccess(() -> Component.literal(b.toString()), false);
+        return 1;
+    }
+
+    // A picture of the ocean currents (#101) within `radius` blocks of a point, written to
+    // atlas-currentmap.png in the server's folder: land green, shelf sand, ice white, still sea
+    // dark blue, moving water paler the faster it runs, with a tick every so often pointing the way
+    // it flows. The reply counts the places where a current touches something it must keep off.
+    private static int currentMap(CommandContext<CommandSourceStack> c, int cx, int cz, int radius) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final net.minecraft.server.MinecraftServer server = c.getSource().getServer();
+        if (g == null) {
+            return 0;
+        }
+        final int size = 1000;
+        final double step = 2.0 * radius / size;
+        final double top = com.gonk.atlas.server.CurrentField.speed();
+        final java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(size, size,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        int moving = 0;
+        int sea = 0;
+        int wrong = 0;
+        double fastest = 0;
+        for (int px = 0; px < size; px++) {
+            for (int pz = 0; pz < size; pz++) {
+                final double x = cx - radius + (px + 0.5) * step;
+                final double z = cz - radius + (pz + 0.5) * step;
+                final AtlasGeometry.Sample s = g.sample(x, z);
+                final boolean shut = com.gonk.atlas.server.CurrentField.closed(server, g, x, z);
+                final double[] f = com.gonk.atlas.server.CurrentField.now(x, z);
+                final double v = f == null ? 0 : Math.hypot(f[0], f[1]) / top;
+                int rgb = s.land() ? 0x6B8F5A : !AtlasGeometry.atSea(s) ? 0xD8C890 : shut ? 0xF4F8FF : 0x1F3F66;
+                if (!shut) {
+                    sea++;
+                }
+                if (v > 0.02) {
+                    moving++;
+                    fastest = Math.max(fastest, v * top);
+                    if (shut && com.gonk.atlas.server.CurrentField.solid(server, g, x, z)) {
+                        wrong++;
+                        rgb = 0xFF2020;
+                    } else if (!shut) {
+                        final int up = (int) (v * 190);
+                        rgb = ((0x1F + up) << 16) | ((0x3F + up) << 8) | Math.min(255, 0x66 + up);
+                    }
+                }
+                img.setRGB(px, pz, rgb);
+            }
+        }
+        final java.awt.Graphics2D gr = img.createGraphics();
+        gr.setColor(new java.awt.Color(0x10, 0x10, 0x10));
+        for (int px = 12; px < size; px += 25) {
+            for (int pz = 12; pz < size; pz += 25) {
+                final double[] f = com.gonk.atlas.server.CurrentField.now(cx - radius + (px + 0.5) * step,
+                        cz - radius + (pz + 0.5) * step);
+                if (f == null || Math.hypot(f[0], f[1]) < 0.3 * top) {
+                    continue;
+                }
+                final double l = Math.hypot(f[0], f[1]);
+                final int ex = px + (int) Math.round(f[0] / l * 9);
+                final int ez = pz + (int) Math.round(f[1] / l * 9);
+                gr.drawLine(px, pz, ex, ez);
+                gr.fillOval(ex - 2, ez - 2, 4, 4);
+            }
+        }
+        gr.dispose();
+        final java.io.File file = new java.io.File("atlas-currentmap.png");
+        try {
+            javax.imageio.ImageIO.write(img, "png", file);
+        } catch (java.io.IOException e) {
+            c.getSource().sendFailure(Component.literal("Could not write " + file + ": " + e));
+            return 0;
+        }
+        final String text = String.format("Wrote %s\n%.1f%% of open sea is moving, fastest %.2f blocks/s; "
+                + "%d places where a current touches land, shelf or ice", file.getAbsolutePath(),
+                sea == 0 ? 0 : 100.0 * moving / sea, fastest, wrong);
+        c.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
     // A picture of the great rivers (#100) within `radius` blocks of a point, written to
     // atlas-rivermap.png in the server's folder: land green, valley sides darker, water blue, sea
     // grey-blue. Drawn from the geometry alone, so it shows every continent's rivers whether or

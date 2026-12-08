@@ -44,6 +44,7 @@ final class OceanSelfTest {
             ice(out, level, g, book);
             seabed(out, level, g, book);
             trenchLoot(out, level);
+            currents(out, level, g);
         } catch (RuntimeException e) {
             out.add("FAIL  sea bodies exception: " + e);
         }
@@ -61,6 +62,58 @@ final class OceanSelfTest {
             out.add("FAIL  ocean exception: " + e);
         }
         return out;
+    }
+
+    // Ocean currents (#101), over 40,000 blocks square: there are some, none runs faster than the
+    // configured speed, and no moving water lies on land, shelf or ice. Then the same along lines
+    // 16 blocks apart, where the flow must not jump: a jump would be a current ending in open water.
+    private static void currents(List<String> out, ServerLevel level, AtlasGeometry g) {
+        if (!com.gonk.atlas.server.CurrentField.enabled()) {
+            out.add("SKIP  ocean currents (off)");
+            return;
+        }
+        final double top = com.gonk.atlas.server.CurrentField.speed();
+        int sea = 0;
+        int moving = 0;
+        int wrong = 0;
+        double fastest = 0;
+        for (int x = -20000; x <= 20000; x += 250) {
+            for (int z = -20000; z <= 20000; z += 250) {
+                final boolean shut = com.gonk.atlas.server.CurrentField.closed(level.getServer(), g, x, z);
+                final double[] f = com.gonk.atlas.server.CurrentField.now(x, z);
+                final double v = f == null ? 0 : Math.hypot(f[0], f[1]);
+                sea += shut ? 0 : 1;
+                fastest = Math.max(fastest, v);
+                if (v > 0.02 * top) {
+                    moving++;
+                    // A thread of ice a few blocks wide does not count (see CurrentField).
+                    wrong += shut && com.gonk.atlas.server.CurrentField.solid(level.getServer(), g, x, z) ? 1 : 0;
+                }
+            }
+        }
+        out.add(check("ocean currents exist and never exceed their speed (" + moving + " of " + sea
+                + " open sea points moving, fastest " + String.format("%.2f", fastest) + ")",
+                moving > 0 && moving < sea / 2 && fastest <= top + 1e-6));
+        out.add(check("no current touches land, shelf or ice (" + wrong + " of " + moving + " moving points)", wrong == 0));
+        int steps = 0;
+        int jumps = 0;
+        String where = "";
+        for (int z = -20000; z <= 20000; z += 2000) {
+            double[] last = null;
+            for (int x = -20000; x <= 20000; x += 16) {
+                final double[] f = com.gonk.atlas.server.CurrentField.now(x, z);
+                if (f != null && last != null) {
+                    steps++;
+                    if (Math.hypot(f[0] - last[0], f[1] - last[1]) > 0.7 * top) {
+                        jumps++;
+                        where = ", last at " + x + " " + z;
+                    }
+                }
+                last = f;
+            }
+        }
+        out.add(check("currents change smoothly from place to place (" + jumps + " jumps in " + steps + " steps" + where + ")",
+                jumps == 0));
     }
 
     // Bodies of water (#70): every cell's body is rooted at a cell that is its own root, of the same

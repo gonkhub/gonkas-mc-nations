@@ -41,6 +41,9 @@ public final class ClientAtlas {
         stats.clear();
         rivers.clear();
         riversAsked.clear();
+        currents.clear();
+        flowAsked.clear();
+        flowSpeed = 0;
         notice = null;
         synchronized (queue) {
             queue.clear();
@@ -68,6 +71,53 @@ public final class ClientAtlas {
     }
 
     // ---- river names (#100) --------------------------------------------------------------
+
+    // Ocean currents (#101): tiles of the stream, asked for as the player or the map comes to
+    // them. A tile is asked for again after three seconds while the server is still working it
+    // out, and at most a few are asked for in any one tick.
+    private static final Map<Long, Long> flowAsked = new ConcurrentHashMap<>();
+    private static volatile double flowSpeed;
+    private static volatile long flowTick;
+    private static volatile int flowAsks;
+    private static final com.gonk.atlas.geo.Currents currents = new com.gonk.atlas.geo.Currents((tx, tz) -> {
+        final long key = com.gonk.atlas.geo.Currents.key(tx, tz);
+        final long now = System.currentTimeMillis();
+        final Long last = flowAsked.get(key);
+        if (last != null && now - last < 3000) {
+            return;
+        }
+        if (now / 50 != flowTick) {
+            flowTick = now / 50;
+            flowAsks = 0;
+        }
+        if (flowAsks++ >= 6) {
+            return;
+        }
+        flowAsked.put(key, now);
+        PacketDistributor.sendToServer(new AtlasNetwork.FlowRequest(tx, tz));
+    });
+
+    public static void receive(AtlasNetwork.FlowTile t) {
+        flowSpeed = t.speed();
+        if (t.known() && t.values().length == com.gonk.atlas.geo.Currents.SIDE * com.gonk.atlas.geo.Currents.SIDE) {
+            currents.put(new com.gonk.atlas.geo.Currents.Tile(t.tx(), t.tz(), t.values()));
+        } else if (t.known()) {
+            // Currents are off on this server: an empty tile is all still water.
+            currents.put(new com.gonk.atlas.geo.Currents.Tile(t.tx(), t.tz(),
+                    new float[com.gonk.atlas.geo.Currents.SIDE * com.gonk.atlas.geo.Currents.SIDE]));
+        }
+    }
+
+    // The current at a position, {x, z} scaled 0 to 1; null while it is not known (asked for when
+    // `ask`).
+    public static double[] flow(double x, double z, boolean ask) {
+        return geometry == null ? null : currents.at(x, z, ask);
+    }
+
+    // Blocks a second in the middle of a current, 0 until the server has said.
+    public static double flowSpeed() {
+        return flowSpeed;
+    }
 
     private static final Map<Long, AtlasNetwork.RiverNames> rivers = new ConcurrentHashMap<>();
     private static final Map<Long, Long> riversAsked = new ConcurrentHashMap<>();

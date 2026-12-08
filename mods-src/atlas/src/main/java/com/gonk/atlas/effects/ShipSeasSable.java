@@ -36,6 +36,13 @@ final class ShipSeasSable {
 
     private static final Map<UUID, Ride> RIDES = new ConcurrentHashMap<>();
     private static final Map<UUID, String> SEEN = new ConcurrentHashMap<>();
+    // OCEAN CURRENTS (#101): the flow under each vehicle whose hull is in the water, in blocks a
+    // second. Water that moves drags a hull along with it: Sable's own water drag takes a share of
+    // a hull's speed every second (PULL, measured on a raft), which is the drag of still water, so
+    // the same share of the current's speed is added back. A ship adrift settles at the current's
+    // speed, and one under way goes that much faster with it or slower against it.
+    private static final Map<UUID, double[]> FLOWS = new ConcurrentHashMap<>();
+    private static final double PULL = 1.9;
 
     private ShipSeasSable() {
     }
@@ -48,6 +55,7 @@ final class ShipSeasSable {
         final ServerSubLevelContainer container = SubLevelContainer.getContainer(level);
         RIDES.clear();
         SEEN.clear();
+        FLOWS.clear();
         if (container == null) {
             return;
         }
@@ -66,8 +74,18 @@ final class ShipSeasSable {
                 RIDES.put(vehicle.getUniqueId(), new Ride(ShipSeas.DRAG * strength, rock,
                         (vehicle.getUniqueId().getLeastSignificantBits() & 1023) / 1023.0 * Math.PI * 2));
             }
-            SEEN.put(vehicle.getUniqueId(), String.format("at %d %d %d, %s, sea %.1f", x, Mth.floor(box.minY()), z,
-                    riding ? "riding the surface" : "not on the surface", strength));
+            double[] flow = null;
+            final BlockPos keel = new BlockPos(x, Mth.floor(box.minY()), z);
+            if (level.isLoaded(keel) && level.getFluidState(keel).is(FluidTags.WATER)
+                    && Mth.floor(box.minY()) <= level.getSeaLevel()) {
+                flow = com.gonk.atlas.server.CurrentField.at(x, z);
+                if (flow != null && (flow[0] != 0 || flow[1] != 0)) {
+                    FLOWS.put(vehicle.getUniqueId(), flow);
+                }
+            }
+            SEEN.put(vehicle.getUniqueId(), String.format("at %d %d %d, %s, sea %.1f, current %.2f m/s", x,
+                    Mth.floor(box.minY()), z, riding ? "riding the surface" : "not on the surface", strength,
+                    flow == null ? 0 : Math.hypot(flow[0], flow[1])));
         }
     }
 
@@ -88,7 +106,7 @@ final class ShipSeasSable {
     }
 
     private static void onPrePhysics(ForgeSablePrePhysicsTickEvent e) {
-        if (RIDES.isEmpty()) {
+        if (RIDES.isEmpty() && FLOWS.isEmpty()) {
             return;
         }
         final SubLevelPhysicsSystem system = e.getPhysicsSystem();
@@ -109,11 +127,19 @@ final class ShipSeasSable {
                 continue;
             }
             final Ride ride = RIDES.get(vehicle.getUniqueId());
-            if (ride == null) {
+            final double[] flow = FLOWS.get(vehicle.getUniqueId());
+            if (ride == null && flow == null) {
                 continue;
             }
             final RigidBodyHandle body = system.getPhysicsHandle(vehicle);
             if (body == null || !body.isValid()) {
+                continue;
+            }
+            if (flow != null) {
+                final double pull = Math.min(1, PULL * dt);
+                body.addLinearAndAngularVelocity(new Vector3d(flow[0] * pull, 0, flow[1] * pull), new Vector3d());
+            }
+            if (ride == null) {
                 continue;
             }
             body.getLinearVelocity(v);

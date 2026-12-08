@@ -134,6 +134,7 @@ final class XaeroAtlasLayer {
 
         gg.pose().pushPose();
         gg.pose().translate(0, 0, 300);
+        drawCurrents(gg, mc.font, k, ox, oz, w, h);
         drawLabels(gg, mc.font, g, k, ox, oz, w, h);
         final boolean overTab = pinned != null && tab != null && tab.tab().contains(mx, my);
         if (!overTab) {
@@ -319,6 +320,62 @@ final class XaeroAtlasLayer {
     }
 
     // ---- drawing -------------------------------------------------------------------------
+
+    // OCEAN CURRENTS (#101): an arrowhead every 14 pixels or so along each current, pointing the
+    // way it runs, fainter toward its edges. The arrows sit on a grid fixed to the world (a power
+    // of two in blocks), so they stay put while the map is dragged. Zoomed far out a grid square is
+    // wider than a current, so each square is searched at a few points and marked at the strongest.
+    // Past about 400 tiles of the stream in view nothing is drawn: too much to ask the server for.
+    private static void drawCurrents(GuiGraphics gg, Font font, double k, double ox, double oz, int w, int h) {
+        final double tile = com.gonk.atlas.geo.Currents.CELL * (double) com.gonk.atlas.geo.Currents.TILE;
+        if ((w / k / tile + 1) * (h / k / tile + 1) > 400) {
+            return;
+        }
+        int step = 16;
+        while (step * k < 14) {
+            step <<= 1;
+        }
+        final int sub = step <= 128 ? 1 : step <= 512 ? 2 : 4;
+        final long i0 = (long) Math.floor(ox / step);
+        final long i1 = (long) Math.floor((ox + w / k) / step);
+        final long j0 = (long) Math.floor(oz / step);
+        final long j1 = (long) Math.floor((oz + h / k) / step);
+        for (long i = i0; i <= i1; i++) {
+            for (long j = j0; j <= j1; j++) {
+                double best = 0.25;
+                double bx = 0;
+                double bz = 0;
+                double[] flow = null;
+                for (int a = 0; a < sub; a++) {
+                    for (int b = 0; b < sub; b++) {
+                        final double x = (i + (a + 0.5) / sub) * step;
+                        final double z = (j + (b + 0.5) / sub) * step;
+                        final double[] f = ClientAtlas.flow(x, z, true);
+                        if (f == null) {
+                            continue;
+                        }
+                        final double s = Math.hypot(f[0], f[1]);
+                        if (s > best) {
+                            best = s;
+                            bx = x;
+                            bz = z;
+                            flow = f;
+                        }
+                    }
+                }
+                if (flow == null) {
+                    continue;
+                }
+                final int alpha = (int) (70 + 150 * Math.min(1, best));
+                gg.pose().pushPose();
+                gg.pose().translate((float) ((bx - ox) * k), (float) ((bz - oz) * k), 0);
+                gg.pose().mulPose(com.mojang.math.Axis.ZP.rotation((float) Math.atan2(flow[1], flow[0])));
+                gg.pose().scale(0.8f, 0.8f, 1);
+                gg.drawString(font, ">", -3, -4, (alpha << 24) | 0xC8F0FF, false);
+                gg.pose().popPose();
+            }
+        }
+    }
 
     private static void drawLabels(GuiGraphics gg, Font font, AtlasGeometry g, double k, double ox, double oz,
             int w, int h) {
