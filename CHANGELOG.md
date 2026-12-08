@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.22.0 - 2026-12-07
+
 - **Great rivers.** Continents nobody has reached yet get a river system of their own. The old
   small rivers are gone from their gentler land, but hills and mountains keep theirs: the rivers
   carved through rock as canyons and half-roofed tunnels. The smallest landmasses get no great
