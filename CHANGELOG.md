@@ -39,6 +39,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
   and a broken lip where teeth of rock stand out of the water and the river pours between them.
   Once a continent's rivers exist they are saved with the world, so later updates to the terrain
   cannot move a river that has already been found.
+  Every fall drops into a plunge pool, a rock-walled bowl deeper than the river, and the sides of
+  a river valley climb in grassy terraces instead of a bare slope.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,

@@ -68,6 +68,16 @@ import java.util.concurrent.ConcurrentHashMap;
 // the bank nothing is cut. Inside a channel only that channel's own shape applies, so a lower
 // channel next to a higher one bites a clean step out of it instead of a slope: the fall's face.
 //
+// THE VALLEY SIDE is not a ramp. Seen in the game, a plain 45 degree cut through high ground is a
+// ruler-straight plane of bare stone, like a quarry. So the side climbs in terraces six blocks
+// high (a broad tread, then a short steep riser, as the land around here does on its own), its
+// overall steepness drifts along the river, and the whole thing wanders in and out by a few blocks.
+//
+// THE PLUNGE POOL. A channel's bed shelves up to the waterline at its edge, and the foot of a fall
+// is the edge of the lower reach: left alone the water there is ankle deep. So under every fall
+// there is a pool, a rock bowl deeper than the river (the taller the fall, the deeper), whose
+// walls go straight down. The fall's face is the pool's wall.
+//
 // THE BANK. Water above sea level has to be held in. Beside every raised reach the ground is made
 // at least two blocks higher than the water for a few blocks, then lets go at 45 degrees. Where the
 // land is already higher (nearly everywhere, by the rule above) this changes nothing; it is what
@@ -90,7 +100,12 @@ public final class Rivers {
         double at(double x, double z);
     }
 
-    public record Seg(double x0, double z0, double x1, double z1, double h0, double h1, double depth, double level) {
+    // `pool`: a plunge pool (a point, h0 its radius): no shore, the wall is at the radius.
+    public record Seg(double x0, double z0, double x1, double z1, double h0, double h1, double depth, double level,
+            boolean pool) {
+        public Seg(double x0, double z0, double x1, double z1, double h0, double h1, double depth, double level) {
+            this(x0, z0, x1, z1, h0, h1, depth, level, false);
+        }
     }
 
     // One feature of the network, for maps and commands. `kind` is "river", "tributary" or
@@ -143,15 +158,46 @@ public final class Rivers {
         return 2 * (depth - 3);
     }
 
-    static double profile(double dist, double half, double depth, double level) {
+    // `slope` and `wobble` are the valley side's steepness and wander at this column (see side()).
+    static double profile(double dist, double half, double depth, double level, boolean pool, double slope,
+            double wobble) {
         final double bed = level - depth;
         if (dist <= half) {
             final double q = dist / half;
             return bed + 3 * q * q;
         }
         final double t = dist - half;
-        final double shore = shore(depth);
-        return t <= shore ? bed + 3 + t * 0.5 : level + (t - shore);
+        final double shore = pool ? 0 : shore(depth);
+        if (t <= shore) {
+            return bed + 3 + t * 0.5;
+        }
+        final double h = Math.max(0, (t - shore) * slope + wobble);
+        final double k = Math.floor(h / TERRACE);
+        final double part = h / TERRACE - k;
+        // The tread climbs one block over most of the step; the riser takes the rest at once.
+        return level + k * TERRACE + (part < 0.7 ? part / 0.7 : 1 + (part - 0.7) / 0.3 * (TERRACE - 1));
+    }
+
+    private static final double TERRACE = 6;
+
+    // Smooth noise in -1..1 from a hash of the lattice, so a network read back from the world's
+    // data shapes its valley sides exactly as it did when it was made.
+    private static double noise(double x, double z, long salt) {
+        final double fx = Math.floor(x);
+        final double fz = Math.floor(z);
+        final double tx = x - fx;
+        final double tz = z - fz;
+        final double sx = tx * tx * (3 - 2 * tx);
+        final double sz = tz * tz * (3 - 2 * tz);
+        final double a = corner(fx, fz, salt);
+        final double b = corner(fx + 1, fz, salt);
+        final double c = corner(fx, fz + 1, salt);
+        final double d = corner(fx + 1, fz + 1, salt);
+        return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sz;
+    }
+
+    private static double corner(double x, double z, long salt) {
+        return (mix(x, z, salt) >>> 11) * (2.0 / (1L << 53)) - 1;
     }
 
     // Where networks are kept between runs. `load` gives null for a continent not kept yet.
@@ -211,7 +257,9 @@ public final class Rivers {
         Network flat() {
             final List<Seg> level = new ArrayList<>(segs.length);
             for (Seg s : segs) {
-                level.add(new Seg(s.x0, s.z0, s.x1, s.z1, s.h0, s.h1, s.depth, SEA));
+                if (!s.pool) {
+                    level.add(new Seg(s.x0, s.z0, s.x1, s.z1, s.h0, s.h1, s.depth, SEA));
+                }
             }
             return new Network(level, rivers, List.of(), List.of());
         }
@@ -222,6 +270,7 @@ public final class Rivers {
                 for (double v : new double[] {s.x0, s.z0, s.x1, s.z1, s.h0, s.h1, s.depth, s.level}) {
                     out.writeDouble(v);
                 }
+                out.writeBoolean(s.pool);
             }
             out.writeInt(rivers.size());
             for (River r : rivers) {
@@ -254,7 +303,7 @@ public final class Rivers {
             final List<Seg> segs = new ArrayList<>();
             for (int n = count(in); n > 0; n--) {
                 segs.add(new Seg(in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(),
-                        in.readDouble(), in.readDouble(), in.readDouble()));
+                        in.readDouble(), in.readDouble(), in.readDouble(), in.readBoolean()));
             }
             final List<River> rivers = new ArrayList<>();
             for (int n = count(in); n > 0; n--) {
@@ -307,6 +356,8 @@ public final class Rivers {
             double cutHalf = 0;
             double bank = -OFF;
             double bankLevel = 0;
+            final double slope = 1.1 + 0.3 * noise(x / 140, z / 140, 7);
+            final double wobble = 5 * noise(x / 23, z / 23, 8);
             for (int k : near) {
                 final Seg s = segs[k];
                 final double dx = s.x1 - s.x0;
@@ -319,8 +370,8 @@ public final class Rivers {
                 if (dist > half + REACH) {
                     continue;
                 }
-                final double target = profile(dist, half, s.depth, s.level);
-                final double shore = shore(s.depth);
+                final double target = profile(dist, half, s.depth, s.level, s.pool, slope, wobble);
+                final double shore = s.pool ? 0 : shore(s.depth);
                 if (dist < half + shore) {
                     // Inside a channel: the lowest water wins, and among equals the deepest bed.
                     if (!in || s.level < inLevel - 0.5 || (s.level < inLevel + 0.5 && target < inTarget)) {
@@ -866,9 +917,15 @@ public final class Rivers {
                 final int kind = (int) ((mix(a.x, a.z, 0) >>> 8) % 100);
                 final int lip = kind < 40 ? 0 : kind < 70 ? 1 : 2;
                 falls.add(new Fall(a.x, a.z, (int) c.level[s - 1], (int) c.level[s], LIPS[lip]));
+                // The plunge pool: wide enough to swallow the lower reach's shelving edge, and three
+                // to ten blocks deeper than the river by the height of the fall.
+                final double drop = c.level[s - 1] - c.level[s];
+                final double radius = c.half[s] + shore(c.depth) + 3;
+                segs.add(new Seg(a.x, a.z, a.x, a.z, radius, radius,
+                        c.depth + Math.max(3, Math.min(10, 2 + drop * 0.4)), c.level[s], true));
                 if (lip > 0) {
                     final double l = Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z));
-                    lips.add(new Lip(a.x, a.z, (b.x - a.x) / l, (b.z - a.z) / l, c.half[s] + shore(c.depth),
+                    lips.add(new Lip(a.x, a.z, (b.x - a.x) / l, (b.z - a.z) / l, radius,
                             c.level[s - 1], lip, mix(a.x, a.z, 1)));
                 }
             }
