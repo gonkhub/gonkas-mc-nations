@@ -92,6 +92,89 @@ public final class AtlasNetwork {
         }
     }
 
+    // River names for the map (#100). `known` is false while the continent's rivers have not been
+    // worked out yet (nobody has been near): the client asks again later. kind: 0 river, 1 tributary,
+    // 2 inland sea.
+    public record RiversRequest(int i, int j) implements CustomPacketPayload {
+        public static final Type<RiversRequest> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "rivers_request"));
+        public static final StreamCodec<FriendlyByteBuf, RiversRequest> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.i);
+                    buf.writeVarInt(p.j);
+                },
+                buf -> new RiversRequest(buf.readVarInt(), buf.readVarInt()));
+
+        @Override
+        public Type<RiversRequest> type() {
+            return TYPE;
+        }
+    }
+
+    public record RiverName(String name, int kind, int x, int z) {
+    }
+
+    public record RiverNames(int i, int j, boolean known, List<RiverName> names) implements CustomPacketPayload {
+        public static final Type<RiverNames> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "river_names"));
+        public static final StreamCodec<FriendlyByteBuf, RiverNames> CODEC = StreamCodec.of(
+                (buf, p) -> {
+                    buf.writeVarInt(p.i);
+                    buf.writeVarInt(p.j);
+                    buf.writeBoolean(p.known);
+                    buf.writeVarInt(p.names.size());
+                    for (RiverName n : p.names) {
+                        buf.writeUtf(n.name);
+                        buf.writeVarInt(n.kind);
+                        buf.writeVarInt(n.x);
+                        buf.writeVarInt(n.z);
+                    }
+                },
+                buf -> {
+                    final int i = buf.readVarInt();
+                    final int j = buf.readVarInt();
+                    final boolean known = buf.readBoolean();
+                    final int n = Math.min(64, buf.readVarInt());
+                    final List<RiverName> names = new ArrayList<>(n);
+                    for (int k = 0; k < n; k++) {
+                        names.add(new RiverName(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt()));
+                    }
+                    return new RiverNames(i, j, known, names);
+                });
+
+        @Override
+        public Type<RiverNames> type() {
+            return TYPE;
+        }
+    }
+
+    private static void rivers(ServerPlayer player, RiversRequest p) {
+        final AtlasGeometry g = WorldgenState.geometry();
+        final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
+        if (g == null || rolls == null) {
+            return;
+        }
+        final AtlasGeometry.Plate plate = g.plate(p.i, p.j);
+        if (!plate.exists()) {
+            return;
+        }
+        final List<RiverName> names = new ArrayList<>();
+        // A continent frozen before great rivers has none, whatever a command may have worked out.
+        if (rolls.features(plate) < com.gonk.atlas.roll.RuleSet.RIVERS) {
+            PacketDistributor.sendToPlayer(player, new RiverNames(p.i, p.j, true, names));
+            return;
+        }
+        final com.gonk.atlas.geo.Rivers.Network network = g.rivers().ready(plate);
+        if (network != null) {
+            for (int k = 0; k < network.rivers().size() && names.size() < 64; k++) {
+                final com.gonk.atlas.geo.Rivers.River r = network.rivers().get(k);
+                names.add(new RiverName(com.gonk.atlas.roll.Names.river(g.seed, p.i, p.j, k, r.kind()),
+                        r.kind().equals("river") ? 0 : r.kind().equals("tributary") ? 1 : 2, (int) r.mx(), (int) r.mz()));
+            }
+        }
+        PacketDistributor.sendToPlayer(player, new RiverNames(p.i, p.j, network != null, names));
+    }
+
     public record StatsRequest(int i, int j) implements CustomPacketPayload {
         public static final Type<StatsRequest> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(Atlas.MODID, "stats_request"));
@@ -229,7 +312,7 @@ public final class AtlasNetwork {
         // "5" since 1.7.0 (#48): the monster-cap multiplier on the region card.
         // "6" since 1.9.0 (#61): Sky, the local weather.
         // "7" since 1.13.0 (#71): Air, the backpack air tank.
-        final PayloadRegistrar r = event.registrar("9").optional();
+        final PayloadRegistrar r = event.registrar("10").optional();
         r.playToClient(Params.TYPE, Params.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.setParams(p.seed, p.spacing, p.landChance, p.seaLayout)));
         r.playToClient(Infos.TYPE, Infos.CODEC,
@@ -244,6 +327,9 @@ public final class AtlasNetwork {
                 (p, ctx) -> ctx.enqueueWork(() -> com.gonk.atlas.backpack.ClientAir.set(p.ticks)));
         r.playToServer(Request.TYPE, Request.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> answer((ServerPlayer) ctx.player(), p.triples)));
+        r.playToClient(RiverNames.TYPE, RiverNames.CODEC, (p, ctx) -> ctx.enqueueWork(() -> ClientAtlas.receive(p)));
+        r.playToServer(RiversRequest.TYPE, RiversRequest.CODEC,
+                (p, ctx) -> ctx.enqueueWork(() -> rivers((ServerPlayer) ctx.player(), p)));
         r.playToServer(StatsRequest.TYPE, StatsRequest.CODEC,
                 (p, ctx) -> ctx.enqueueWork(() -> stats((ServerPlayer) ctx.player(), p)));
         r.playToServer(Rename.TYPE, Rename.CODEC,

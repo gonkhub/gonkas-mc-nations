@@ -368,6 +368,14 @@ final class XaeroAtlasLayer {
             }
             return;
         }
+        // Rivers and inland seas by name (#100); the small ones only once zoomed well in.
+        for (com.gonk.atlas.net.AtlasNetwork.RiverName n : ClientAtlas.rivers(p.i(), p.j())) {
+            if (n.kind() == 1 && k < 0.2) {
+                continue;
+            }
+            label(gg, font, n.name(), (n.x() - ox) * k, (n.z() - oz) * k, n.kind() == 1 ? 0.75f : 0.95f, RIVER_COLOUR,
+                    w, h);
+        }
         for (int r = 0; r < p.regionCount(); r++) {
             final double sx = (p.regionX(r) - ox) * k;
             final double sz = (p.regionZ(r) - oz) * k;
@@ -441,6 +449,7 @@ final class XaeroAtlasLayer {
     }
 
     private static final int SEA_COLOUR = 0xFF9AD0FF;
+    private static final int RIVER_COLOUR = 0xFF7FD6E8;
 
     private static void label(GuiGraphics gg, Font font, String text, double sx, double sz, float size, int colour,
             int w, int h) {

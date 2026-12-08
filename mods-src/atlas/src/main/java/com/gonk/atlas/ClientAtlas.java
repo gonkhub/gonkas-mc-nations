@@ -39,6 +39,8 @@ public final class ClientAtlas {
         infos.clear();
         asked.clear();
         stats.clear();
+        rivers.clear();
+        riversAsked.clear();
         notice = null;
         synchronized (queue) {
             queue.clear();
@@ -63,6 +65,31 @@ public final class ClientAtlas {
     // Asked each time the card opens, so its numbers are never older than the opening.
     public static void requestStats(int i, int j) {
         PacketDistributor.sendToServer(new AtlasNetwork.StatsRequest(i, j));
+    }
+
+    // ---- river names (#100) --------------------------------------------------------------
+
+    private static final Map<Long, AtlasNetwork.RiverNames> rivers = new ConcurrentHashMap<>();
+    private static final Map<Long, Long> riversAsked = new ConcurrentHashMap<>();
+
+    public static void receive(AtlasNetwork.RiverNames n) {
+        rivers.put(RegionInfo.key(n.i(), n.j(), 0), n);
+    }
+
+    // The names on a continent, empty until the server has answered. Asked once, and again every
+    // half minute while the server says the rivers have not been worked out yet.
+    public static List<AtlasNetwork.RiverName> rivers(int i, int j) {
+        final long key = RegionInfo.key(i, j, 0);
+        final AtlasNetwork.RiverNames have = rivers.get(key);
+        if (have == null || !have.known()) {
+            final long now = System.currentTimeMillis();
+            final Long last = riversAsked.get(key);
+            if (last == null || now - last > 30_000) {
+                riversAsked.put(key, now);
+                PacketDistributor.sendToServer(new AtlasNetwork.RiversRequest(i, j));
+            }
+        }
+        return have == null ? List.of() : have.names();
     }
 
     public static void rename(int i, int j, int region, boolean continent, String name) {

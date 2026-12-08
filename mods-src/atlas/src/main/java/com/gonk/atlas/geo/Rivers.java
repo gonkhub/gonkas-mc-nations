@@ -110,8 +110,9 @@ public final class Rivers {
 
     // One feature of the network, for maps and commands. `kind` is "river", "tributary" or
     // "inland sea"; a river's (ex, ez) is its main mouth and `mouths` how many it reaches the sea by.
+    // (mx, mz) is a point on it part-way down, above any delta: where a map writes its name.
     public record River(String kind, double sx, double sz, double ex, double ez, double length, int mouths,
-            String notes) {
+            String notes, double mx, double mz) {
     }
 
     // A waterfall, for maps and commands: where it is and the two levels it joins.
@@ -280,6 +281,8 @@ public final class Rivers {
                 }
                 out.writeInt(r.mouths);
                 out.writeUTF(r.notes);
+                out.writeDouble(r.mx);
+                out.writeDouble(r.mz);
             }
             out.writeInt(falls.size());
             for (Fall f : falls) {
@@ -308,7 +311,7 @@ public final class Rivers {
             final List<River> rivers = new ArrayList<>();
             for (int n = count(in); n > 0; n--) {
                 rivers.add(new River(in.readUTF(), in.readDouble(), in.readDouble(), in.readDouble(), in.readDouble(),
-                        in.readDouble(), in.readInt(), in.readUTF()));
+                        in.readDouble(), in.readInt(), in.readUTF(), in.readDouble(), in.readDouble()));
             }
             final List<Fall> falls = new ArrayList<>();
             for (int n = count(in); n > 0; n--) {
@@ -678,7 +681,7 @@ public final class Rivers {
                 segs.add(new Seg(lobe[0], lobe[1], lobe[0], lobe[1], lobe[2], lobe[2], lobe[3], seaLevel));
             }
             rivers.add(new River("inland sea", seaX, seaZ, seaX, seaZ, seaR * 2, 0,
-                    plans.size() + " rivers flow out, level " + (int) seaLevel));
+                    plans.size() + " rivers flow out, level " + (int) seaLevel, seaX, seaZ));
         }
 
         // PASS 2: each river in full.
@@ -786,8 +789,9 @@ public final class Rivers {
                 if (arrives > trunk.levelAt(join) + 0.5) {
                     falls.add(new Fall(at.x, at.z, (int) arrives, (int) trunk.levelAt(join), LIPS[0]));
                 }
+                final Pt half = branch.pts.get(branch.segs() / 2);
                 rivers.add(new River("tributary", from[0], from[1], at.x, at.z, branch.segs() * STEP, 0,
-                        "rises at level " + (int) branch.level[0]));
+                        "rises at level " + (int) branch.level[0], half.x, half.z));
                 if (twig && branch.segs() > 24) {
                     final int m = branch.segs() / 2;
                     final Pt mid = branch.pts.get(m);
@@ -819,8 +823,9 @@ public final class Rivers {
                 notes.add("rises at level " + (int) trunk.level[0] + ", " + drops + " falls");
             }
             final Pt end = path.get(path.size() - 1);
+            final Pt named = path.get((int) (head[0] * 0.55));
             rivers.add(new River("river", plan.sx, plan.sz, end.x, end.z, (path.size() - 1) * STEP, channels.size(),
-                    String.join(", ", notes)));
+                    String.join(", ", notes), named.x, named.z));
         }
         return new Network(segs, rivers, falls, lips);
     }

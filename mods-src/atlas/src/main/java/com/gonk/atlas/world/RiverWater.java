@@ -97,7 +97,7 @@ public final class RiverWater {
     }
 
     private static final int MAGIC = 0x41524956;
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
 
     static boolean ready() {
         final MinecraftServer s = server;

@@ -92,6 +92,29 @@ public final class Names {
         }
     }
 
+    // A great river, a tributary or an inland sea (#100): a proper name said to be what it is ("River
+    // Varrow", "Osk Beck", "Lake Thial"). `index` is its place in the continent's network.
+    private static final String[] RIVER = {"River %s", "%s River", "%s River", "The %s", "%s Water", "%s River"};
+    private static final String[] STREAM = {"%s Creek", "%s Brook", "%s Beck", "%s Burn", "%s Run", "%s Creek"};
+    private static final String[] MERE = {"Lake %s", "%s Mere", "Sea of %s", "%s Sea", "Loch %s", "Lake %s"};
+
+    public static String river(long seed, int i, int j, int index, String kind) {
+        final String[] forms = kind.equals("river") ? RIVER : kind.equals("tributary") ? STREAM : MERE;
+        for (int attempt = 0; ; attempt++) {
+            final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 29, i, j) ^ Hash.mix(index * 131L + attempt + 11));
+            final StringBuilder s = new StringBuilder();
+            s.append(ONSET[rng.nextInt(ONSET.length)]).append(VOWEL[rng.nextInt(VOWEL.length)])
+                    .append(CODA[rng.nextInt(CODA.length)]);
+            if (rng.nextDouble() < 0.35) {
+                s.append(VOWEL[rng.nextInt(VOWEL.length)]).append(CODA[1 + rng.nextInt(CODA.length - 1)]);
+            }
+            final String form = forms[rng.nextInt(forms.length)];
+            if (attempt >= 8 || !blocked(s.toString().toLowerCase())) {
+                return String.format(form, cap(s.toString()));
+            }
+        }
+    }
+
     // An island chain (#98), named as a continent is but said to be islands: "Thial Islands",
     // "Isles of Drum", "Kael Archipelago". (i, j) is the chain's plate address.
     private static final String[] CHAIN = {"Islands", "Isles", "Archipelago", "Chain", "Keys", "Islands", "Isles"};

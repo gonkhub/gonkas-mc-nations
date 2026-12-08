@@ -41,6 +41,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
   cannot move a river that has already been found.
   Every fall drops into a plunge pool, a rock-walled bowl deeper than the river, and the sides of
   a river valley climb in grassy terraces instead of a bare slope.
+  Rivers, their tributaries and inland seas have names ("River Varrow", "Osk Beck", "Lake Thial"),
+  written on the world map once someone has been near them.
 - **Irregular seas and island chains** (for new and regenerated oceans). Sea regions come in
   different sizes and shapes, and two seas in five hold a chain of four to nine islands. Every
   island is a region of its own, rolled like a mainland region: its own stone, ores, plants, trees,

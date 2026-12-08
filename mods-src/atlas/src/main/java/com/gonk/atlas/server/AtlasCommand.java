@@ -481,7 +481,9 @@ public final class AtlasCommand {
                     (int) p.cz(), (int) p.a(), (int) p.b(), network.rivers().size(),
                     rolls.features(p) >= com.gonk.atlas.roll.RuleSet.RIVERS ? "cut here" : "NOT cut (older rules)"));
             for (var r : network.rivers()) {
-                b.append(String.format("\n  %s from %d %d to %d %d, %d blocks%s%s", r.kind(),
+                b.append(String.format("\n  %s from %d %d to %d %d, %d blocks%s%s",
+                        com.gonk.atlas.roll.Names.river(g.seed, p.i(), p.j(), network.rivers().indexOf(r), r.kind())
+                                + " (" + r.kind() + ")",
                         (int) r.sx(), (int) r.sz(), (int) r.ex(), (int) r.ez(), (int) r.length(),
                         r.mouths() > 0 ? ", " + r.mouths() + " mouths" : "", r.notes().isEmpty() ? "" : ", " + r.notes()));
             }
