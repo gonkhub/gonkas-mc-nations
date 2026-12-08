@@ -28,8 +28,15 @@ neoForge {
             server()
             programArgument '--nogui'
         }
+        // The test client: its own folder, straight into the rig server, and the probe on
+        // (client/DevProbe) so a test can drive it and take pictures with nobody at the keyboard.
+        // To see the world as players do, copy the pack's Sodium, Iris, Distant Horizons and
+        // AsyncParticles jars into run-client/mods, with their config and the shader pack.
         client {
             client()
+            gameDirectory = project.file('run-client')
+            systemProperty 'atlas.probe', 'true'
+            programArguments.addAll '--quickPlayMultiplayer', 'localhost:25611', '--width', '1280', '--height', '720'
         }
         configureEach {
             logLevel = org.slf4j.event.Level.INFO

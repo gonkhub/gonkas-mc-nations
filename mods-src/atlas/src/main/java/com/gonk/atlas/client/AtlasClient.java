@@ -31,6 +31,12 @@ public final class AtlasClient {
             ClientAtlas.clear();
             com.gonk.atlas.effects.ClientRegion.clear();
         });
+        // Fog (#102): drawn the way particles are, so shaders and Distant Horizons show it.
+        NeoForge.EVENT_BUS.addListener(FogBank::onTick);
+        NeoForge.EVENT_BUS.addListener(FogBank::onRender);
+        if (System.getProperty("atlas.probe") != null) {
+            NeoForge.EVENT_BUS.addListener(DevProbe::onTick);
+        }
         NeoForge.EVENT_BUS.addListener(RegionFog::onFog);
         NeoForge.EVENT_BUS.addListener(RegionFog::onColour);
         // Atmosphere (#59): after the hazard fog and depth darkening, so it recolours their result.

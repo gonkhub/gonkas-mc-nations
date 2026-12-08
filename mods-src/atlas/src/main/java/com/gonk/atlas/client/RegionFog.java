@@ -3,42 +3,51 @@ package com.gonk.atlas.client;
 import com.gonk.atlas.effects.ClientRegion;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
-// Hazard fog (#40): blowing sand while it storms in a sandstorm region, hanging ash in an ash fall
-// region. It eases in and out over a few seconds rather than snapping, and never touches fog
-// under water or lava.
+// Which fog lies over the camera, if any (#40): blowing sand while it storms in a sandstorm region,
+// hanging ash in an ash fall region, sea fog, a fog day. FogBank draws it (#102); here is only what
+// it is, and vanilla's own fog under water, which everything still draws.
 public final class RegionFog {
-    private static float strength;
+    // A fog: how thick (0 to 1), its colour, and how many blocks the eye reaches at full strength.
+    record Kind(float strength, float[] colour, float reach) {
+    }
+
+    // No darker than this: the pack's shader takes a dim grey particle for campfire smoke and
+    // halves it, which would leave ash too faint to be drawn at all.
+    private static final float[] ASH = {0.62f, 0.59f, 0.56f};
+    private static final float[] SAND = {0.95f, 0.78f, 0.42f};
+    private static final float[] FOG = {0.93f, 0.96f, 0.98f};
+    private static final Kind NONE = new Kind(0, FOG, 48);
 
     private RegionFog() {
     }
 
-    private static float target() {
+    static Kind kind() {
         final Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) {
-            return 0;
+            return NONE;
         }
+        // Ash is the thickest (#91): about two chunks of sight. Sand and fog leave three.
         if (ClientRegion.hazard("ash_fall")) {
-            return 1;
+            return new Kind(1, ASH, 32);
         }
         if (ClientRegion.hazard("sandstorm") && mc.level.isRaining()) {
-            return mc.level.getRainLevel(1.0f);
+            return new Kind(mc.level.getRainLevel(1.0f), SAND, 48);
         }
-        // Sea fog (#58): always there, thicker in rain - on the surface. Not in a sealed base or a
-        // submarine far below it (#59).
-        if (ClientRegion.hazard("sea_fog") && mc.gameRenderer.getMainCamera().getPosition().y
-                > mc.level.getSeaLevel() - 12) {
-            return 0.75f + 0.25f * mc.level.getRainLevel(1.0f);
+        // On the surface only: not in a sealed base or a submarine far below it (#59).
+        if (mc.gameRenderer.getMainCamera().getPosition().y <= mc.level.getSeaLevel() - 12) {
+            return NONE;
         }
-        // A fog day (#90), on land or water, on the surface.
-        if (mc.gameRenderer.getMainCamera().getPosition().y > mc.level.getSeaLevel() - 12) {
-            return 0.8f * com.gonk.atlas.effects.ClientSky.fog();
+        // Sea fog (#58): always there, thicker in rain.
+        if (ClientRegion.hazard("sea_fog")) {
+            return new Kind(0.75f + 0.25f * mc.level.getRainLevel(1.0f), FOG, 48);
         }
-        return 0;
+        // A fog day (#90), on land or water.
+        final float day = com.gonk.atlas.effects.ClientSky.fog();
+        return day > 0 ? new Kind(0.8f * day, FOG, 48) : NONE;
     }
 
     // How dark the water is around the camera (#59): 0 down to DARK_FROM blocks under sea level,
@@ -65,20 +74,7 @@ public final class RegionFog {
                 event.setFarPlaneDistance(far);
                 event.setCanceled(true);
             }
-            return;
         }
-        if (event.getType() != FogType.NONE || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) {
-            return;
-        }
-        strength = Mth.approach(strength, target(), 0.004f);
-        if (strength <= 0.001f) {
-            return;
-        }
-        // Ash is the thickest (#91): about a chunk and a half of sight. Sand and fog leave three.
-        final float far = Mth.lerp(strength, event.getFarPlaneDistance(), ClientRegion.hazard("ash_fall") ? 24f : 48f);
-        event.setNearPlaneDistance(Mth.lerp(strength, event.getNearPlaneDistance(), 0f));
-        event.setFarPlaneDistance(Math.min(event.getFarPlaneDistance(), far));
-        event.setCanceled(true);
     }
 
     public static void onColour(ViewportEvent.ComputeFogColor event) {
@@ -91,16 +87,16 @@ public final class RegionFog {
             }
             return;
         }
+        // The horizon takes the fog's colour, where vanilla's fog colour is drawn at all.
+        final float strength = FogBank.strength();
         if (strength <= 0.001f || event.getCamera().getFluidInCamera() != FogType.NONE) {
             return;
         }
-        final boolean ash = ClientRegion.hazard("ash_fall");
-        final boolean fog = !ash && (ClientRegion.hazard("sea_fog") || com.gonk.atlas.effects.ClientSky.fog() > 0);
-        final float r = ash ? 0.35f : fog ? 0.62f : 0.80f;
-        final float g = ash ? 0.33f : fog ? 0.68f : 0.68f;
-        final float b = ash ? 0.32f : fog ? 0.72f : 0.45f;
-        event.setRed(Mth.lerp(strength, event.getRed(), r));
-        event.setGreen(Mth.lerp(strength, event.getGreen(), g));
-        event.setBlue(Mth.lerp(strength, event.getBlue(), b));
+        final float[] c = FogBank.colour();
+        final float dark = (float) Math.max(0.05, 0.3 * event.getRed() + 0.59 * event.getGreen() + 0.11 * event.getBlue());
+        final float lit = Math.min(1f, dark / 0.75f);
+        event.setRed(Mth.lerp(strength, event.getRed(), c[0] * lit));
+        event.setGreen(Mth.lerp(strength, event.getGreen(), c[1] * lit));
+        event.setBlue(Mth.lerp(strength, event.getBlue(), c[2] * lit));
     }
 }

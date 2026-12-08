@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Fog you can see.** Fog days, sea fog, ash fall and sandstorms were drawn in a way the
+  pack's shader and Distant Horizons both ignore, so for most players they did nothing. They
+  are real now: things fade with distance until, three chunks out on a fog day, there is only
+  grey, sky included. Ash is thicker (two chunks) and sandstorms are tan. It rolls in over
+  half a minute, stays out of caves and closed rooms, and costs no frame rate. (atlas 1.34.0)
 - **Ocean currents.** Bands of moving water about 300 blocks wide now circle the open oceans
   and run along coasts some 700 blocks out. They bend around land, islands and ice fields and
   never run through them, and they leave narrow straits alone. A current carries a ship or a
