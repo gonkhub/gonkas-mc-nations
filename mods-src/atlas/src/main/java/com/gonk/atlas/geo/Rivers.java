@@ -855,6 +855,8 @@ public final class Rivers {
         // bank dams the gully where the river crosses.
         final int m = n / 2 + 1;
         final double[] read = new double[m];
+        final double[] xs = new double[m * 3];
+        final double[] zs = new double[m * 3];
         for (int k = 0; k < m; k++) {
             final int s = Math.min(n, k * 2);
             final Pt pt = c.pts.get(s);
@@ -864,8 +866,16 @@ public final class Rivers {
             final double w = c.half[s] + shore(c.depth) + 4;
             final double nx = -(b.z - a.z) / l * w;
             final double nz = (b.x - a.x) / l * w;
-            read[k] = Math.min(heights.at(pt.x, pt.z),
-                    Math.min(heights.at(pt.x + nx, pt.z + nz), heights.at(pt.x - nx, pt.z - nz)));
+            xs[k * 3] = pt.x;
+            zs[k * 3] = pt.z;
+            xs[k * 3 + 1] = pt.x + nx;
+            zs[k * 3 + 1] = pt.z + nz;
+            xs[k * 3 + 2] = pt.x - nx;
+            zs[k * 3 + 2] = pt.z - nz;
+        }
+        final double[] hs = readings(heights, xs, zs);
+        for (int k = 0; k < m; k++) {
+            read[k] = Math.min(hs[k * 3], Math.min(hs[k * 3 + 1], hs[k * 3 + 2]));
         }
         final double[] wide = new double[m];
         for (int k = 0; k < m; k++) {
@@ -911,6 +921,55 @@ public final class Rivers {
             }
             last = level;
             i = j;
+        }
+        return out;
+    }
+
+    // The land at many places at once. A continent's rivers take a few thousand readings and each
+    // is slow (the terrain's density, a few dozen times over), so one after another they came to
+    // eleven seconds and more, with every chunk of that continent waiting on them. The chunk
+    // workers cannot share the job: they are the ones waiting. So the readers are threads of
+    // their own, and the answers are the same ones in the same order.
+    private static final java.util.concurrent.ExecutorService READERS;
+
+    static {
+        final int n = Math.max(2, Runtime.getRuntime().availableProcessors() - 1);
+        final java.util.concurrent.atomic.AtomicInteger id = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.ThreadPoolExecutor pool = new java.util.concurrent.ThreadPoolExecutor(n, n, 30,
+                java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
+                    final Thread t = new Thread(r, "atlas-rivers-" + id.incrementAndGet());
+                    t.setDaemon(true);
+                    return t;
+                });
+        pool.allowCoreThreadTimeOut(true);
+        READERS = pool;
+    }
+
+    private static double[] readings(Heights heights, double[] xs, double[] zs) {
+        final double[] out = new double[xs.length];
+        final int chunk = 8;
+        final List<java.util.concurrent.Future<?>> jobs = new ArrayList<>();
+        for (int from = 0; from < xs.length; from += chunk) {
+            final int a = from;
+            final int b = Math.min(xs.length, from + chunk);
+            jobs.add(READERS.submit(() -> {
+                for (int k = a; k < b; k++) {
+                    out[k] = heights.at(xs[k], zs[k]);
+                }
+            }));
+        }
+        try {
+            for (java.util.concurrent.Future<?> job : jobs) {
+                job.get();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("[atlas] interrupted while reading the land for rivers", e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException r) {
+                throw r;
+            }
+            throw new IllegalStateException(e.getCause());
         }
         return out;
     }

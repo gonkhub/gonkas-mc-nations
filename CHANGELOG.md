@@ -17,7 +17,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Shorter wait at a new continent.** The first time anyone reaches a continent with great
+  rivers, the world works out where they run before it can make any land there. That pause was
+  about fourteen seconds and is now two or three. The rivers themselves come out exactly the
+  same. (atlas 1.32.1)
 
 
 ## 0.22.0 - 2026-12-07
