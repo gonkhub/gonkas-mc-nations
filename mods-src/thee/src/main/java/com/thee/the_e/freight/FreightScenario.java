@@ -175,6 +175,22 @@ public final class FreightScenario {
                         < Math.round(config.waitingExpiryDays() * 24000.0D),
                 "rations=" + BoatTrips.rations(longest, ticksPerProvision));
         report.check("a survey may read at least one chunk per check", config.waterSurveyChunks() >= 1);
+
+        // ---- a colony's boat is a chest boat (#79) -------------------------------------
+        report.equal("a chest boat has 27 slots", 27, BoatTrips.HOLD_SLOTS);
+        int[] full = BoatTrips.stow(List.of(Consignment.create(a, b, Items.POTATO, 2000, 2000L, 200L, 0L),
+                Consignment.create(a, b, Items.WHEAT, 64, 64L, 6L, 0L)), BoatTrips.HOLD_SLOTS);
+        report.equal("a boat takes 27 stacks of a big sale and leaves the rest", 27 * 64, full[0]);
+        report.equal("and nothing more fits behind it", 0, full[1]);
+        int[] shared = BoatTrips.stow(List.of(Consignment.create(a, b, Items.POTATO, 100, 100L, 10L, 0L),
+                Consignment.create(a, b, Items.EGG, 40, 40L, 4L, 0L),
+                Consignment.create(a, b, Items.POTATO, 28, 28L, 3L, 0L),
+                Consignment.create(a, b, Items.IRON_SWORD, 30, 30L, 3L, 0L)), BoatTrips.HOLD_SLOTS);
+        report.equal("small sales for one colony share a boat", 100, shared[0]);
+        report.equal("eggs stack in sixteens", 40, shared[1]);
+        report.equal("the same goods from a second sale top up the open stack", 28, shared[2]);
+        // 100 + 28 potatoes = 2 stacks, 40 eggs = 3, leaving 22 slots for swords, one each.
+        report.equal("unstackable goods take a slot each until the chest is full", 22, shared[3]);
     }
 
     // ---- water routes (#9) -------------------------------------------------------------

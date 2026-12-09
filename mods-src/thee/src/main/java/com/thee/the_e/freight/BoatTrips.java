@@ -36,6 +36,13 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 // a Waybill aboard carrier "boat", exactly as if a ship had loaded it, and a Trip here says when
 // the boat arrives.
 //
+// THE BOAT IS A CHEST BOAT (thee 1.59.0, #79; user, 2026-12-09): it carries what a chest boat's
+// 27 slots hold, by real stack sizes, and no more. One boat is provisioned at a time for each
+// pair of colonies, for the OLDEST waiting consignment; once fed it takes that consignment and
+// then whatever else is waiting for the same colony, until the chest is full. What does not fit
+// waits for the next boat, which needs its own rations. A player's ship is the same rule with
+// its real storage: FreightService.load puts aboard only what its holds take.
+//
 // RAIL FIRST. A pair that also shares a railway waits for a train and never sends a boat: a
 // colony opts for the railway when it has one. On arrival the waybill is
 // unloaded through FreightService.unload - the same code a docked ship uses - from a hold made
@@ -51,6 +58,9 @@ import net.neoforged.neoforge.items.ItemStackHandler;
 public final class BoatTrips extends SavedData {
     public static final String ID = "thee_boat_trips";
     public static final String BOAT = "boat";
+
+    // A chest boat's inventory.
+    static final int HOLD_SLOTS = 27;
 
     private static final long BASE_TICKS = 600L;
 
@@ -111,6 +121,19 @@ public final class BoatTrips extends SavedData {
         if (origin == null || destination == null) {
             return false;
         }
+        // One boat at a time per pair, fed for the oldest consignment still waiting. Read from
+        // the live list: the caller walks a copy, and an earlier boat this check may have taken
+        // some or all of this one.
+        List<Consignment> queue = new ArrayList<>();
+        for (Consignment waiting : freight.waiting()) {
+            if (waiting.amount() > 0 && waiting.originId().equals(origin.id())
+                    && waiting.destinationId().equals(destination.id())) {
+                queue.add(waiting);
+            }
+        }
+        if (queue.isEmpty() || !queue.get(0).id().equals(consignment.id())) {
+            return false;
+        }
         WaterRoutes routes = WaterRoutes.get(server);
         if (!routes.linked(origin.id(), destination.id()) || railLinked(server, data, origin, destination)) {
             return false;
@@ -142,20 +165,42 @@ public final class BoatTrips extends SavedData {
 
         UUID boat = UUID.randomUUID();
         String name = origin.name() + " boat";
-        freight.addAboard(new Waybill(UUID.randomUUID(), boat, name, BOAT, origin.id(), destination.id(),
-                consignment.item(), consignment.amount(), consignment.payment(), consignment.freight(), gameTime,
-                consignment.shipmentId()));
-        freight.replaceWaiting(consignment, null);
+        int[] stowed = stow(queue, HOLD_SLOTS);
+        List<String> manifest = new ArrayList<>();
+        for (int i = 0; i < queue.size(); i++) {
+            Consignment waiting = queue.get(i);
+            int loaded = stowed[i];
+            if (loaded <= 0) {
+                continue;
+            }
+            freight.addAboard(new Waybill(UUID.randomUUID(), boat, name, BOAT, origin.id(), destination.id(),
+                    waiting.item(), loaded, waiting.shareOf(waiting.payment(), loaded),
+                    waiting.shareOf(waiting.freight(), loaded), gameTime, waiting.shipmentId()));
+            freight.replaceWaiting(waiting, waiting.less(loaded));
+            manifest.add(loaded + " x "
+                    + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(waiting.item()).getPath());
+        }
         self.provisioned.remove(consignment.id());
         self.trips.put(boat, new Trip(boat, origin.id(), destination.id(), gameTime, gameTime + travel));
         self.setDirty();
         data.setDirty();
         DebugLog.log(server, DebugLog.Channel.FREIGHT, () -> String.format(Locale.ROOT,
-                "%s -> %s: %s set out with %d x %s, %d blocks of water, arriving in %s",
-                origin.name(), destination.name(), name, consignment.amount(),
-                net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(consignment.item()).getPath(),
+                "%s -> %s: %s set out with %s, %d blocks of water, arriving in %s",
+                origin.name(), destination.name(), name, String.join(", ", manifest),
                 length, DebugLog.ticksAsTime(travel)));
         return true;
+    }
+
+    // How much of each consignment, in order, a hold of `slots` takes: stacks by each item's own
+    // stack size, the same item from two consignments sharing a stack. The first always loads
+    // something, so a fed boat never sails empty.
+    static int[] stow(List<Consignment> queue, int slots) {
+        ItemStackHandler hold = new ItemStackHandler(Math.max(1, slots));
+        int[] stowed = new int[queue.size()];
+        for (int i = 0; i < queue.size(); i++) {
+            stowed[i] = FreightService.insert(List.of(hold), queue.get(i).item(), queue.get(i).amount());
+        }
+        return stowed;
     }
 
     static long travelTicks(int length, double ticksPerBlock) {
@@ -226,7 +271,8 @@ public final class BoatTrips extends SavedData {
             }
             // The boat's hold is the waybills' own goods. Whatever the shelf will not take stays
             // on the waybill (FreightService.unload) and is tried again next check.
-            ItemStackHandler hold = new ItemStackHandler(holdSlots(cargo));
+            // A chest boat's slots, or more for a boat that set out before boats had a size.
+            ItemStackHandler hold = new ItemStackHandler(Math.max(HOLD_SLOTS, holdSlots(cargo)));
             for (Waybill waybill : cargo) {
                 int left = waybill.count();
                 while (left > 0) {

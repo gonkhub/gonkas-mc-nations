@@ -17,6 +17,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **A colony's trade boat is a chest boat.** It carries what a chest boat holds, 27 stacks,
+  and takes everything waiting for the same colony in one trip until the chest is full.
+  Anything left over waits for the next boat, which needs its own food. A player's ship
+  still loads only what its own chests and barrels have room for. (thee 1.59.0)
 - **Sea routes between far colonies are found.** Two colonies with docks an ocean apart
   could wait half an hour or more for their sea route to appear, depending on which coast
   the search happened to start from. It now searches from both coasts at once, and the

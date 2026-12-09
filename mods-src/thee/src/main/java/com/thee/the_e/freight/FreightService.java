@@ -367,6 +367,10 @@ public final class FreightService {
             if (BoatTrips.maybeSend(server, data, freight, consignment, gameTime)) {
                 continue;
             }
+            // Gone or smaller since this walk began: an earlier consignment's boat took it along.
+            if (!freight.waiting().contains(consignment)) {
+                continue;
+            }
             if (gameTime - consignment.createdTick() < waitLimit) {
                 continue;
             }

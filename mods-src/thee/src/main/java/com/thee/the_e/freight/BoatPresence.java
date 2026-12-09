@@ -31,7 +31,7 @@ import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-// Makes NPC boat trips (BoatTrips) visible: a porter in a boat on the water, where a player is
+// Makes NPC boat trips (BoatTrips) visible: a porter in a chest boat on the water, where a player is
 // near enough to see it. The caravan presence model, for water.
 //
 // A VIEW, NEVER THE TRUTH. The trip's clock says how far along the voyage is; this walks that
@@ -214,10 +214,15 @@ final class BoatPresence {
         return null;
     }
 
-    // A vanilla oak boat on the client; on the server, one nobody can break, board or save.
-    private static final class NpcBoat extends Boat {
+    // A vanilla oak chest boat on the client; on the server, one nobody can break, board, open
+    // or save. Its chest stays empty: the cargo is the waybills (BoatTrips), this is a view.
+    private static final class NpcBoat extends net.minecraft.world.entity.vehicle.ChestBoat {
         NpcBoat(ServerLevel level) {
-            super(EntityType.BOAT, level);
+            super(EntityType.CHEST_BOAT, level);
+        }
+
+        @Override
+        public void openCustomInventoryScreen(Player player) {
         }
 
         @Override
