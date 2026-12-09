@@ -17,6 +17,13 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Sea routes on the world map follow the water.** A water route is drawn along the path
+  boats really sail, round coasts and through straits, in place of a straight line between
+  the two colonies, and a boat's marker moves along that path. (thee 1.60.0)
+- **Ocean currents change how long a colony boat takes.** Water it sails with the current is
+  covered faster, water against it slower, so a crossing can take a different time each way.
+  Boats still take the shortest water path and do not go looking for a current, so on most
+  routes the difference is small. (thee 1.60.0)
 - **A colony's trade boat is a chest boat.** It carries what a chest boat holds, 27 stacks,
   and takes everything waiting for the same colony in one trip until the chest is full.
   Anything left over waits for the next boat, which needs its own food. A player's ship

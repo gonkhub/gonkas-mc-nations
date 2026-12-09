@@ -140,7 +140,14 @@ public final class BoatTrips extends SavedData {
         }
         MarketConfig.Freight config = MarketData.config().freight();
         int length = routes.length(origin.id(), destination.id());
-        long travel = travelTicks(length, config.boatTicksPerBlock());
+        // With the currents or against them (SeaCurrents): the same water, a different time.
+        double currents = SeaCurrents.ratio(server, routes, origin.id(), destination.id(), server.overworld(),
+                config.boatTicksPerBlock());
+        if (!origin.dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) {
+            currents = 1.0D;
+        }
+        long travel = travelTicks(length, config.boatTicksPerBlock() * currents);
+        final double currentsFinal = currents;
         BoatTrips self = get(server);
 
         int required = rations(travel, MarketData.config().caravanStaging().ticksPerProvision());
@@ -185,9 +192,9 @@ public final class BoatTrips extends SavedData {
         self.setDirty();
         data.setDirty();
         DebugLog.log(server, DebugLog.Channel.FREIGHT, () -> String.format(Locale.ROOT,
-                "%s -> %s: %s set out with %s, %d blocks of water, arriving in %s",
+                "%s -> %s: %s set out with %s, %d blocks of water, arriving in %s (currents x%.2f)",
                 origin.name(), destination.name(), name, String.join(", ", manifest),
-                length, DebugLog.ticksAsTime(travel)));
+                length, DebugLog.ticksAsTime(travel), currentsFinal));
         return true;
     }
 
@@ -205,6 +212,18 @@ public final class BoatTrips extends SavedData {
 
     static long travelTicks(int length, double ticksPerBlock) {
         return BASE_TICKS + Math.round(length * Math.max(0.1D, ticksPerBlock));
+    }
+
+    // Where a boat under way is on the surveyed water path, {x, z}, for the world map; null when
+    // the path is gone (the map then falls back to the straight line).
+    @org.jetbrains.annotations.Nullable
+    public static int[] position(MinecraftServer server, Trip trip, long gameTime) {
+        List<net.minecraft.core.BlockPos> path = WaterRoutes.get(server).path(trip.originId(), trip.destinationId());
+        if (path.size() < 2) {
+            return null;
+        }
+        double[] at = BoatPresence.along(path, trip.progress(gameTime));
+        return new int[] {(int) Math.floor(at[0]), (int) Math.floor(at[1])};
     }
 
     // Rations a voyage of `travel` ticks needs: the caravan's formula, at least one.

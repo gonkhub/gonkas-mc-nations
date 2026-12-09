@@ -176,6 +176,42 @@ public final class FreightScenario {
                 "rations=" + BoatTrips.rations(longest, ticksPerProvision));
         report.check("a survey may read at least one chunk per check", config.waterSurveyChunks() >= 1);
 
+        // ---- currents shape a voyage (#79) ---------------------------------------------
+        List<BlockPos> east = List.of(new BlockPos(0, 0, 0), new BlockPos(1000, 0, 0));
+        List<BlockPos> west = List.of(new BlockPos(1000, 0, 0), new BlockPos(0, 0, 0));
+        SeaCurrents.Flow eastward = (x, z) -> new double[] {2.5D, 0.0D};
+        report.equal("still water changes nothing", 1.0D, SeaCurrents.ratio(east, 5.0D, (x, z) -> null));
+        report.check("a boat making 5 with a current of 2.5 behind it takes two thirds of the time",
+                Math.abs(SeaCurrents.ratio(east, 5.0D, eastward) - 2.0D / 3.0D) < 1.0e-6D,
+                "ratio=" + SeaCurrents.ratio(east, 5.0D, eastward));
+        report.check("and twice the time against it",
+                Math.abs(SeaCurrents.ratio(west, 5.0D, eastward) - 2.0D) < 1.0e-6D,
+                "ratio=" + SeaCurrents.ratio(west, 5.0D, eastward));
+        report.equal("a current across the heading neither helps nor hinders", 1.0D,
+                SeaCurrents.ratio(east, 5.0D, (x, z) -> new double[] {0.0D, 3.0D}));
+        report.equal("no current holds a boat under a quarter of its speed", 4.0D,
+                SeaCurrents.ratio(west, 5.0D, (x, z) -> new double[] {9.0D, 0.0D}));
+        SeaCurrents.Flow band = (x, z) -> x >= 400.0D && x < 600.0D ? new double[] {2.5D, 0.0D} : null;
+        report.check("a current over a fifth of the way saves a fifteenth of the time",
+                Math.abs(SeaCurrents.ratio(east, 5.0D, band) - (1.0D - 0.2D / 3.0D)) < 0.01D,
+                "ratio=" + SeaCurrents.ratio(east, 5.0D, band));
+
+        // ---- the map draws the water path (#79) ----------------------------------------
+        List<BlockPos> dogleg = new java.util.ArrayList<>();
+        for (int i = 0; i <= 50; i++) {
+            dogleg.add(new BlockPos(i * 32, 0, (i % 2) * 6));
+        }
+        for (int i = 1; i <= 50; i++) {
+            dogleg.add(new BlockPos(1600, 0, i * 32));
+        }
+        List<BlockPos> drawn = com.thee.the_e.caravan.TradeMapNetwork.simplify(dogleg, 24.0D);
+        report.check("a hundred waypoints round one corner draw as a handful", drawn.size() <= 4,
+                "points=" + drawn.size());
+        report.equal("the drawn path starts where the path does", dogleg.get(0), drawn.get(0));
+        report.equal("and ends where it ends", dogleg.get(dogleg.size() - 1), drawn.get(drawn.size() - 1));
+        report.check("and keeps the corner", drawn.stream().anyMatch(p -> p.getX() >= 1580 && p.getZ() <= 40),
+                "points=" + drawn);
+
         // ---- a colony's boat is a chest boat (#79) -------------------------------------
         report.equal("a chest boat has 27 slots", 27, BoatTrips.HOLD_SLOTS);
         int[] full = BoatTrips.stow(List.of(Consignment.create(a, b, Items.POTATO, 2000, 2000L, 200L, 0L),

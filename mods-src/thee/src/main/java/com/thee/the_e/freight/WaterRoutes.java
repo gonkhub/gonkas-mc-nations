@@ -411,6 +411,16 @@ public final class WaterRoutes extends SavedData {
                     self.linked(route.a(), route.b()) ? "connected, " + route.length() + " blocks of water"
                             : route.connected() ? "docks changed, resurveying" : "no water route",
                     (now - route.surveyed()) / (double) TICKS_PER_DAY));
+            if (a != null && b != null && self.linked(route.a(), route.b())) {
+                // The voyage each way, currents included, and how the path is kept.
+                double tpb = MarketData.config().freight().boatTicksPerBlock();
+                double there = SeaCurrents.ratio(server, self, a.id(), b.id(), server.overworld(), tpb);
+                double back = SeaCurrents.ratio(server, self, b.id(), a.id(), server.overworld(), tpb);
+                out.add(String.format(Locale.ROOT, "  %s to %s %s (currents x%.3f), back %s (x%.3f); %d waypoints",
+                        a.name(), b.name(), DebugLog.ticksAsTime(BoatTrips.travelTicks(route.length(), tpb * there)),
+                        there, DebugLog.ticksAsTime(BoatTrips.travelTicks(route.length(), tpb * back)), back,
+                        route.path().size()));
+            }
         }
         if (self.running != null) {
             RouteSurvey survey = self.running.survey()[0];

@@ -32,11 +32,17 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 //     trade is its own business, so nobody sees anybody else's traffic.
 //
 // A caravan's marker is placed by its record's progress along the straight line between the two
-// colonies of its leg, the same cheap interpolation the porters use; a boat's likewise. Goods
-// waiting at a platform or aboard a train are not drawn: thee does not know where a train is.
+// colonies of its leg, the same cheap interpolation the porters use. Goods waiting at a platform
+// or aboard a train are not drawn: thee does not know where a train is.
+//
+// WATER IS DRAWN WHERE IT IS SAILED (thee 1.60.0, #79): a water link is the surveyed path from
+// dock to dock (a Sea), thinned to the points that matter, and a boat's marker sits on that path.
 public final class TradeMapNetwork {
 
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
+    // Blocks a drawn sea route may stray from the surveyed one: under a pixel at any zoom that
+    // shows a whole crossing.
+    private static final double SEA_TOLERANCE = 24.0D;
     private static final long INTERVAL_TICKS = 100L;
 
     private TradeMapNetwork() {
@@ -44,6 +50,10 @@ public final class TradeMapNetwork {
 
     // A line between two colony centres. `mode` 0 road, 1 rail, 2 water.
     public record Line(String dimension, int ax, int az, int bx, int bz, int mode) {
+    }
+
+    // A water link as it is sailed: colony, dock, the surveyed path, dock, colony.
+    public record Sea(String dimension, int[] xs, int[] zs) {
     }
 
     // A shipment on its way: where it is now, what it carries, how long to go, and the far end.
@@ -66,7 +76,8 @@ public final class TradeMapNetwork {
 
     private static final int NODE_SELLS = 96;
 
-    public record TradeMap(List<Line> lines, List<Node> nodes, List<Marker> markers) implements CustomPacketPayload {
+    public record TradeMap(List<Line> lines, List<Sea> seas, List<Node> nodes, List<Marker> markers)
+            implements CustomPacketPayload {
         public static final Type<TradeMap> TYPE =
                 new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map"));
 
@@ -88,6 +99,12 @@ public final class TradeMapNetwork {
             buf.writeVarInt(line.bx());
             buf.writeVarInt(line.bz());
             buf.writeVarInt(line.mode());
+        }
+        buf.writeVarInt(map.seas().size());
+        for (Sea sea : map.seas()) {
+            buf.writeUtf(sea.dimension());
+            buf.writeVarIntArray(sea.xs());
+            buf.writeVarIntArray(sea.zs());
         }
         buf.writeVarInt(map.nodes().size());
         for (Node node : map.nodes()) {
@@ -124,6 +141,11 @@ public final class TradeMapNetwork {
             l.add(new Line(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
                     buf.readVarInt()));
         }
+        final int seas = buf.readVarInt();
+        final List<Sea> s = new ArrayList<>(seas);
+        for (int i = 0; i < seas; i++) {
+            s.add(new Sea(buf.readUtf(), buf.readVarIntArray(), buf.readVarIntArray()));
+        }
         final int nodes = buf.readVarInt();
         final List<Node> n = new ArrayList<>(nodes);
         for (int i = 0; i < nodes; i++) {
@@ -148,13 +170,14 @@ public final class TradeMapNetwork {
                     BuiltInRegistries.ITEM.get(buf.readResourceLocation()), buf.readVarInt(), buf.readVarLong(),
                     buf.readUtf(), buf.readBoolean()));
         }
-        return new TradeMap(l, n, m);
+        return new TradeMap(l, s, n, m);
     }
 
     public static void register(final RegisterPayloadHandlersEvent event) {
         event.registrar(VERSION).optional().playToClient(TradeMap.TYPE, TradeMap.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
-                        () -> com.thee.the_e.client.ClientTradeMap.accept(payload.lines(), payload.nodes(), payload.markers())));
+                        () -> com.thee.the_e.client.ClientTradeMap.accept(payload.lines(), payload.seas(),
+                                payload.nodes(), payload.markers())));
     }
 
     // Server tick. Costs one network graph read (cached for a minute) and a pass over caravans per
@@ -165,9 +188,17 @@ public final class TradeMapNetwork {
         }
         final SettlementData data = SettlementData.get(server);
         final List<Line> lines = new ArrayList<>();
+        final List<Sea> seas = new ArrayList<>();
         for (TradeNetwork.Link link : TradeNetwork.links(server, data)) {
             if (link.a().dimension() != link.b().dimension()) {
                 continue;
+            }
+            if ("water".equals(link.mode())) {
+                final Sea sea = sea(server, link.a(), link.b());
+                if (sea != null) {
+                    seas.add(sea);
+                    continue;
+                }
             }
             lines.add(new Line(link.a().dimension().location().toString(), link.a().center().getX(),
                     link.a().center().getZ(), link.b().center().getX(), link.b().center().getZ(),
@@ -178,10 +209,85 @@ public final class TradeMapNetwork {
                     }));
         }
         final List<Line> shared = List.copyOf(lines);
+        final List<Sea> sharedSeas = List.copyOf(seas);
         final List<Node> nodes = nodes(data);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            PacketDistributor.sendToPlayer(player, new TradeMap(shared, nodes, markersFor(server, data, player)));
+            PacketDistributor.sendToPlayer(player,
+                    new TradeMap(shared, sharedSeas, nodes, markersFor(server, data, player)));
         }
+    }
+
+    // The surveyed water path between two colonies, joined to each colony's square; null when
+    // there is none to draw (the straight line is drawn instead).
+    @org.jetbrains.annotations.Nullable
+    private static Sea sea(MinecraftServer server, Settlement a, Settlement b) {
+        final List<net.minecraft.core.BlockPos> path = simplify(
+                com.thee.the_e.freight.WaterRoutes.get(server).path(a.id(), b.id()), SEA_TOLERANCE);
+        if (path.size() < 2) {
+            return null;
+        }
+        final int[] xs = new int[path.size() + 2];
+        final int[] zs = new int[path.size() + 2];
+        xs[0] = a.center().getX();
+        zs[0] = a.center().getZ();
+        for (int i = 0; i < path.size(); i++) {
+            xs[i + 1] = path.get(i).getX();
+            zs[i + 1] = path.get(i).getZ();
+        }
+        xs[xs.length - 1] = b.center().getX();
+        zs[zs.length - 1] = b.center().getZ();
+        return new Sea(a.dimension().location().toString(), xs, zs);
+    }
+
+    // The path with every point dropped that lies within `tolerance` blocks of the line through
+    // its kept neighbours (Douglas-Peucker). Ends are always kept.
+    public static List<net.minecraft.core.BlockPos> simplify(List<net.minecraft.core.BlockPos> path,
+            double tolerance) {
+        if (path.size() < 3) {
+            return path;
+        }
+        final boolean[] keep = new boolean[path.size()];
+        keep[0] = true;
+        keep[path.size() - 1] = true;
+        final java.util.ArrayDeque<int[]> spans = new java.util.ArrayDeque<>();
+        spans.push(new int[] {0, path.size() - 1});
+        while (!spans.isEmpty()) {
+            final int[] span = spans.pop();
+            final double ax = path.get(span[0]).getX();
+            final double az = path.get(span[0]).getZ();
+            final double dx = path.get(span[1]).getX() - ax;
+            final double dz = path.get(span[1]).getZ() - az;
+            final double length = Math.hypot(dx, dz);
+            double worst = tolerance;
+            int at = -1;
+            for (int i = span[0] + 1; i < span[1]; i++) {
+                final double px = path.get(i).getX() - ax;
+                final double pz = path.get(i).getZ() - az;
+                final double off;
+                if (length < 1.0e-6D) {
+                    off = Math.hypot(px, pz);
+                } else {
+                    final double t = Math.max(0.0D, Math.min(1.0D, (px * dx + pz * dz) / (length * length)));
+                    off = Math.hypot(px - dx * t, pz - dz * t);
+                }
+                if (off > worst) {
+                    worst = off;
+                    at = i;
+                }
+            }
+            if (at >= 0) {
+                keep[at] = true;
+                spans.push(new int[] {span[0], at});
+                spans.push(new int[] {at, span[1]});
+            }
+        }
+        final List<net.minecraft.core.BlockPos> out = new ArrayList<>();
+        for (int i = 0; i < keep.length; i++) {
+            if (keep[i]) {
+                out.add(path.get(i));
+            }
+        }
+        return out;
     }
 
     // Every colony with a caravan station or a dock.
@@ -269,10 +375,13 @@ public final class TradeMapNetwork {
             if (from == null || to == null || from.dimension() != to.dimension()) {
                 continue;
             }
-            final long span = Math.max(1L, trip.arrives() - trip.departed());
-            final double t = Math.max(0.0D, Math.min(1.0D, (now - trip.departed()) / (double) span));
-            final int x = (int) Math.round(from.center().getX() + (to.center().getX() - from.center().getX()) * t);
-            final int z = (int) Math.round(from.center().getZ() + (to.center().getZ() - from.center().getZ()) * t);
+            // On the water path where it is known, as the boat in the world is.
+            final int[] afloat = com.thee.the_e.freight.BoatTrips.position(server, trip, now);
+            final double t = trip.progress(now);
+            final int x = afloat != null ? afloat[0]
+                    : (int) Math.round(from.center().getX() + (to.center().getX() - from.center().getX()) * t);
+            final int z = afloat != null ? afloat[1]
+                    : (int) Math.round(from.center().getZ() + (to.center().getZ() - from.center().getZ()) * t);
             for (com.thee.the_e.freight.Waybill bill : freight.aboard()) {
                 if (!bill.trainId().equals(trip.boat())) {
                     continue;

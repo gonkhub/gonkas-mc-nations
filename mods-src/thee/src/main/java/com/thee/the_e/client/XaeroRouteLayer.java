@@ -89,13 +89,14 @@ final class XaeroRouteLayer {
         return new Renderer();
     }
 
-    record Element(TradeMapNetwork.Line line, TradeMapNetwork.Node node, TradeMapNetwork.Marker marker) {
+    record Element(TradeMapNetwork.Line line, TradeMapNetwork.Sea sea, TradeMapNetwork.Node node,
+            TradeMapNetwork.Marker marker) {
         double x() {
-            return line != null ? line.ax() : node != null ? node.x() : marker.x();
+            return line != null ? line.ax() : sea != null ? sea.xs()[0] : node != null ? node.x() : marker.x();
         }
 
         double z() {
-            return line != null ? line.az() : node != null ? node.z() : marker.z();
+            return line != null ? line.az() : sea != null ? sea.zs()[0] : node != null ? node.z() : marker.z();
         }
     }
 
@@ -117,12 +118,18 @@ final class XaeroRouteLayer {
             ctx.index = 0;
             for (TradeMapNetwork.Line line : ClientTradeMap.lines()) {
                 if (line.dimension().equals(ctx.dimension)) {
-                    ctx.items.add(new Element(line, null, null));
+                    ctx.items.add(new Element(line, null, null, null));
+                }
+            }
+            for (TradeMapNetwork.Sea sea : ClientTradeMap.seas()) {
+                if (sea.dimension().equals(ctx.dimension) && sea.xs().length >= 2
+                        && sea.xs().length == sea.zs().length) {
+                    ctx.items.add(new Element(null, sea, null, null));
                 }
             }
             for (TradeMapNetwork.Marker marker : ClientTradeMap.markers()) {
                 if (marker.dimension().equals(ctx.dimension)) {
-                    ctx.items.add(new Element(null, null, marker));
+                    ctx.items.add(new Element(null, null, null, marker));
                 }
             }
             // Colonies last so their squares sit on the lines, and the one under the cursor last of
@@ -142,11 +149,11 @@ final class XaeroRouteLayer {
             }
             for (TradeMapNetwork.Node node : ClientTradeMap.nodes()) {
                 if (node.dimension().equals(ctx.dimension) && node != ctx.hovered) {
-                    ctx.items.add(new Element(null, node, null));
+                    ctx.items.add(new Element(null, null, node, null));
                 }
             }
             if (ctx.hovered != null) {
-                ctx.items.add(new Element(null, ctx.hovered, null));
+                ctx.items.add(new Element(null, null, ctx.hovered, null));
             }
         }
 
@@ -269,6 +276,41 @@ final class XaeroRouteLayer {
                     case 1 -> segment(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, RAIL);
                     case 2 -> dashed(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, WATER);
                     default -> segment(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, ROAD);
+                }
+                buffers.endBatch(RenderType.gui());
+                return false;
+            }
+            if (e.sea() != null) {
+                // The sailed path, point to point: the dark edge first, then the dashes, which run
+                // on round each bend instead of starting again at it.
+                final TradeMapNetwork.Sea sea = e.sea();
+                final int n = sea.xs().length;
+                final float[] px = new float[n];
+                final float[] pz = new float[n];
+                for (int i = 0; i < n; i++) {
+                    px[i] = (float) (partialX + (sea.xs()[i] - sea.xs()[0]) * scale);
+                    pz[i] = (float) (partialY + (sea.zs()[i] - sea.zs()[0]) * scale);
+                }
+                for (int i = 0; i + 1 < n; i++) {
+                    segment(vc, matrix, px[i], pz[i], px[i + 1], pz[i + 1], LINE_WIDTH + 2f, OUTLINE);
+                }
+                final float period = DASH_ON + DASH_OFF;
+                float phase = 0f;
+                for (int i = 0; i + 1 < n; i++) {
+                    final float len = (float) Math.hypot(px[i + 1] - px[i], pz[i + 1] - pz[i]);
+                    if (len < 1.0e-3f) {
+                        continue;
+                    }
+                    for (float t = -phase; t < len; t += period) {
+                        final float a = Math.max(0f, t) / len;
+                        final float b = Math.min(len, t + DASH_ON) / len;
+                        if (b > a) {
+                            segment(vc, matrix, px[i] + (px[i + 1] - px[i]) * a, pz[i] + (pz[i + 1] - pz[i]) * a,
+                                    px[i] + (px[i + 1] - px[i]) * b, pz[i] + (pz[i + 1] - pz[i]) * b, LINE_WIDTH,
+                                    WATER);
+                        }
+                    }
+                    phase = (phase + len) % period;
                 }
                 buffers.endBatch(RenderType.gui());
                 return false;
