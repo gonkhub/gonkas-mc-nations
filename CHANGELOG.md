@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.23.0 - 2026-12-09
+
 - **Sea routes on the world map follow the water.** A water route is drawn along the path
   boats really sail, round coasts and through straits, in place of a straight line between
   the two colonies, and a boat's marker moves along that path. (thee 1.60.0)
