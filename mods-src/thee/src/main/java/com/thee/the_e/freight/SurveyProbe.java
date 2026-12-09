@@ -27,7 +27,7 @@ public final class SurveyProbe {
         long dx = a.getX() - b.getX();
         long dz = a.getZ() - b.getZ();
         far = dx * dx + dz * dz > (long) WaterRoutes.FINE_SURVEY_BLOCKS * WaterRoutes.FINE_SURVEY_BLOCKS;
-        survey = far ? new SeaSurvey(level, List.of(a), List.of(b), reach)
+        survey = far ? new TwoWaySurvey(level, List.of(a), List.of(b), reach)
                 : new WaterSurvey(level, List.of(a), List.of(b), reach);
         label = a.getX() + " " + a.getZ() + " <-> " + b.getX() + " " + b.getZ();
         result = WaterSurvey.Result.RUNNING;

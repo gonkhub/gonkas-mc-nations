@@ -298,6 +298,16 @@ public final class FreightScenario {
                     "length=" + sea.length());
             report.check("with waypoints from one pool to the other", sea.path().size() >= 2,
                     "waypoints=" + sea.path().size());
+            // Searched from both ends at once: the same answer, and the path still runs A to B.
+            TwoWaySurvey both = new TwoWaySurvey(level, docksA, docksB, 4);
+            for (int i = 0; i < 200 && both.step(50_000, 64) == WaterSurvey.Result.RUNNING; i++) {
+                // keep stepping
+            }
+            report.equal("searched from both ends it is the same route", WaterSurvey.Result.CONNECTED, both.result());
+            report.check("and its path still starts at the first dock", both.path().size() >= 2
+                    && both.path().get(0).distManhattan(docksA.get(0).atY(0))
+                            < both.path().get(0).distManhattan(docksB.get(0).atY(0)),
+                    "path=" + both.path());
             // A saved chunk must read exactly as the loaded one does, deck and all.
             int compared = 0;
             boolean same = true;

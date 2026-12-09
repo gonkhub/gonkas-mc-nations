@@ -344,7 +344,7 @@ public final class WaterRoutes extends SavedData {
         boolean far = running.far();
         if (running.survey()[0] == null) {
             running.survey()[0] = far
-                    ? new SeaSurvey(level, running.docksA(), running.docksB(), config.vesselDockRange())
+                    ? new TwoWaySurvey(level, running.docksA(), running.docksB(), config.vesselDockRange())
                     : new WaterSurvey(level, running.docksA(), running.docksB(), config.vesselDockRange());
         }
         RouteSurvey survey = running.survey()[0];

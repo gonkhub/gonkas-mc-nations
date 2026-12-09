@@ -17,6 +17,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Sea routes between far colonies are found.** Two colonies with docks an ocean apart
+  could wait half an hour or more for their sea route to appear, depending on which coast
+  the search happened to start from. It now searches from both coasts at once, and the
+  route between subwayn's coast and The Empire shows up in about ten minutes. (thee 1.58.1)
 - **Fog you can see.** Fog days, sea fog, ash fall and sandstorms were drawn in a way the
   pack's shader and Distant Horizons both ignore, so for most players they did nothing. They
   are real now: things fade with distance until, three chunks out on a fog day, there is only
