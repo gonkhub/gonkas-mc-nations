@@ -17,7 +17,13 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Order goods from the world map.** Stand inside a colony you help run, open the map and
+  click any colony to see what it sells. Click one of its goods, type how many, and Order: the
+  order goes to the colony you are standing in, the same as one placed at its caravan station.
+  It is filled from the nearest colonies on your trade network that have the goods, several of
+  them if one does not have enough, and the box tells you how much is on offer before you
+  confirm. Your own colony's panel has an Orders tab listing what is still to come, with an x
+  to cancel. (thee 1.61.0)
 
 
 ## 0.23.0 - 2026-12-09

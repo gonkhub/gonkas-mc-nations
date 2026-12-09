@@ -39,7 +39,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 // dock to dock (a Sea), thinned to the points that matter, and a boat's marker sits on that path.
 public final class TradeMapNetwork {
 
-    private static final String VERSION = "4";
+    // "5" since thee 1.61.0 (#88) added ordering from the map: Home, Quote, Quoted, Order, Cancel.
+    private static final String VERSION = "5";
+    private static final int MAX_ORDER = 100_000;
     // Blocks a drawn sea route may stray from the surveyed one: under a pixel at any zoom that
     // shows a whole crossing.
     private static final double SEA_TOLERANCE = 24.0D;
@@ -174,10 +176,245 @@ public final class TradeMapNetwork {
     }
 
     public static void register(final RegisterPayloadHandlersEvent event) {
-        event.registrar(VERSION).optional().playToClient(TradeMap.TYPE, TradeMap.STREAM_CODEC,
+        final net.neoforged.neoforge.network.registration.PayloadRegistrar registrar =
+                event.registrar(VERSION).optional();
+        registrar.playToClient(TradeMap.TYPE, TradeMap.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.thee.the_e.client.ClientTradeMap.accept(payload.lines(), payload.seas(),
                                 payload.nodes(), payload.markers())));
+        registrar.playToClient(Home.TYPE, Home.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.thee.the_e.client.ClientTradeMap.acceptHome(payload)));
+        registrar.playToClient(Quoted.TYPE, Quoted.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.thee.the_e.client.ClientTradeMap.acceptQuote(payload)));
+        registrar.playToServer(Quote.TYPE, Quote.STREAM_CODEC, TradeMapNetwork::handleQuote);
+        registrar.playToServer(Order.TYPE, Order.STREAM_CODEC, TradeMapNetwork::handleOrder);
+        registrar.playToServer(Cancel.TYPE, Cancel.STREAM_CODEC, TradeMapNetwork::handleCancel);
+    }
+
+    // ---- ordering from the map (thee 1.61.0, gonkhub/gonkas-mc-nations#88) ----------------
+    //
+    // A PLAYER ORDERS TO THE COLONY THEY ARE STANDING IN, AND ONLY THAT ONE (user, 2026-12-09).
+    // No message names a colony or a position: the server works out which colony's borders hold
+    // the player, and that colony's station takes the order, so there is nothing to forge. The
+    // player must be allowed to manage its huts, the rule the station's own tabs use
+    // (StationNetwork); what changes is "within 8 blocks of the hut" becoming "inside the borders".
+    //
+    // The order itself is the ordinary StationOrder: it is not tied to the colony whose panel was
+    // clicked, and OrderBook fills it from the nearest sellers on the network, several if need be.
+
+    // The colony the player may order to from where they stand, "" for none, with its open orders.
+    public record Home(String dimension, String name, int x, int z, List<TradeReport.OrderRow> orders)
+            implements CustomPacketPayload {
+        public static final Type<Home> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map_home"));
+
+        public static final Home NONE = new Home("", "", 0, 0, List.of());
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, Home> STREAM_CODEC = StreamCodec.of(
+                (buf, home) -> {
+                    buf.writeUtf(home.dimension());
+                    buf.writeUtf(home.name());
+                    buf.writeVarInt(home.x());
+                    buf.writeVarInt(home.z());
+                    buf.writeVarInt(home.orders().size());
+                    for (TradeReport.OrderRow row : home.orders()) {
+                        buf.writeUUID(row.id());
+                        buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(row.item()));
+                        buf.writeVarInt(row.ordered());
+                        buf.writeVarInt(row.remaining());
+                        buf.writeVarLong(row.maxPrice());
+                        buf.writeVarInt(row.coming());
+                        buf.writeUtf(row.state());
+                        buf.writeUtf(row.arg());
+                    }
+                },
+                buf -> {
+                    final String dimension = buf.readUtf();
+                    final String name = buf.readUtf();
+                    final int x = buf.readVarInt();
+                    final int z = buf.readVarInt();
+                    final int count = buf.readVarInt();
+                    final List<TradeReport.OrderRow> rows = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        rows.add(new TradeReport.OrderRow(buf.readUUID(),
+                                BuiltInRegistries.ITEM.get(buf.readResourceLocation()), buf.readVarInt(),
+                                buf.readVarInt(), buf.readVarLong(), buf.readVarInt(), buf.readUtf(), buf.readUtf()));
+                    }
+                    return new Home(dimension, name, x, z, rows);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record Quote(ResourceLocation item, int amount) implements CustomPacketPayload {
+        public static final Type<Quote> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map_quote"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, Quote> STREAM_CODEC = StreamCodec.of(
+                (buf, quote) -> {
+                    buf.writeResourceLocation(quote.item());
+                    buf.writeVarInt(quote.amount());
+                },
+                buf -> new Quote(buf.readResourceLocation(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    // The answer to a Quote: how much of the amount is on offer now, from how many colonies, the
+    // nearest of them, and the cost when trade costs money (zero when it does not).
+    public record Quoted(ResourceLocation item, int amount, int covered, int sellers, String nearest, int stops,
+            long total, long treasury) implements CustomPacketPayload {
+        public static final Type<Quoted> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map_quoted"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, Quoted> STREAM_CODEC = StreamCodec.of(
+                (buf, quoted) -> {
+                    buf.writeResourceLocation(quoted.item());
+                    buf.writeVarInt(quoted.amount());
+                    buf.writeVarInt(quoted.covered());
+                    buf.writeVarInt(quoted.sellers());
+                    buf.writeUtf(quoted.nearest());
+                    buf.writeVarInt(quoted.stops());
+                    buf.writeVarLong(quoted.total());
+                    buf.writeVarLong(quoted.treasury());
+                },
+                buf -> new Quoted(buf.readResourceLocation(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                        buf.readUtf(), buf.readVarInt(), buf.readVarLong(), buf.readVarLong()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record Order(ResourceLocation item, int amount) implements CustomPacketPayload {
+        public static final Type<Order> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map_order"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, Order> STREAM_CODEC = StreamCodec.of(
+                (buf, order) -> {
+                    buf.writeResourceLocation(order.item());
+                    buf.writeVarInt(order.amount());
+                },
+                buf -> new Order(buf.readResourceLocation(), buf.readVarInt()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    public record Cancel(UUID order) implements CustomPacketPayload {
+        public static final Type<Cancel> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "trade_map_cancel"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, Cancel> STREAM_CODEC = StreamCodec.of(
+                (buf, cancel) -> buf.writeUUID(cancel.order()), buf -> new Cancel(buf.readUUID()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    // The station ledger of the colony whose borders hold `player`, if they may manage its huts
+    // and it has a caravan station; else null.
+    @org.jetbrains.annotations.Nullable
+    static StationLedger homeLedger(MinecraftServer server, SettlementData data, ServerPlayer player) {
+        final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(),
+                player.blockPosition());
+        if (ref == null || !ColonyIntegration.canManageHuts(ref, player)) {
+            return null;
+        }
+        final StationLedger ledger = data.ledgerForColony(ref.id(), ref.dimension());
+        if (ledger == null || !ledger.hasStation() || ledger.settlementId().isEmpty()
+                || data.byId(ledger.settlementId().get()) == null) {
+            return null;
+        }
+        return ledger;
+    }
+
+    static Home homeFor(MinecraftServer server, SettlementData data, ServerPlayer player) {
+        final StationLedger ledger = homeLedger(server, data, player);
+        if (ledger == null) {
+            return Home.NONE;
+        }
+        final Settlement self = data.byId(ledger.settlementId().get());
+        return new Home(self.dimension().location().toString(), self.name(), self.center().getX(),
+                self.center().getZ(), TradeReport.orders(data, self, ledger));
+    }
+
+    private static void handleQuote(final Quote payload, final net.neoforged.neoforge.network.handling.IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            final MinecraftServer server = player.serverLevel().getServer();
+            final SettlementData data = SettlementData.get(server);
+            final Item item = BuiltInRegistries.ITEM.get(payload.item());
+            final StationLedger ledger = homeLedger(server, data, player);
+            if (ledger == null || item == net.minecraft.world.item.Items.AIR) {
+                return;
+            }
+            final int amount = Math.max(1, Math.min(payload.amount(), MAX_ORDER));
+            final OrderBook.Sourcing sourcing = OrderBook.sourcing(server, data,
+                    data.byId(ledger.settlementId().get()), item, amount);
+            PacketDistributor.sendToPlayer(player, new Quoted(payload.item(), payload.amount(), sourcing.covered(),
+                    sourcing.sellers(), sourcing.nearest(), sourcing.stops(), sourcing.total(), sourcing.treasury()));
+        });
+    }
+
+    private static void handleOrder(final Order payload, final net.neoforged.neoforge.network.handling.IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            final MinecraftServer server = player.serverLevel().getServer();
+            final SettlementData data = SettlementData.get(server);
+            final Item item = BuiltInRegistries.ITEM.get(payload.item());
+            final StationLedger ledger = homeLedger(server, data, player);
+            if (ledger == null || item == net.minecraft.world.item.Items.AIR || payload.amount() <= 0) {
+                return;
+            }
+            final int amount = Math.min(payload.amount(), MAX_ORDER);
+            ledger.addOrder(com.thee.the_e.stock.StationOrder.create(item, amount, 0L,
+                    server.overworld().getGameTime()));
+            changed(server, data, ledger, player);
+            theE.LOGGER.info("[{}] {} ordered {} x {} from the map at {}", theE.MODID,
+                    player.getGameProfile().getName(), amount, payload.item(), ledger.describe());
+        });
+    }
+
+    private static void handleCancel(final Cancel payload, final net.neoforged.neoforge.network.handling.IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player)) {
+                return;
+            }
+            final MinecraftServer server = player.serverLevel().getServer();
+            final SettlementData data = SettlementData.get(server);
+            final StationLedger ledger = homeLedger(server, data, player);
+            if (ledger != null && ledger.cancelOrder(payload.order())) {
+                changed(server, data, ledger, player);
+            }
+        });
+    }
+
+    // The order list changed: the panel hears at once, and so does anyone with the station open.
+    private static void changed(MinecraftServer server, SettlementData data, StationLedger ledger,
+            ServerPlayer player) {
+        for (net.minecraft.core.BlockPos hut : ledger.stations()) {
+            ColonyIntegration.markBuildingDirty(
+                    new ColonyIntegration.ColonyRef(ledger.colonyId(), ledger.dimension()), hut);
+        }
+        PacketDistributor.sendToPlayer(player, homeFor(server, data, player));
     }
 
     // Server tick. Costs one network graph read (cached for a minute) and a pass over caravans per
@@ -214,6 +451,7 @@ public final class TradeMapNetwork {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             PacketDistributor.sendToPlayer(player,
                     new TradeMap(shared, sharedSeas, nodes, markersFor(server, data, player)));
+            PacketDistributor.sendToPlayer(player, homeFor(server, data, player));
         }
     }
 

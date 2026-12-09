@@ -116,6 +116,60 @@ public final class OrderBook {
         return new Estimate(true, best.name(), stops, bestHas, goods, goods + freight + fees, treasury);
     }
 
+    // What an order placed now could draw on (thee 1.61.0, #88): everything for sale at the
+    // Stations the buyer can reach, nearest first, the order the pass below fills it in. An order
+    // is not tied to one seller, so the quote on the map says how much of it is on offer and from
+    // how many colonies, and names only the nearest.
+    public record Sourcing(int covered, int sellers, String nearest, int stops, long total, long treasury) {
+    }
+
+    public static Sourcing sourcing(MinecraftServer server, SettlementData data, Settlement buyer, Item item,
+            int amount) {
+        final List<Settlement> sellers = new ArrayList<>();
+        final Map<UUID, List<Settlement>> paths = new HashMap<>();
+        final Map<UUID, Integer> has = new HashMap<>();
+        for (Settlement other : TradeNetwork.reachable(server, data, buyer)) {
+            final StationLedger ledger = data.ledgerForSettlement(other.id());
+            if (ledger == null) {
+                continue;
+            }
+            final int spare = Math.min(data.stock(other).count(item), ledger.exportTarget(item));
+            final List<Settlement> path = spare <= 0 ? null : TradeNetwork.path(server, data, other, buyer);
+            if (path != null) {
+                sellers.add(other);
+                paths.put(other.id(), path);
+                has.put(other.id(), spare);
+            }
+        }
+        sellers.sort(java.util.Comparator.comparingInt(other -> TradeNetwork.pathDistance(paths.get(other.id()))));
+        final int[] spares = new int[sellers.size()];
+        for (int i = 0; i < spares.length; i++) {
+            spares[i] = has.get(sellers.get(i).id());
+        }
+        final int[] plan = plan(amount, spares);
+        final Estimate estimate = estimate(server, data, buyer, item, amount);
+        final boolean money = com.thee.the_e.market.Economy.enabled();
+        return new Sourcing(plan[0], plan[1], sellers.isEmpty() ? "" : sellers.get(0).name(),
+                sellers.isEmpty() ? 0 : paths.get(sellers.get(0).id()).size() - 2, money ? estimate.total() : 0L,
+                buyer.treasury());
+    }
+
+    // {how much of `amount` the sellers cover, how many of them it takes}, drawing on each in turn.
+    public static int[] plan(int amount, int[] spares) {
+        int need = Math.max(0, amount);
+        int used = 0;
+        for (int spare : spares) {
+            if (need <= 0) {
+                break;
+            }
+            if (spare > 0) {
+                need -= Math.min(need, spare);
+                used++;
+            }
+        }
+        return new int[] {Math.max(0, amount) - need, used};
+    }
+
     // ---- filling orders (thee 1.51.1) ---------------------------------------------------
     //
     // THE FIRST RELEASE LEFT ORDERS TO THE ORDINARY TRADE SCAN, AND THEY SAT THERE. Reported from

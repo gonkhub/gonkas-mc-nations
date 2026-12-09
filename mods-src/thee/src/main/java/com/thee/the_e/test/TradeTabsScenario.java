@@ -139,6 +139,22 @@ final class TradeTabsScenario {
         report.check("the estimate names A as the seller", estimate.available() && estimate.seller().equals(a.name()),
                 "estimate=" + estimate);
         report.equal("one stop away", 1, estimate.stops());
+
+        // ---- the map's quote (#88): how much is on offer, from how many colonies ----------
+        final int[] one = OrderBook.plan(200, new int[] {500, 300});
+        report.check("the nearest seller covers an order it has enough for", one[0] == 200 && one[1] == 1,
+                java.util.Arrays.toString(one));
+        final int[] two = OrderBook.plan(700, new int[] {500, 300});
+        report.check("a bigger order draws on the next colony too", two[0] == 700 && two[1] == 2,
+                java.util.Arrays.toString(two));
+        final int[] shortfall = OrderBook.plan(1000, new int[] {500, 0, 300});
+        report.check("what nobody has is left to ship later", shortfall[0] == 800 && shortfall[1] == 2,
+                java.util.Arrays.toString(shortfall));
+        final OrderBook.Sourcing sourcing = OrderBook.sourcing(server, data, c, granite, 200);
+        report.check("the map quote names A as the nearest seller",
+                sourcing.sellers() >= 1 && sourcing.nearest().equals(a.name()) && sourcing.stops() == 1,
+                "sourcing=" + sourcing);
+        report.check("and never promises more than was asked for", sourcing.covered() <= 200, "sourcing=" + sourcing);
         report.check("and prices it", estimate.total() > estimate.goods() && estimate.goods() > 0,
                 "estimate=" + estimate);
 

@@ -15,8 +15,27 @@ public final class ClientTradeMap {
     private static volatile List<TradeMapNetwork.Sea> seas = List.of();
     private static volatile List<TradeMapNetwork.Node> nodes = List.of();
     private static volatile List<TradeMapNetwork.Marker> markers = List.of();
+    // The colony this player may order to from where they stand, and the last quote asked for.
+    private static volatile TradeMapNetwork.Home home = TradeMapNetwork.Home.NONE;
+    private static volatile TradeMapNetwork.Quoted quote;
 
     private ClientTradeMap() {
+    }
+
+    public static void acceptHome(TradeMapNetwork.Home next) {
+        home = next;
+    }
+
+    public static void acceptQuote(TradeMapNetwork.Quoted next) {
+        quote = next;
+    }
+
+    public static TradeMapNetwork.Home home() {
+        return home;
+    }
+
+    public static TradeMapNetwork.Quoted quote() {
+        return quote;
     }
 
     public static void accept(List<TradeMapNetwork.Line> nextLines, List<TradeMapNetwork.Sea> nextSeas,
