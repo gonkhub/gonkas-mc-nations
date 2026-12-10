@@ -1,0 +1,26 @@
+{
+  "parent": "atlas:explore/root",
+  "display": {
+    "icon": {
+      "id": "atlas:desert_glass"
+    },
+    "title": {
+      "text": "A Place With a Name"
+    },
+    "description": {
+      "text": "Set foot in a named region, like the Great Desert or the Endless Taiga"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

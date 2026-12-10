@@ -101,6 +101,9 @@ public final class Atlas {
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onPortalLit);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onChangedDimension);
+        // Discovery advancements (#106).
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Explorer::onLogin);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Explorer::onLogout);
         if (dist.isClient()) {
             com.gonk.atlas.client.AtlasClient.init(modBus);
         }

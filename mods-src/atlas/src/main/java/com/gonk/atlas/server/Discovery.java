@@ -48,12 +48,19 @@ public final class Discovery {
         if (!player.onGround() && !player.isPassenger()) {
             return;
         }
+        Explorer.land(player, s);
         final AtlasNames names = AtlasNames.get(player.server);
         final AtlasNames.Finder me = new AtlasNames.Finder(player.getUUID(), player.getGameProfile().getName());
         final boolean continent = names.findContinent(s.plate().i(), s.plate().j(), me);
         final boolean region = names.findRegion(s.plate().i(), s.plate().j(), s.region(), me);
         if (!continent && !region) {
             return;
+        }
+        if (region) {
+            Explorer.firstRegion(player);
+        }
+        if (continent) {
+            Explorer.firstContinent(player);
         }
         final var info = Renames.pushPlate(player.server, s.plate(), continent ? -1 : s.region());
         final var here = RegionInfoService.info(player.server, s.plate(), s.region());
@@ -69,6 +76,10 @@ public final class Discovery {
     private static void sea(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sample s) {
         if (!player.isPassenger() && !player.isInWater() && !com.gonk.atlas.effects.HookFollow.aboard(player)) {
             return;
+        }
+        final AtlasGeometry.Sea here = g.sea(player.getX(), player.getZ(), s);
+        if (here != null) {
+            Explorer.sea(player, here);
         }
         discoverSea(player, g, s);
     }
@@ -92,6 +103,7 @@ public final class Discovery {
         if (!region && !ocean) {
             return false;
         }
+        Explorer.firstSea(player);
         final var info = Renames.pushSea(player.server, sea);
         final String what = region && ocean ? info.name() + " and the " + info.continent()
                 : ocean ? "the " + info.continent() : info.name();

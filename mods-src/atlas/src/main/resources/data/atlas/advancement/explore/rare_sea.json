@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/uncommon_sea",
+  "display": {
+    "icon": {
+      "id": "atlas:tide_gold"
+    },
+    "title": {
+      "text": "Sailor's Tales"
+    },
+    "description": {
+      "text": "Sail into a rare sea"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 200,
+    "loot": [
+      "atlas:advancement/rare_sea"
+    ]
+  }
+}

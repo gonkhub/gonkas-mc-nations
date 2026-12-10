@@ -189,6 +189,28 @@ public final class AtlasNames extends SavedData {
         return true;
     }
 
+    // Whether a player is the finder of any region, continent, or sea region or ocean (#106).
+    public boolean hasFoundRegion(UUID who) {
+        return anyBy(regionFinders, who);
+    }
+
+    public boolean hasFoundContinent(UUID who) {
+        return anyBy(continentFinders, who);
+    }
+
+    public boolean hasFoundSea(UUID who) {
+        return anyBy(seaFinders, who) || anyBy(seaRegionFinders, who);
+    }
+
+    private static boolean anyBy(Map<String, Finder> map, UUID who) {
+        for (Finder f : map.values()) {
+            if (f.id().equals(who)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // How many of a continent's regions have been set foot in.
     public int regionsFound(int i, int j, int regionCount) {
         int n = 0;

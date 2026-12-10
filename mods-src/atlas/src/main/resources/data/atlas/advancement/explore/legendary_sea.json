@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/rare_sea",
+  "display": {
+    "icon": {
+      "id": "atlas:storm_pearl"
+    },
+    "title": {
+      "text": "Seas of Legend"
+    },
+    "description": {
+      "text": "Sail into a legendary sea"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 500,
+    "loot": [
+      "atlas:advancement/legendary_sea"
+    ]
+  }
+}

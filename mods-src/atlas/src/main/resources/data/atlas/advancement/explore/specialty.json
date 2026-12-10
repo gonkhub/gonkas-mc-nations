@@ -1,0 +1,33 @@
+{
+  "parent": "atlas:explore/root",
+  "display": {
+    "icon": {
+      "id": "atlas:vineyard_reserve"
+    },
+    "title": {
+      "text": "Local Flavour"
+    },
+    "description": {
+      "text": "Find a regional specialty: a luxury that comes from one kind of region or sea and nowhere else"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "#atlas:specialties"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

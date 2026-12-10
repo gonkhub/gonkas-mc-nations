@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/open_water",
+  "display": {
+    "icon": {
+      "id": "atlas:songshell"
+    },
+    "title": {
+      "text": "Odd Currents"
+    },
+    "description": {
+      "text": "Sail into an uncommon sea"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100,
+    "loot": [
+      "atlas:advancement/uncommon_sea"
+    ]
+  }
+}

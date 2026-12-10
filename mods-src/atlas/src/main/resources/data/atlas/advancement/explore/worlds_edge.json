@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/wilds",
+  "display": {
+    "icon": {
+      "id": "minecraft:end_crystal"
+    },
+    "title": {
+      "text": "World's Edge"
+    },
+    "description": {
+      "text": "Set foot on a continent 100,000 blocks out"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 600,
+    "loot": [
+      "atlas:advancement/worlds_edge"
+    ]
+  }
+}

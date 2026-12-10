@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:name_tag"
+    },
+    "title": {
+      "text": "First Footfall"
+    },
+    "description": {
+      "text": "Be the first to set foot in a region. Its name is yours to change from the world map."
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50,
+    "loot": [
+      "atlas:advancement/first_region"
+    ]
+  }
+}

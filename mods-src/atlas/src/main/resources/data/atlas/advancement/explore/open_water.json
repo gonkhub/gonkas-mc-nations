@@ -1,0 +1,26 @@
+{
+  "parent": "atlas:explore/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_chest_boat"
+    },
+    "title": {
+      "text": "Beyond Home Waters"
+    },
+    "description": {
+      "text": "Sail out of the home waters into another sea"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

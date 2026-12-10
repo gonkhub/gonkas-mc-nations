@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_boat"
+    },
+    "title": {
+      "text": "New Shores"
+    },
+    "description": {
+      "text": "Set foot on another continent"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50,
+    "loot": [
+      "atlas:advancement/new_shores"
+    ]
+  }
+}

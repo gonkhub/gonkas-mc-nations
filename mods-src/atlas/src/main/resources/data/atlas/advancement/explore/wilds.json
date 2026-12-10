@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/frontier",
+  "display": {
+    "icon": {
+      "id": "minecraft:recovery_compass"
+    },
+    "title": {
+      "text": "Into the Wilds"
+    },
+    "description": {
+      "text": "Set foot on a continent 60,000 blocks out"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 300,
+    "loot": [
+      "atlas:advancement/wilds"
+    ]
+  }
+}

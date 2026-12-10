@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/new_shores",
+  "display": {
+    "icon": {
+      "id": "minecraft:compass"
+    },
+    "title": {
+      "text": "The Frontier"
+    },
+    "description": {
+      "text": "Set foot on a continent 30,000 blocks from where the world began"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 150,
+    "loot": [
+      "atlas:advancement/frontier"
+    ]
+  }
+}

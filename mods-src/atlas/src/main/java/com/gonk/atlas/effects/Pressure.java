@@ -71,8 +71,13 @@ public final class Pressure {
     }
 
     static void tick(ServerPlayer p, ServerLevel level, RegionTicker.State s) {
-        if (p.isCreative() || p.isSpectator() || !p.isAlive() || waterAbove(level, p) <= CRUSH_DEPTH || suited(p)
-                || insideHull(p)) {
+        if (p.isCreative() || p.isSpectator() || !p.isAlive() || waterAbove(level, p) <= CRUSH_DEPTH) {
+            s.pressure = 0;
+            return;
+        }
+        // Down in a trench, however they got there (#106).
+        com.gonk.atlas.server.Explorer.trench(p);
+        if (suited(p) || insideHull(p)) {
             s.pressure = 0;
             return;
         }

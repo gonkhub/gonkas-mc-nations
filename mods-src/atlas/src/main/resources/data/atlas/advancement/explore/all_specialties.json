@@ -1,0 +1,466 @@
+{
+  "parent": "atlas:explore/specialty",
+  "display": {
+    "icon": {
+      "id": "atlas:black_pearl"
+    },
+    "title": {
+      "text": "Connoisseur"
+    },
+    "description": {
+      "text": "Hold every regional specialty there is"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "desert_glass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:desert_glass"
+          }
+        ]
+      }
+    },
+    "mesa_ochre": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:mesa_ochre"
+          }
+        ]
+      }
+    },
+    "taiga_resin": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:taiga_resin"
+          }
+        ]
+      }
+    },
+    "marsh_salt": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:marsh_salt"
+          }
+        ]
+      }
+    },
+    "wild_silk": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:wild_silk"
+          }
+        ]
+      }
+    },
+    "meadow_wax": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:meadow_wax"
+          }
+        ]
+      }
+    },
+    "lowland_truffle": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:lowland_truffle"
+          }
+        ]
+      }
+    },
+    "everfrost": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:everfrost"
+          }
+        ]
+      }
+    },
+    "blossom_perfume": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:blossom_perfume"
+          }
+        ]
+      }
+    },
+    "ash_opal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:ash_opal"
+          }
+        ]
+      }
+    },
+    "witchroot": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:witchroot"
+          }
+        ]
+      }
+    },
+    "coast_crystal": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:coast_crystal"
+          }
+        ]
+      }
+    },
+    "redwood_burl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:redwood_burl"
+          }
+        ]
+      }
+    },
+    "spring_salts": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:spring_salts"
+          }
+        ]
+      }
+    },
+    "vineyard_reserve": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:vineyard_reserve"
+          }
+        ]
+      }
+    },
+    "root_amber": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:root_amber"
+          }
+        ]
+      }
+    },
+    "ghost_apple": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:ghost_apple"
+          }
+        ]
+      }
+    },
+    "giants_seed": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:giants_seed"
+          }
+        ]
+      }
+    },
+    "overgrowth_orchid": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:overgrowth_orchid"
+          }
+        ]
+      }
+    },
+    "scrimshaw": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:scrimshaw"
+          }
+        ]
+      }
+    },
+    "shire_gel": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:shire_gel"
+          }
+        ]
+      }
+    },
+    "fulgurite": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:fulgurite"
+          }
+        ]
+      }
+    },
+    "royal_llama_wool": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:royal_llama_wool"
+          }
+        ]
+      }
+    },
+    "storm_fleece": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:storm_fleece"
+          }
+        ]
+      }
+    },
+    "void_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:void_pearl"
+          }
+        ]
+      }
+    },
+    "land_coral": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:land_coral"
+          }
+        ]
+      }
+    },
+    "plateau_sugar": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:plateau_sugar"
+          }
+        ]
+      }
+    },
+    "primeval_amber": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:primeval_amber"
+          }
+        ]
+      }
+    },
+    "cleansed_taint": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:cleansed_taint"
+          }
+        ]
+      }
+    },
+    "barrens_glass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:barrens_glass"
+          }
+        ]
+      }
+    },
+    "lodestone_heart": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:lodestone_heart"
+          }
+        ]
+      }
+    },
+    "storm_glass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:storm_glass"
+          }
+        ]
+      }
+    },
+    "lumen_oil": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:lumen_oil"
+          }
+        ]
+      }
+    },
+    "songshell": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:songshell"
+          }
+        ]
+      }
+    },
+    "sunken_coin": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:sunken_coin"
+          }
+        ]
+      }
+    },
+    "ice_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:ice_pearl"
+          }
+        ]
+      }
+    },
+    "tide_gold": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:tide_gold"
+          }
+        ]
+      }
+    },
+    "witchwater_vial": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:witchwater_vial"
+          }
+        ]
+      }
+    },
+    "deepling_idol": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:deepling_idol"
+          }
+        ]
+      }
+    },
+    "abyssal_tablet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:abyssal_tablet"
+          }
+        ]
+      }
+    },
+    "black_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:black_pearl"
+          }
+        ]
+      }
+    },
+    "coral_rose": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:coral_rose"
+          }
+        ]
+      }
+    },
+    "halcyon_feather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:halcyon_feather"
+          }
+        ]
+      }
+    },
+    "storm_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:storm_pearl"
+          }
+        ]
+      }
+    }
+  },
+  "rewards": {
+    "experience": 1000,
+    "loot": [
+      "atlas:advancement/all_specialties"
+    ]
+  }
+}

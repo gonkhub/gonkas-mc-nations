@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/first_region",
+  "display": {
+    "icon": {
+      "id": "minecraft:map"
+    },
+    "title": {
+      "text": "Uncharted Waters"
+    },
+    "description": {
+      "text": "Be the first to sail into a sea"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100,
+    "loot": [
+      "atlas:advancement/first_sea"
+    ]
+  }
+}

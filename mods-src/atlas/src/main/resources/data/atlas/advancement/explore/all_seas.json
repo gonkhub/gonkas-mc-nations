@@ -1,0 +1,86 @@
+{
+  "parent": "atlas:explore/open_water",
+  "display": {
+    "icon": {
+      "id": "minecraft:nautilus_shell"
+    },
+    "title": {
+      "text": "Seven Seas and Then Some"
+    },
+    "description": {
+      "text": "Sail into every kind of sea"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "quiet": {
+      "trigger": "minecraft:impossible"
+    },
+    "fishing_banks": {
+      "trigger": "minecraft:impossible"
+    },
+    "trade_winds": {
+      "trigger": "minecraft:impossible"
+    },
+    "fog_sea": {
+      "trigger": "minecraft:impossible"
+    },
+    "clear_sea": {
+      "trigger": "minecraft:impossible"
+    },
+    "choppy": {
+      "trigger": "minecraft:impossible"
+    },
+    "cold_sea": {
+      "trigger": "minecraft:impossible"
+    },
+    "squall": {
+      "trigger": "minecraft:impossible"
+    },
+    "glowing": {
+      "trigger": "minecraft:impossible"
+    },
+    "dolphin": {
+      "trigger": "minecraft:impossible"
+    },
+    "drowned": {
+      "trigger": "minecraft:impossible"
+    },
+    "frozen": {
+      "trigger": "minecraft:impossible"
+    },
+    "treasure": {
+      "trigger": "minecraft:impossible"
+    },
+    "witchwater": {
+      "trigger": "minecraft:impossible"
+    },
+    "deeplings": {
+      "trigger": "minecraft:impossible"
+    },
+    "deep_ones": {
+      "trigger": "minecraft:impossible"
+    },
+    "abyss": {
+      "trigger": "minecraft:impossible"
+    },
+    "coral": {
+      "trigger": "minecraft:impossible"
+    },
+    "halcyon": {
+      "trigger": "minecraft:impossible"
+    },
+    "maelstrom": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 1000,
+    "loot": [
+      "atlas:advancement/all_seas"
+    ]
+  }
+}

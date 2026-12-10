@@ -1,0 +1,119 @@
+{
+  "parent": "atlas:explore/named_place",
+  "display": {
+    "icon": {
+      "id": "minecraft:writable_book"
+    },
+    "title": {
+      "text": "Gazetteer"
+    },
+    "description": {
+      "text": "Set foot in every kind of named region"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "great_desert": {
+      "trigger": "minecraft:impossible"
+    },
+    "red_mesa": {
+      "trigger": "minecraft:impossible"
+    },
+    "endless_taiga": {
+      "trigger": "minecraft:impossible"
+    },
+    "drowned_coast": {
+      "trigger": "minecraft:impossible"
+    },
+    "bamboo_wilds": {
+      "trigger": "minecraft:impossible"
+    },
+    "golden_meadows": {
+      "trigger": "minecraft:impossible"
+    },
+    "mushroom_lowlands": {
+      "trigger": "minecraft:impossible"
+    },
+    "frozen_wastes": {
+      "trigger": "minecraft:impossible"
+    },
+    "cherry_court": {
+      "trigger": "minecraft:impossible"
+    },
+    "ashlands": {
+      "trigger": "minecraft:impossible"
+    },
+    "witchwater_bog": {
+      "trigger": "minecraft:impossible"
+    },
+    "glass_coast": {
+      "trigger": "minecraft:impossible"
+    },
+    "redwood_giants": {
+      "trigger": "minecraft:impossible"
+    },
+    "hot_springs": {
+      "trigger": "minecraft:impossible"
+    },
+    "vineyard_hills": {
+      "trigger": "minecraft:impossible"
+    },
+    "rootworld": {
+      "trigger": "minecraft:impossible"
+    },
+    "ghost_orchard": {
+      "trigger": "minecraft:impossible"
+    },
+    "big_pumpkin": {
+      "trigger": "minecraft:impossible"
+    },
+    "the_overgrowth": {
+      "trigger": "minecraft:impossible"
+    },
+    "bone_fields": {
+      "trigger": "minecraft:impossible"
+    },
+    "slime_shire": {
+      "trigger": "minecraft:impossible"
+    },
+    "thunder_steppe": {
+      "trigger": "minecraft:impossible"
+    },
+    "llama_kingdom": {
+      "trigger": "minecraft:impossible"
+    },
+    "sheep_storm": {
+      "trigger": "minecraft:impossible"
+    },
+    "wrong_dimension": {
+      "trigger": "minecraft:impossible"
+    },
+    "inverted_ocean": {
+      "trigger": "minecraft:impossible"
+    },
+    "cake_plateau": {
+      "trigger": "minecraft:impossible"
+    },
+    "lost_world": {
+      "trigger": "minecraft:impossible"
+    },
+    "tainted_lands": {
+      "trigger": "minecraft:impossible"
+    },
+    "toxic_barrens": {
+      "trigger": "minecraft:impossible"
+    },
+    "magnetic_highlands": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 1000,
+    "loot": [
+      "atlas:advancement/gazetteer"
+    ]
+  }
+}

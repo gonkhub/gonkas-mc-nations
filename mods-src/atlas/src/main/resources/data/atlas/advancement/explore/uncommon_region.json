@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/named_place",
+  "display": {
+    "icon": {
+      "id": "atlas:everfrost"
+    },
+    "title": {
+      "text": "Off the Beaten Path"
+    },
+    "description": {
+      "text": "Set foot in an uncommon region"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100,
+    "loot": [
+      "atlas:advancement/uncommon_region"
+    ]
+  }
+}

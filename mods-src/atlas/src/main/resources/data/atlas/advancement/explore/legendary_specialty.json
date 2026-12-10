@@ -1,0 +1,126 @@
+{
+  "parent": "atlas:explore/specialty",
+  "display": {
+    "icon": {
+      "id": "atlas:halcyon_feather"
+    },
+    "title": {
+      "text": "Priceless"
+    },
+    "description": {
+      "text": "Hold a specialty from a legendary region or sea"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "void_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:void_pearl"
+          }
+        ]
+      }
+    },
+    "land_coral": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:land_coral"
+          }
+        ]
+      }
+    },
+    "plateau_sugar": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:plateau_sugar"
+          }
+        ]
+      }
+    },
+    "primeval_amber": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:primeval_amber"
+          }
+        ]
+      }
+    },
+    "cleansed_taint": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:cleansed_taint"
+          }
+        ]
+      }
+    },
+    "barrens_glass": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:barrens_glass"
+          }
+        ]
+      }
+    },
+    "lodestone_heart": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:lodestone_heart"
+          }
+        ]
+      }
+    },
+    "halcyon_feather": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:halcyon_feather"
+          }
+        ]
+      }
+    },
+    "storm_pearl": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": "atlas:storm_pearl"
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "void_pearl",
+      "land_coral",
+      "plateau_sugar",
+      "primeval_amber",
+      "cleansed_taint",
+      "barrens_glass",
+      "lodestone_heart",
+      "halcyon_feather",
+      "storm_pearl"
+    ]
+  ],
+  "rewards": {
+    "experience": 300
+  }
+}

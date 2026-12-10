@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/rare_region",
+  "display": {
+    "icon": {
+      "id": "atlas:lodestone_heart"
+    },
+    "title": {
+      "text": "It Was Real After All"
+    },
+    "description": {
+      "text": "Set foot in a legendary region"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 500,
+    "loot": [
+      "atlas:advancement/legendary_region"
+    ]
+  }
+}

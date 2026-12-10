@@ -1,0 +1,29 @@
+{
+  "parent": "atlas:explore/first_region",
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_sign"
+    },
+    "title": {
+      "text": "Namer of Lands"
+    },
+    "description": {
+      "text": "Be the first to set foot on a continent"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 200,
+    "loot": [
+      "atlas:advancement/first_continent"
+    ]
+  }
+}

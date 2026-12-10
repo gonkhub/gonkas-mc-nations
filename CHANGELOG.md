@@ -17,7 +17,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Discovery advancements.** A new Atlas tab on the advancements screen, 22 in all: setting foot in named regions by rarity, reaching other continents and the frontier, sailing rarer seas, going down into a trench, finding regional specialties, and being the first to set foot somewhere. Most pay out once in experience and a few items. Anyone who already found a region, continent or sea first gets that advancement on their next login; places visited before this update count when you next walk or sail into them.
 
 
 ## 0.24.0 - 2026-12-09
