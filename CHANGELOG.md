@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.24.0 - 2026-12-09
+
 - **Builders no longer get stuck on the Florist or the Chicken Herder.** In the Minecolonies
   Original style, a builder handed a level 1 Florist or Chicken Herder stopped with an error
   and was paused, then the next builder took the order and stopped too, until nothing in the
