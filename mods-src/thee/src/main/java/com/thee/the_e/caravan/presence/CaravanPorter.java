@@ -135,6 +135,18 @@ public class CaravanPorter extends PathfinderMob {
         return InteractionResult.CONSUME;
     }
 
+    // NOTHING ON THE ROAD HURTS A PORTER (thee 1.62.0, #103; user, 2026-12-09: "caravans
+    // shouldn't get sacked and destroyed, just get rid of that"). No player, mob, fall or fire
+    // takes a shipment any more; only damage that ignores invulnerability (/kill, the void)
+    // still lands, so an operator can clear a stuck one.
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!source.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        return super.hurt(source, amount);
+    }
+
     // Killed on the road. The record decides what that means; this only reports it.
     @Override
     public void die(DamageSource cause) {

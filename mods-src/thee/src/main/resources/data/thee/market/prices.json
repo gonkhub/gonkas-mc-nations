@@ -96,8 +96,8 @@
   },
   "_comment_economy": "MONEY SHELVED (thee 1.47.0, #11). enabled=false (default): every colony trades free with every colony it can reach (no price, freight, toll or treasury check), coin trade with colonies and the Mechanical Broker are off, and nations are cosmetic (no leases, pooled research or seat-leader rights). The Sculk is unchanged. Set true to bring every money and nation path back exactly as it was.",
   "_comment_economy_150": "MONEY IS BACK (thee 1.50.0, gonkhub/gonkas-mc-nations#32), NATIONS ARE NOT. enabled=true runs treasuries and paid trade again; nations=false keeps nation membership cosmetic as #11 left it (no free trade inside a nation, no leases, no seat rights). Money in: founding_grant once per colony with a caravan station (existing colonies included), and mint_fraction of the goods price paid to the seller as NEW money whenever a shipment reaches a buyer whose colony asked for it, at most mint_daily_cap per seller per game day. Money out: market_fee of every goods payment is credited to nobody. transit_fee is what each colony a routed sale passes through earns, paid by the buyer up front (a transfer, not a mint).",
-  "_comment_caravan_travel": "thee 1.50.0 (#32): losses on the road made rare at the user's request. 0.1% per 1,000 blocks, never more than 2%, halved for a mounted caravan. A porter a player or mob actually kills is still lost whatever the roll said.",
-  "caravan_travel": { "loss_chance_per_thousand_blocks": 0.001, "max_loss_chance": 0.02 },
+  "_comment_caravan_travel": "thee 1.62.0 (#103): no losses on the road at all, at the user's request - both figures are zero, and a porter cannot be hurt. Raise them to bring road losses back.",
+  "caravan_travel": { "loss_chance_per_thousand_blocks": 0.0, "max_loss_chance": 0.0 },
   "economy": {
     "enabled": true,
     "nations": false,

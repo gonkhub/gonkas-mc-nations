@@ -17,6 +17,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Trade is safe on the road.** Caravans are no longer lost on the way, and a caravan's porter
+  can no longer be hurt or killed for its cargo. Colony boats were already safe. (thee 1.62.0)
+- `/nation info` no longer lists leases and member benefits while those are switched off.
 - **Order goods from the world map.** Stand inside a colony you help run, open the map and
   click any colony to see what it sells. Click one of its goods, type how many, and Order: the
   order goes to the colony you are standing in, the same as one placed at its caravan station.

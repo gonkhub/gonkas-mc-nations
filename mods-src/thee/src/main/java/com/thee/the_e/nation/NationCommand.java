@@ -297,8 +297,16 @@ public final class NationCommand {
 
         // WHAT MEMBERSHIP IS WORTH, said where a colony owner deciding whether to accept an
         // invite will look. Money flows to the nation as payment for services, not tribute.
+        // Only while nations do anything (economy.nations): with it off a nation is a name, a
+        // colour and a border, and listing leases nobody can buy was a promise not kept.
+        if (!com.thee.the_e.market.Economy.nationsMechanical()) {
+            source.sendSuccess(() -> Component.literal(
+                    "  a nation is a name, a colour and a border on the map for now;"
+                            + " leases and member benefits are switched off"), false);
+        }
         final com.thee.the_e.market.MarketConfig.Nations econ =
                 com.thee.the_e.market.MarketData.config().nations();
+        if (com.thee.the_e.market.Economy.nationsMechanical()) {
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "  member colonies may lease: soldiers %s spurs, research %s spurs"
                         + "  (/nation lease defence|research <colony>)",
@@ -308,6 +316,7 @@ public final class NationCommand {
                 "  no bridge toll on caravans routed between its colonies;"
                         + " its founder and capital's owner hold the \"Empire\" build rank"
                         + " in member colonies (no command over guards or permissions)"), false);
+        }
 
         int pending = 0;
         for (MembershipInvite invite : data.invites()) {
