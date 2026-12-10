@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Builders no longer get stuck on the Florist or the Chicken Herder.** In the Minecolonies
+  Original style, a builder handed a level 1 Florist or Chicken Herder stopped with an error
+  and was paused, then the next builder took the order and stopped too, until nothing in the
+  colony got built. Those two blueprints are read correctly now, and a build order already
+  stuck this way carries on by itself. (omnifix 1.16.1)
 - **Regional specialties.** Every themed region (the Great Desert, the Glass Coast, the Lost
   World and the rest) and every rarer kind of sea now has one good of its own, found nowhere
   else: Desert Glass, Coast Crystal, Storm Pearls from a Maelstrom, 44 in all. You come by a

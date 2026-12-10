@@ -15,6 +15,7 @@
     "MinecoloniesInertWarehouseMixin",
     "MinecoloniesInertWarehouseCountMixin",
     "MinecoloniesInertWarehouseScanMixin",
+    "MinecoloniesFrameBoundsMixin",
     "CreateContraptionCollisionGuardMixin",
     "ThaumChampionScaleMixin",
     "ThaumWarriorChampionScaleMixin",

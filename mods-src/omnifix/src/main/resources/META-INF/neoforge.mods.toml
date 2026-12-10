@@ -5,7 +5,7 @@ issueTrackerURL="https://github.com/LopyLuna/Create-Dreams-and-Desires/issues"
 
 [[mods]]
 modId="omnifix"
-version="1.16.0"
+version="1.16.1"
 displayName="OmniFix"
 authors="gonk"
 description='''
@@ -38,6 +38,9 @@ Compatibility patches for the gonk server pack.
 - Stops a ship moving into new terrain, and Crabber's Delight fishing spots and Tide's fishing
   info scan near a fast-moving player, from freezing the server while that terrain generates
   (1.16.0).
+- Stops builders throwing an error and being paused on the two MineColonies blueprints whose
+  frame markers lie outside the building: the Original style's level 1 Florist and Chicken
+  Herder (1.16.1).
 
 The Apokinetics Kinetic Pylon patches and the "is fully charged" gem filter were cut in 1.3.0,
 when the nations pack dropped Apokinetics. See cut/apokinetics/ in the source.
