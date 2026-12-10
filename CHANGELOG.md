@@ -18,6 +18,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 ## Unreleased
 
 - **Discovery advancements.** A new Atlas tab on the advancements screen, 22 in all: setting foot in named regions by rarity, reaching other continents and the frontier, sailing rarer seas, going down into a trench, finding regional specialties, and being the first to set foot somewhere. Most pay out once in experience and a few items. Anyone who already found a region, continent or sea first gets that advancement on their next login; places visited before this update count when you next walk or sail into them.
+- **Far seas are stranger.** Seas 30,000 blocks or more from where the world began roll uncommon, rare and legendary sea types more often, and more so at 60,000 and 100,000. Seas anyone has already sailed keep the type they have.
+- **Two new region traits on undiscovered land.** Oil Country has far more oil deposits underground. Sun-scorched, on hot frontier land, sets you alight in daytime sun without a helmet and gives Create boilers two free levels of heat. Continents anyone has already reached do not change.
 
 
 ## 0.24.0 - 2026-12-09

@@ -86,12 +86,60 @@ final class ExplorerSelfTest {
                 }
             }
             out.add(check("every grant names a real criterion " + bad, bad.isEmpty()));
+            frontierSeas(out, g, seas);
+            finishUp(out, rolls);
             out.add(check("travel reaches other continents, named regions and other seas",
                     seen.contains("new_shores") && seen.contains("named_place") && seen.contains("open_water")));
         } catch (RuntimeException e) {
             out.add("FAIL  discovery advancements exception: " + e);
         }
         return out;
+    }
+
+    // Frontier seas (#107): seas past 100,000 blocks roll rare and legendary types far more often
+    // than seas inside 30,000, and each belongs to the tier its distance says.
+    private static void frontierSeas(List<String> out, AtlasGeometry g, SeaRolls seas) {
+        final int[] rare = new int[2];
+        final int[] count = new int[2];
+        boolean tiers = true;
+        for (int i = -70; i <= 70; i++) {
+            for (int j = -70; j <= 70; j++) {
+                final double[] a = g.seaAnchor(i, j);
+                final AtlasGeometry.Sea sea = g.sea(a[0], a[1], g.sample(a[0], a[1]));
+                if (sea == null || sea.home() || sea.i() != i || sea.j() != j
+                        || seas.book().indexOf(i, j) != seas.book().current()) {
+                    continue;
+                }
+                final double d = Math.hypot(a[0], a[1]);
+                final SeaRolls.Frontier f = seas.frontier(sea);
+                tiers &= d < 30000 ? f == null : f != null && d >= f.from();
+                final int k = d < 30000 ? 0 : d >= 100000 ? 1 : -1;
+                if (k >= 0) {
+                    count[k]++;
+                    final String tier = seas.roll(sea).type().tier();
+                    if (tier.equals("rare") || tier.equals("legendary")) {
+                        rare[k]++;
+                    }
+                }
+            }
+        }
+        out.add(check("every sea is in the frontier tier its distance gives", tiers));
+        out.add(check("seas past 100,000 blocks roll rare types far more often (" + rare[1] + " of " + count[1]
+                + ") than seas inside 30,000 (" + rare[0] + " of " + count[0] + ")",
+                count[0] >= 10 && count[1] >= 20 && rare[1] * (long) count[0] >= 2L * rare[0] * count[1]
+                        && rare[1] * 4 >= count[1]));
+    }
+
+    // Oil Country and the Scorching Sun are rolled by a trait each (#107).
+    private static void finishUp(List<String> out, RegionRolls rolls) {
+        boolean oil = false;
+        boolean sun = false;
+        for (RegionPresets.Trait t : rolls.presets().traits()) {
+            oil |= t.effects().boons().contains("oil_country") && !t.effects().features().isEmpty();
+            sun |= t.effects().hazards().contains("scorching") && t.frontier() >= 1;
+        }
+        out.add(check("a trait rolls Oil Country with its oil deposits", oil));
+        out.add(check("a frontier trait rolls the Scorching Sun", sun));
     }
 
     private static void vet(ServerLevel level, List<Explorer.Grant> grants, List<String> bad, Set<String> seen) {

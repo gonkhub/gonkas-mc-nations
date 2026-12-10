@@ -131,7 +131,11 @@ public final class WorldgenHooks {
         final RegionRolls rolls = RegionRolls.build(seed, placed::containsKey, configured::containsKey, book);
         // Seas (#58): their own freeze book, their climate read from the overworld once it exists.
         final SeaBook seaBook = SeaBook.open(server, geometry, SeaRolls.currentText());
-        final SeaRolls seas = SeaRolls.build(seed, (i, j) -> SeaClimate.band(server, geometry, i, j), seaBook);
+        final SeaRolls seas = SeaRolls.build(seed, (i, j) -> SeaClimate.band(server, geometry, i, j),
+                (i, j) -> {
+                    final double[] at = geometry.seaAnchor(i, j);
+                    return Math.hypot(at[0], at[1]);
+                }, seaBook);
         // Sea depth (#59): seas explored before depth existed keep their floor.
         final com.gonk.atlas.roll.DepthBook depth = AtlasConfig.SEA_DEPTH.get()
                 ? com.gonk.atlas.roll.DepthBook.open(server, geometry) : null;

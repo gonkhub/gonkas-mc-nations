@@ -38,6 +38,10 @@ import net.neoforged.fml.loading.FMLPaths;
 //
 // THE ROLL. Stream 24 on the sea's cell: a tier by the tier weights (only tiers with a type the
 // sea's climate allows), then a type in the tier by weight.
+//
+// FRONTIER SEAS (#107). As a far continent rolls rarer regions, a far sea rolls rarer types: the
+// file's "frontier" list gives tier weights from a distance out (the sea's seed point from the
+// world's origin), the farthest entry reached winning. Only the tier weights change.
 public final class SeaRolls {
     public record SeaType(String id, String name, String tier, int weight, Set<String> climate, List<String> nouns,
             Effects effects) {
@@ -50,24 +54,50 @@ public final class SeaRolls {
     public static final SeaType HOME = new SeaType("home", "Home Waters", "", 0, Set.of(),
             List.of("Sea", "Waters", "Bay"), Effects.NONE);
 
+    // Blocks from the world's origin to the sea at cell (i, j).
+    public interface Distance {
+        double of(int i, int j);
+    }
+
+    public record Frontier(String name, double from, Map<String, Integer> tiers) {
+    }
+
     private static final String FILE = "atlas-seas.json";
     private static final String DEFAULTS = "/atlas/sea_presets.json";
 
     private final long seed;
     private final IntBinaryOperator temperature;
     private final Map<String, Integer> tierWeights = new LinkedHashMap<>();
+    private final List<Frontier> frontier;
+    private final Distance distance;
     private final List<SeaType> types;
     private final ConcurrentHashMap<Long, Roll> cache = new ConcurrentHashMap<>();
     private volatile SeaBook book;
     private volatile SeaRolls[] versions;
 
-    private SeaRolls(long seed, IntBinaryOperator temperature, String text) {
+    private SeaRolls(long seed, IntBinaryOperator temperature, Distance distance, String text) {
         this.seed = seed;
         this.temperature = temperature;
+        this.distance = distance;
         final JsonObject root = JsonParser.parseString(text).getAsJsonObject();
         if (root.get("tiers") instanceof JsonObject t) {
             t.entrySet().forEach(e -> tierWeights.put(e.getKey(), e.getValue().getAsInt()));
         }
+        final List<Frontier> fl = new ArrayList<>();
+        if (root.get("frontier") instanceof JsonArray arr) {
+            for (JsonElement e : arr) {
+                try {
+                    final JsonObject o = e.getAsJsonObject();
+                    final Map<String, Integer> tiers = new LinkedHashMap<>();
+                    o.getAsJsonObject("tiers").entrySet().forEach(x -> tiers.put(x.getKey(), x.getValue().getAsInt()));
+                    fl.add(new Frontier(o.get("name").getAsString(), o.get("from").getAsDouble(), tiers));
+                } catch (RuntimeException ex) {
+                    Atlas.LOGGER.warn("[atlas] bad frontier sea tier {} - ignored ({})", e, ex.toString());
+                }
+            }
+        }
+        fl.sort(java.util.Comparator.comparingDouble(Frontier::from));
+        this.frontier = List.copyOf(fl);
         final List<SeaType> list = new ArrayList<>();
         if (root.get("types") instanceof JsonArray arr) {
             for (JsonElement e : arr) {
@@ -105,11 +135,11 @@ public final class SeaRolls {
     }
 
     // The current file's rolls, with every older version in the book behind them.
-    public static SeaRolls build(long seed, IntBinaryOperator temperature, SeaBook book) {
+    public static SeaRolls build(long seed, IntBinaryOperator temperature, Distance distance, SeaBook book) {
         final List<String> texts = book.texts();
         final SeaRolls[] all = new SeaRolls[texts.size()];
         for (int k = 0; k < texts.size(); k++) {
-            all[k] = new SeaRolls(seed, temperature, texts.get(k));
+            all[k] = new SeaRolls(seed, temperature, distance, texts.get(k));
         }
         final SeaRolls top = all[book.current()];
         top.book = book;
@@ -149,6 +179,26 @@ public final class SeaRolls {
         return r;
     }
 
+    // The frontier tier a sea belongs to under these rules, null for the nearer seas.
+    public Frontier frontier(AtlasGeometry.Sea sea) {
+        if (frontier.isEmpty() || sea.home()) {
+            return null;
+        }
+        final double d = distance.of(sea.i(), sea.j());
+        Frontier at = null;
+        for (Frontier f : frontier) {
+            if (d >= f.from()) {
+                at = f;
+            }
+        }
+        return at;
+    }
+
+    // A tier's weight for a sea: its frontier tier's, where that names the tier.
+    private int weight(Frontier at, String tier, int base) {
+        return Math.max(0, at == null ? base : at.tiers().getOrDefault(tier, base));
+    }
+
     private Roll compute(AtlasGeometry.Sea sea, int band) {
         final int t = band < 0 ? 2 : band;
         final Map<String, List<SeaType>> byTier = new LinkedHashMap<>();
@@ -159,10 +209,11 @@ public final class SeaRolls {
             }
         }
         final Hash.Seq rng = new Hash.Seq(Hash.of(seed, 24, sea.i(), sea.j()));
+        final Frontier far = frontier(sea);
         int total = 0;
         for (Map.Entry<String, Integer> e : tierWeights.entrySet()) {
             if (byTier.containsKey(e.getKey())) {
-                total += Math.max(0, e.getValue());
+                total += weight(far, e.getKey(), e.getValue());
             }
         }
         if (total <= 0) {
@@ -174,7 +225,7 @@ public final class SeaRolls {
             if (!byTier.containsKey(e.getKey())) {
                 continue;
             }
-            r -= Math.max(0, e.getValue());
+            r -= weight(far, e.getKey(), e.getValue());
             if (r < 0) {
                 tier = e.getKey();
                 break;

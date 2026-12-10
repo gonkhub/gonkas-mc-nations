@@ -38,6 +38,8 @@
     {"id": "infested", "name": "Infested", "weight": 4, "hazards": ["infested"]},
     {"id": "uneasy", "name": "Uneasy", "weight": 4, "hazards": ["tremors"]},
     {"id": "arcane", "name": "Arcane", "weight": 4, "boons": ["ley_convergence"], "features": ["thaumaturge:nodes_wild%30"]},
+    {"id": "oil_country", "name": "Oil Country", "weight": 4, "boons": ["oil_country"], "features": ["tfmg:oil_deposit*4"]},
+    {"id": "sunscorched", "name": "Sun-scorched", "weight": 4, "frontier": 1, "climate": ["hot"], "hazards": ["scorching"], "boons": ["geothermal_2"]},
     {"id": "blessed", "name": "Blessed", "weight": 4, "frontier": 1, "monsterCap": 0.7, "boons": ["hallowed_ground", "fertile_soil", "rich_pasture"]},
     {"id": "cursed", "name": "Cursed", "weight": 4, "frontier": 1, "monsterCap": 1.4, "danger": 3, "champions": 1.6, "hazards": ["gloom", "unending_dusk"], "boons": ["proving_grounds"]},
     {"id": "shattered", "name": "Shattered", "weight": 4, "frontier": 2, "hazards": ["tremors", "rockfall"], "boons": ["brittle_stone"]},

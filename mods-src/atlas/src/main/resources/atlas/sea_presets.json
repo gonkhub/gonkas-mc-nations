@@ -6,6 +6,12 @@
     "rare": 10,
     "legendary": 2
   },
+  "_frontier": "Frontier seas (#107): a sea at least `from` blocks from the world's origin rolls its tier by the farthest entry it reaches; nearer seas use the weights above. Keep each set adding up to the same total as `tiers`, so nearer seas roll as they always did.",
+  "frontier": [
+    {"name": "Far Seas", "from": 30000, "tiers": {"common": 45, "uncommon": 33, "rare": 18, "legendary": 4}},
+    {"name": "Wild Seas", "from": 60000, "tiers": {"common": 30, "uncommon": 34, "rare": 28, "legendary": 8}},
+    {"name": "Edge Seas", "from": 100000, "tiers": {"common": 18, "uncommon": 32, "rare": 36, "legendary": 14}}
+  ],
   "types": [
     {"id": "quiet", "name": "Quiet Waters", "tier": "common", "weight": 6, "nouns": ["Sea", "Waters", "Reach"]},
     {"id": "fishing_banks", "name": "Fishing Banks", "tier": "common", "weight": 8, "nouns": ["Banks", "Shoals"],
