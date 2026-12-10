@@ -21,7 +21,7 @@ import net.minecraft.world.item.SpawnEggItem;
 //   header     region name (editable by its discoverer, #18), continent, who discovered it, a
 //              close box
 //   lines      enemy levels, traits, hazards and boons (#40-#42); hovering one explains it
-//   sections   Stone & ores, Plants, Trees, Monsters, Animals - each labelled, each a row (or
+//   sections   Specialty (#104), Stone & ores, Plants, Trees, Monsters, Animals - each labelled, each a row (or
 //              rows) of icons. Mobs are drawn as themselves (MobPortraits), falling back to the
 //              spawn egg, then to a "?" slot. Abundant entries keep the green frame.
 //   footer     the legend for that frame
@@ -143,6 +143,9 @@ final class RegionTab {
         int contentW = Math.max(ITEMS_PER_ROW * ITEM_STRIDE, MOBS_PER_ROW * MOB_STRIDE);
         for (Line l : lines) {
             contentW = Math.max(contentW, font.width(l.text));
+        }
+        for (Section s : sections) {
+            contentW = Math.max(contentW, font.width(s.label));
         }
         final boolean mine = NameEdit.mine(info, false);
         final String finderText = NameEdit.finderText(info.regionFinder(), mine);
@@ -278,6 +281,15 @@ final class RegionTab {
 
     private static List<Section> sections(RegionInfo info) {
         final List<Section> out = new ArrayList<>();
+        // The place's specialty (#104), worked out here from the preset or sea type name the card
+        // already carries, so the packet is unchanged.
+        final com.gonk.atlas.content.Specialties.Def special =
+                com.gonk.atlas.content.Specialties.byName(info.sea(), info.preset());
+        if (special != null) {
+            final List<Entry> only = new ArrayList<>();
+            only.add(item(special.item().getId().toString(), false));
+            add(out, only.get(0) == null ? "Specialty" : "Specialty: " + only.get(0).name().getString(), only, false);
+        }
         final List<Entry> ores = new ArrayList<>();
         // The region's stone leads the ore row, never framed. Seas have no ores; their `stone` is
         // the seabed (#70), shown on its own row when the sea has one.

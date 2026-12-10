@@ -379,7 +379,14 @@ public final class StationLedger {
         if (set > 0) {
             return set;
         }
-        return neverExport.contains(item) ? 0 : autoExport(item);
+        if (neverExport.contains(item)) {
+            return 0;
+        }
+        // A luxury (#104): everything above what the colony keeps for its own citizens.
+        if (Luxuries.is(item)) {
+            return Math.max(0, count(item) - Luxuries.KEEP);
+        }
+        return autoExport(item);
     }
 
     // ---- never export (thee 1.51.0, #33) ----------------------------------------------
@@ -525,6 +532,10 @@ public final class StationLedger {
     // How much of an item this station keeps in its ledger: what it holds for export plus what it
     // is fetching for sisters. Everything above this is handed back to the colony.
     public int keep(Item item) {
+        // Luxuries are used at the station (#104): none of them goes on to the Warehouse.
+        if (Luxuries.is(item)) {
+            return Math.max(count(item), fetching(item));
+        }
         return exportTarget(item) + fetching(item);
     }
 

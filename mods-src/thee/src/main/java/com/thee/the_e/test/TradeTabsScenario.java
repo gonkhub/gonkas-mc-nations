@@ -113,6 +113,34 @@ final class TradeTabsScenario {
         la.setQuota(granite, 0);
         la.setNeverExport(granite, false);
 
+        // ---- luxury goods (#104) ----
+        report.check("no luxuries is plain contentment", com.thee.the_e.stock.Luxuries.factor(0) == 1.0D, "");
+        report.check("every kind in stock adds the same",
+                Math.abs(com.thee.the_e.stock.Luxuries.factor(4) - 1.5D) < 1.0E-9, "");
+        report.check("and kinds past the full set add nothing more",
+                com.thee.the_e.stock.Luxuries.factor(40) == com.thee.the_e.stock.Luxuries.MAX_FACTOR, "");
+        report.equal("a small colony uses one of each a day", 1, com.thee.the_e.stock.Luxuries.dailyUse(3));
+        report.equal("sixty citizens use three", 3, com.thee.the_e.stock.Luxuries.dailyUse(60));
+        final List<Item> luxuries = com.thee.the_e.stock.Luxuries.all();
+        if (!luxuries.isEmpty()) {
+            final Item pearl = luxuries.get(0);
+            report.check("a luxury has the luxury price",
+                    com.thee.the_e.market.MarketData.baseFor(pearl) == com.thee.the_e.stock.Luxuries.BASE_PRICE,
+                    "base=" + com.thee.the_e.market.MarketData.baseFor(pearl));
+            report.check("a colony with a station wants every kind",
+                    com.thee.the_e.stock.Luxuries.wants(la).size() == luxuries.size(), "");
+            data.stock(a).deposit(pearl, 20);
+            report.equal("a colony keeps eight and sells the rest", 12, la.exportTarget(pearl));
+            report.equal("and none of it goes to the Warehouse", 20, la.keep(pearl));
+            report.equal("one kind in stock", 1, com.thee.the_e.stock.Luxuries.kinds(la));
+            report.check("the kind it has enough of is no longer wanted",
+                    com.thee.the_e.stock.Luxuries.wants(la).size() == luxuries.size() - 1, "");
+            report.equal("a day uses up one from a small colony", 1,
+                    com.thee.the_e.stock.Luxuries.consume(la, 4));
+            data.stock(a).withdraw(pearl, 19);
+            report.equal("and the shelf is clear again", 0, la.count(pearl));
+        }
+
         // ---- Network ----
         final List<TradeReport.NetworkRow> network = TradeReport.network(server, data, c);
         TradeReport.NetworkRow toA = null;

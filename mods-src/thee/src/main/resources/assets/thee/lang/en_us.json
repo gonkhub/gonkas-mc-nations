@@ -154,6 +154,8 @@
   "com.thee.trade.order.state.fetching": "%s is fetching it from its Warehouse",
   "com.thee.trade.order.state.cannot_afford": "Not enough colony money",
   "com.thee.trade.order.state.over_cap": "Over your max price",
+  "com.minecolonies.coremod.gui.townhall.happiness.luxuries": "Luxury Goods",
+  "com.minecolonies.coremod.gui.townhall.happiness.desc.luxuries": "Increases happiness for every different luxury good in stock at the Caravan Station, up to eight kinds.",
   "com.thee.trade.order.state.nobody": "Nobody you can reach has any",
   "com.thee.job.station_hand": "Station Hand",
   "thee:station_hand.job.desc": "The Station Hand works the train platform beside the Caravan Station: it carries arriving cargo into the station and outgoing goods out to the platform for the next train.",

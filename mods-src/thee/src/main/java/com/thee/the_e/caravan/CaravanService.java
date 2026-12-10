@@ -1454,7 +1454,9 @@ public final class CaravanService {
             // cobblestone still gets it. Not applied to a crew walking home (mountRoom >= 0): it
             // is going anyway, and a few goods on its back cost no extra trip.
             // A player's order was placed on purpose for that amount: no wait (1.51.1).
+            // Nor a luxury (#104): a colony only ever wants a handful.
             if (amount < config.minLoad() && mountRoom < 0
+                    && !com.thee.the_e.stock.Luxuries.is(item)
                     && !OrderBook.hasOrder(SettlementData.get(server), to, item)) {
                 final long now = server.overworld().getGameTime();
                 final long since = TradeNetworkData.get(server).waitingSince(to.id(), item, now);

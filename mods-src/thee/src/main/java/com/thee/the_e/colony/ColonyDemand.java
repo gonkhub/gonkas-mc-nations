@@ -98,10 +98,16 @@ public final class ColonyDemand {
     public static java.util.List<ColonyIntegration.Want> wants(MinecraftServer server, Settlement settlement) {
         final java.util.List<ColonyIntegration.Want> requests = colonyWants(server, settlement);
         final StationLedger ledger = SettlementData.get(server).ledgerForSettlement(settlement.id());
-        if (ledger == null || ledger.orders().isEmpty()) {
+        if (ledger == null) {
+            return requests;
+        }
+        // Luxuries the colony is short of (#104), wanted like anything else it asks for.
+        final java.util.List<ColonyIntegration.Want> luxuries = com.thee.the_e.stock.Luxuries.wants(ledger);
+        if (ledger.orders().isEmpty() && luxuries.isEmpty()) {
             return requests;
         }
         final java.util.List<ColonyIntegration.Want> all = new java.util.ArrayList<>(requests);
+        all.addAll(luxuries);
         for (com.thee.the_e.stock.StationOrder order : ledger.orders()) {
             final Item item = order.item();
             all.add(new ColonyIntegration.Want(item, stack -> stack.is(item), order.remaining()));

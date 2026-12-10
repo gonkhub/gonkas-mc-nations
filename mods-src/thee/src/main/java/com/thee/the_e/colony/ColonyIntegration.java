@@ -134,6 +134,14 @@ public final class ColonyIntegration {
     // Zero rather than an Optional, and that is deliberate: every caller multiplies by it or
     // floors it against a configured minimum, so "no colony" and "an empty colony" want the
     // same arithmetic. A settlement with no colony behind it genuinely has no population.
+    // Sets every citizen's "luxuries" happiness modifier (stock/Luxuries, #104). `factor` 1.0
+    // is content; `weight` 0 leaves the modifier in place counting for nothing.
+    public static void setLuxuryHappiness(@Nullable ColonyRef colony, double factor, double weight) {
+        if (isAvailable() && colony != null) {
+            ColonyBridge.setLuxuryHappiness(colony, factor, weight);
+        }
+    }
+
     public static int citizenCount(@Nullable ColonyRef colony) {
         if (!isAvailable() || colony == null) {
             return 0;

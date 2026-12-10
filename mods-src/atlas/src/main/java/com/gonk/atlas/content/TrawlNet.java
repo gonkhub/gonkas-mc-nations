@@ -40,7 +40,8 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 //                   a ship with many well-placed nets catches many times over
 //   catches         catchPerBlock per wet face per fresh block (x1.5 in a sea with fishing grounds), carried
 //                   over between seconds; each one rolls its category from the depth of the water
-//                   under the net (TrawlLoot), x2 treasure with treasure tides, x3 in a Maelstrom
+//                   under the net (TrawlLoot), x2 treasure with treasure tides, x3 in a Maelstrom.
+//                   In a sea type with a specialty, Specialties.TRAWL of catches are it instead (#104)
 //   one at a time   a net lands one catch, then nothing for catchCooldownSeconds (#82). What it
 //                   would have caught meanwhile is kept, up to one catch, so a faster boat
 //                   catches more often until it reaches one catch per cooldown and no further
@@ -159,7 +160,8 @@ public final class TrawlNet {
         double rate = l.catchPerBlock * (fx.hasBoon("fishing_grounds") ? 1.5 : 1.0)
                 * Math.min(wet, l.maxFaces);
         double treasure = fx.hasBoon("treasure_tides") ? 2.0 : 1.0;
-        if (maelstrom(at)) {
+        final String seaType = seaType(at);
+        if ("maelstrom".equals(seaType)) {
             treasure = 3.0;
         }
         t.carry += counted * rate;
@@ -183,9 +185,13 @@ public final class TrawlNet {
         final RandomSource rand = level.getRandom();
         int landed = 0;
         for (int i = 0; i < catches; i++) {
-            final String pool = dredge && rand.nextDouble() < l.dredgeShare ? "seabed"
-                    : TrawlLoot.CATEGORIES[l.category(tier, treasure, rand)];
-            final ItemStack stack = l.roll(pool, tier, level, at, rand);
+            // The sea's specialty (#104) takes the place of some catches in a sea that has one.
+            ItemStack stack = Specialties.trawl(seaType, rand);
+            if (stack.isEmpty()) {
+                final String pool = dredge && rand.nextDouble() < l.dredgeShare ? "seabed"
+                        : TrawlLoot.CATEGORIES[l.category(tier, treasure, rand)];
+                stack = l.roll(pool, tier, level, at, rand);
+            }
             if (stack.isEmpty()) {
                 continue;
             }
@@ -197,14 +203,15 @@ public final class TrawlNet {
         return landed;
     }
 
-    private static boolean maelstrom(BlockPos at) {
+    // The id of the sea type the net is in, null on land and the shelf.
+    private static String seaType(BlockPos at) {
         final AtlasGeometry g = WorldgenState.geometry();
         final SeaRolls seas = WorldgenState.seas();
         if (g == null || seas == null) {
-            return false;
+            return null;
         }
         final AtlasGeometry.Sea sea = g.sea(at.getX(), at.getZ());
-        return sea != null && "maelstrom".equals(seas.roll(sea).type().id());
+        return sea == null ? null : seas.roll(sea).type().id();
     }
 
     private static int wetFaces(ServerLevel level, java.util.List<Vec3> faces) {

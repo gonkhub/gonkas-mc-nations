@@ -47,6 +47,10 @@ public final class RegionTicker {
         long regionKey = Long.MIN_VALUE;
         Effects effects = Effects.NONE;
         String regionName = "";
+        // The specialty of the preset region or sea type the player is in (atlas 1.35.0, #104),
+        // null for none, and the stone the region rolled (null at sea and for plain stone).
+        com.gonk.atlas.content.Specialties.Def specialty;
+        net.minecraft.world.level.block.Block stone;
         int scorch;
         // Seconds in a row under trench pressure without a helmet (#59).
         int pressure;
@@ -78,6 +82,17 @@ public final class RegionTicker {
     public static String regionNameOf(ServerPlayer p) {
         final State s = STATES.get(p.getUUID());
         return s == null ? "" : s.regionName;
+    }
+
+    // What the place a player stands in yields (#104), as of the last once-a-second check.
+    public static com.gonk.atlas.content.Specialties.Def specialtyOf(ServerPlayer p) {
+        final State s = STATES.get(p.getUUID());
+        return s == null ? null : s.specialty;
+    }
+
+    public static net.minecraft.world.level.block.Block stoneOf(ServerPlayer p) {
+        final State s = STATES.get(p.getUUID());
+        return s == null ? null : s.stone;
     }
 
     public static void onTick(PlayerTickEvent.Post event) {
@@ -136,15 +151,24 @@ public final class RegionTicker {
         Effects effects = Effects.NONE;
         AtlasGeometry.Sample sample = null;
         AtlasGeometry.Sea sea = null;
+        com.gonk.atlas.content.Specialties.Def specialty = null;
+        net.minecraft.world.level.block.Block stone = null;
         if (g != null && rolls != null && level.dimension() == Level.OVERWORLD) {
             sample = g.sample(p.getX(), p.getZ());
             if (sample.plate() != null && sample.d() < 1.05) {
                 key = ((long) sample.plate().i() << 40) ^ ((long) sample.plate().j() << 8) ^ sample.region();
-                effects = rolls.roll(sample.plate(), sample.region()).effects();
+                final RegionRolls.Roll roll = rolls.roll(sample.plate(), sample.region());
+                effects = roll.effects();
+                if (roll.preset() != null) {
+                    specialty = com.gonk.atlas.content.Specialties.of(roll.preset().id());
+                    stone = roll.stone() == null ? null : roll.stone().block();
+                }
             } else if ((sea = g.sea(p.getX(), p.getZ(), sample)) != null && WorldgenState.seas() != null) {
                 // At sea (#58): the sea's roll, keyed apart from every region.
                 key = com.gonk.atlas.geo.Hash.of(0x5EA, sea.i(), sea.j());
-                effects = WorldgenState.seas().roll(sea).effects();
+                final com.gonk.atlas.roll.SeaRolls.Roll roll = WorldgenState.seas().roll(sea);
+                effects = roll.effects();
+                specialty = com.gonk.atlas.content.Specialties.ofSea(roll.type().id());
             }
         }
         if (key == s.regionKey) {
@@ -153,6 +177,8 @@ public final class RegionTicker {
         final Effects before = s.effects;
         s.regionKey = key;
         s.effects = effects;
+        s.specialty = specialty;
+        s.stone = stone;
         s.regionName = sample != null && sample.plate() != null && sample.d() < 1.05
                 ? RegionInfoService.info(p.server, sample.plate(), sample.region()).name()
                 : sea != null && WorldgenState.seas() != null ? RegionInfoService.sea(p.server, sea).name() : "";

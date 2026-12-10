@@ -249,6 +249,11 @@ public class theE {
                     event.getServer().overworld().getGameTime());
             // Passive settlement income, scaled by health and trade activity (§6.3).
             TreasuryService.tick(event.getServer());
+            // Luxury goods: used up at dawn, and the citizens' happiness set from how many kinds
+            // each colony has in stock (stock/Luxuries, #104).
+            com.thee.the_e.stock.Luxuries.tick(event.getServer(),
+                    com.thee.the_e.settlement.SettlementData.get(event.getServer()),
+                    event.getServer().overworld().getGameTime());
             // Nation territory on the web map, re-drawn on a timer rather than on nation
             // events — a colony claim grows as buildings are added and fires no command of
             // ours (com.thee.the_e.map.MapIntegration).

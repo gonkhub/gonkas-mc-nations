@@ -59,6 +59,15 @@ public final class Atlas {
         com.gonk.atlas.content.OceanContent.register(modBus);
         // What Deep Chitin makes besides hull blocks (#71).
         com.gonk.atlas.content.ChitinGear.register(modBus);
+        // Regional specialties (#104): one luxury item per region preset and rarer sea type.
+        com.gonk.atlas.content.Specialties.register(modBus);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                com.gonk.atlas.content.Specialties::onBreak);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                com.gonk.atlas.content.Specialties::onDeath);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.Specialties::onShear);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                com.gonk.atlas.content.Specialties::onFished);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onLevelTick);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrenchMaps::onLevelTick);

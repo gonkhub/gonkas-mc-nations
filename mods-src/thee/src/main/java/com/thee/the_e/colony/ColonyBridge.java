@@ -104,6 +104,23 @@ final class ColonyBridge {
     // By id, so it answers with no chunks loaded — which matters more than it did for the
     // bed count, because treasury and pricing run for every settlement on a timer whether
     // anyone is near it or not.
+    // A STATIC modifier with a STATIC supplier on purpose (#104): both are MineColonies' own
+    // types and save and load with the citizen through its own registry, so nothing of thee's
+    // has to be registered there and a world opened without thee still reads its citizens.
+    // addModifier replaces by id and clears the citizen's cached happiness.
+    static void setLuxuryHappiness(ColonyIntegration.ColonyRef ref, double factor, double weight) {
+        IColony colony = byId(ref);
+        if (colony == null) {
+            return;
+        }
+        for (var citizen : colony.getCitizenManager().getCitizens()) {
+            citizen.getCitizenHappinessHandler().addModifier(
+                    new com.minecolonies.api.entity.citizen.happiness.StaticHappinessModifier("luxuries", weight,
+                            new com.minecolonies.api.entity.citizen.happiness.StaticHappinessSupplier(factor)));
+            citizen.markDirty(20);
+        }
+    }
+
     static int citizenCount(ColonyIntegration.ColonyRef ref) {
         IColony colony = byId(ref);
         return colony == null ? 0 : colony.getCitizenManager().getCurrentCitizenCount();

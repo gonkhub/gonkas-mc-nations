@@ -1,0 +1,23 @@
+{
+  "replace": false,
+  "values": [
+    "#c:stones",
+    "#minecraft:base_stone_overworld",
+    "#c:ores",
+    "#minecraft:terracotta",
+    { "id": "#c:sandstone/blocks", "required": false },
+    "minecraft:sandstone",
+    "minecraft:red_sandstone",
+    "minecraft:ice",
+    "minecraft:packed_ice",
+    "minecraft:blue_ice",
+    "minecraft:blackstone",
+    "minecraft:basalt",
+    "minecraft:smooth_basalt",
+    "minecraft:calcite",
+    "minecraft:dripstone_block",
+    "minecraft:amethyst_block",
+    "minecraft:prismarine",
+    "minecraft:end_stone"
+  ]
+}

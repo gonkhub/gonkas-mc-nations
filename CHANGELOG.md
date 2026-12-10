@@ -17,6 +17,19 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- **Regional specialties.** Every themed region (the Great Desert, the Glass Coast, the Lost
+  World and the rest) and every rarer kind of sea now has one good of its own, found nowhere
+  else: Desert Glass, Coast Crystal, Storm Pearls from a Maelstrom, 44 in all. You come by a
+  region's specialty by working there: mining its stone, felling or harvesting what grows,
+  hunting what lives there, or for a sea, trawling and fishing it. Each is a small chance, and
+  the region's and sea's map cards name the specialty. Ordinary regions, common seas and the
+  starter continent have none. (atlas 1.35.0)
+- **Luxury goods make colonists happier.** Specialties are luxuries. Put them in your Caravan
+  Station: every different kind in stock raises a Luxury Goods bonus on all your citizens'
+  happiness, up to eight kinds. A big pile of one kind counts once, so variety is what matters.
+  Citizens use them up slowly, one of each kind a day for every 25 citizens. Colonies trade
+  them on their own: a colony keeps eight of each kind, sells any more it has, and buys the
+  kinds it is short of from colonies on its network. (thee 1.63.0)
 - **Trade is safe on the road.** Caravans are no longer lost on the way, and a caravan's porter
   can no longer be hurt or killed for its cargo. Colony boats were already safe. (thee 1.62.0)
 - `/nation info` no longer lists leases and member benefits while those are switched off.

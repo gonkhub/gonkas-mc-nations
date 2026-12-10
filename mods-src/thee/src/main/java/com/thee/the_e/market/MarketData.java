@@ -66,6 +66,11 @@ public class MarketData extends SimpleJsonResourceReloadListener {
         if (explicit != null) {
             return explicit.base();
         }
+        // A luxury nobody listed (#104): one price for all of them. No recipe makes one, so the
+        // recipe graph has nothing to say and fallback_base would call a pearl worth a spur.
+        if (com.thee.the_e.stock.Luxuries.is(item)) {
+            return com.thee.the_e.stock.Luxuries.BASE_PRICE;
+        }
         MarketConfig.Unlisted unlisted = config.unlisted();
         if (!unlisted.enabled()) {
             return 0.0D;
