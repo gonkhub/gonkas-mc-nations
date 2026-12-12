@@ -25,6 +25,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Fire cannot burn a colony.** Inside a colony's borders a fire goes out within a couple of seconds and burns nothing, wherever it was lit and whatever lit it. A fire on netherrack stays lit and does not spread.
 - **Boss arenas are far from spawn.** In newly explored land, Cataclysm's boss arenas no longer appear within 30,000 blocks of the middle of the world (3,750 in the Nether). Arenas already found stay where they are, and Cataclysm's small ruins still turn up anywhere.
 - **New colonies stand apart.** A Town Hall can no longer be founded within 512 blocks of another colony.
+- **Fewer ready-built colonies.** In newly explored land, the empty ready-built colonies that Minecolonies scatters about are far rarer: about one to a continent. Any already found stay where they are.
 
 
 ## 0.25.0 - 2026-12-10
