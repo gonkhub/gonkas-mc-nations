@@ -28,7 +28,8 @@ import net.minecraft.world.item.Items;
 // road to, so the goods must go through B. Checked here, with no Minecolonies needed (the roads
 // are harness roads and the stations bare ledgers, as FreeTradeScenario does it):
 //   - the path is A, B, C, and D is unreachable
-//   - the founding grant is paid once
+//   - the founding grant is paid once per player (1.64.0, #108): not to a colony with no owner,
+//     not to a second colony of an owner who has had it, and again only by an operator
 //   - the buyer pays goods + freight + B's transit fee up front, and none of it is the seller's yet
 //   - the goods count as coming for C and NOT for B, which they only pass through
 //   - reaching B pays B its fee once and starts a B -> C leg
@@ -110,11 +111,26 @@ final class TradeNetworkScenario {
         for (Settlement s : List.of(a, b, c, d)) {
             s.addTreasury(-s.treasury());
         }
+        // Fresh owners every run: a player who has had the grant is remembered for good, so a
+        // fixed stand-in would be paid on the first run in a world and never again.
         final long grant = MarketData.config().economy().foundingGrant();
+        final UUID cOwner = UUID.randomUUID();
+        a.setOwner(UUID.randomUUID());
+        b.setOwner(UUID.randomUUID());
+        c.setOwner(cOwner);
+        d.setOwner(null);
         Economy.grantFounders(server, data);
         report.equal("C is granted its founding money", grant, c.treasury());
+        report.equal("D, with no owner, waits", 0L, d.treasury());
         Economy.grantFounders(server, data);
         report.equal("and only once", grant, c.treasury());
+        d.setOwner(cOwner);
+        Economy.grantFounders(server, data);
+        report.equal("a second colony of C's owner gets nothing", 0L, d.treasury());
+        report.equal("an operator can pay it all the same", grant, Economy.regrant(server, data, d));
+        report.equal("which is the whole grant, once", grant, d.treasury());
+        Economy.grantFounders(server, data);
+        report.equal("and the next pass adds nothing", grant, d.treasury());
 
         // ---- a routed sale ----
         final Item bricks = Items.STONE_BRICKS;

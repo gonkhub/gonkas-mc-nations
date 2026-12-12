@@ -124,6 +124,10 @@ public final class SettlementCommand {
                         .then(name()
                                 .then(Commands.argument("spurs", IntegerArgumentType.integer(1))
                                         .executes(SettlementCommand::fund))))
+                // The founding grant again, for one colony (1.64.0, #108). It is one per player
+                // and nothing a player does earns a second; this is the operator's repair.
+                .then(Commands.literal("regrant")
+                        .then(name().executes(SettlementCommand::regrant)))
                 // Turn the running commentary on or off. `/settlement debug` alone reports
                 // which channels are live.
                 .then(Commands.literal("debug")
@@ -597,6 +601,21 @@ public final class SettlementCommand {
         source.sendSuccess(() -> Component.literal(settlement.name() + " treasury is now "
                 + settlement.treasury() + " spurs"), true);
         return spurs;
+    }
+
+    private static int regrant(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        CommandSourceStack source = context.getSource();
+        Settlement settlement = resolve(context);
+        long paid = com.thee.the_e.market.Economy.regrant(source.getServer(),
+                SettlementData.get(source.getServer()), settlement);
+        if (paid <= 0L) {
+            source.sendFailure(Component.literal(
+                    "No founding grant to pay: the economy is off or founding_grant is 0"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal(settlement.name() + " was paid the founding grant again: "
+                + paid + " spurs, treasury now " + settlement.treasury()), true);
+        return 1;
     }
 
     // Forces a trade between two settlements (§6.6). Routed through stageDirect(), the same

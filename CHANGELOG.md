@@ -17,7 +17,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **The founding grant is once per player.** Your first colony with a Caravan Station gets the 25,000 spurs; colonies you found after that do not. Colonies that already had the grant keep it.
 
 
 ## 0.25.0 - 2026-12-10

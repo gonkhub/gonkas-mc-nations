@@ -28,6 +28,8 @@ import net.minecraft.world.level.saveddata.SavedData;
 //
 //   - `shipments`: sales routed through other colonies, in flight (see Shipment).
 //   - `granted`: colonies that have had their founding grant (Economy.grantFounders).
+//   - `grantedPlayers`: players who have had theirs (1.64.0, #108). The grant is one per player
+//     for good; `granted` alone let a player found colony after colony and be paid for each.
 //   - `minted`: new money paid to each seller today, for mint_daily_cap. Keyed by the game DAY,
 //     and only today's entries are kept.
 //   - `waiting`: when each small order first appeared (CaravanService's minimum-load wait), as
@@ -43,6 +45,7 @@ public final class TradeNetworkData extends SavedData {
 
     private final List<Shipment> shipments = new ArrayList<>();
     private final Set<UUID> granted = new HashSet<>();
+    private final Set<UUID> grantedPlayers = new HashSet<>();
     private final Map<String, Long> minted = new HashMap<>();
     private final Map<String, Long> waiting = new HashMap<>();
 
@@ -113,6 +116,24 @@ public final class TradeNetworkData extends SavedData {
         return true;
     }
 
+    public boolean isGranted(UUID settlement) {
+        return granted.contains(settlement);
+    }
+
+    // The same for a player (1.64.0, #108): true the first time and never again - not for a
+    // second colony, not after their colony is deleted, not on another continent.
+    public boolean markPlayerGranted(UUID player) {
+        if (!grantedPlayers.add(player)) {
+            return false;
+        }
+        setDirty();
+        return true;
+    }
+
+    public boolean isPlayerGranted(UUID player) {
+        return grantedPlayers.contains(player);
+    }
+
     // ---- the mint ---------------------------------------------------------------------
 
     // How much of `wanted` new money `seller` may still have today under `dailyCap`, recorded as
@@ -176,6 +197,9 @@ public final class TradeNetworkData extends SavedData {
         GRANTED.encodeStart(NbtOps.INSTANCE, new ArrayList<>(granted))
                 .resultOrPartial(error -> theE.LOGGER.error("[{}] could not save grants: {}", theE.MODID, error))
                 .ifPresent(encoded -> tag.put("granted", encoded));
+        GRANTED.encodeStart(NbtOps.INSTANCE, new ArrayList<>(grantedPlayers))
+                .resultOrPartial(error -> theE.LOGGER.error("[{}] could not save player grants: {}", theE.MODID, error))
+                .ifPresent(encoded -> tag.put("granted_players", encoded));
         LONGS.encodeStart(NbtOps.INSTANCE, minted)
                 .resultOrPartial(error -> theE.LOGGER.error("[{}] could not save mint tally: {}", theE.MODID, error))
                 .ifPresent(encoded -> tag.put("minted", encoded));
@@ -197,6 +221,10 @@ public final class TradeNetworkData extends SavedData {
         }
         if (tag.contains("granted")) {
             GRANTED.parse(NbtOps.INSTANCE, tag.get("granted")).result().ifPresent(data.granted::addAll);
+        }
+        if (tag.contains("granted_players")) {
+            GRANTED.parse(NbtOps.INSTANCE, tag.get("granted_players")).result()
+                    .ifPresent(data.grantedPlayers::addAll);
         }
         if (tag.contains("minted")) {
             LONGS.parse(NbtOps.INSTANCE, tag.get("minted")).result().ifPresent(data.minted::putAll);

@@ -88,10 +88,18 @@ public final class Economy {
         return credited;
     }
 
-    // The founding grant, once per colony with a station (1.50.0, #32). Existing colonies get it
-    // the first time this runs after the update; TradeNetworkData remembers who has had it, so a
+    // The founding grant: once per PLAYER, paid to the first of their colonies to have a station
+    // (1.50.0, #32; per player since 1.64.0, #108).
+    //
+    // Two guards, both kept by TradeNetworkData. The colony one is the original, and is why a
     // restart, a broken and rebuilt station or a colony that leaves and rejoins a nation never
-    // pays twice.
+    // pays twice. The player one is what #108 added: with only the first, and colonies unlimited,
+    // founding a colony and putting a station in it was worth the whole grant every time.
+    //
+    // WHOEVER OWNS A GRANTED COLONY HAS HAD THEIR GRANT. That is re-established on every pass
+    // rather than migrated once, so the colonies paid before 1.64.0 cover their owners with no
+    // migration step to go wrong on a day an owner was not yet known. A colony with no owner
+    // waits: there is nobody to count it against.
     public static void grantFounders(net.minecraft.server.MinecraftServer server,
             com.thee.the_e.settlement.SettlementData data) {
         if (!enabled()) {
@@ -103,14 +111,44 @@ public final class Economy {
         }
         final com.thee.the_e.caravan.TradeNetworkData network = com.thee.the_e.caravan.TradeNetworkData.get(server);
         for (com.thee.the_e.settlement.Settlement settlement : data.all()) {
-            if (!data.hasStation(settlement) || !network.markGranted(settlement.id())) {
+            if (network.isGranted(settlement.id())) {
+                settlement.owner().ifPresent(network::markPlayerGranted);
+            }
+        }
+        for (com.thee.the_e.settlement.Settlement settlement : data.all()) {
+            if (!data.hasStation(settlement) || network.isGranted(settlement.id())) {
                 continue;
             }
+            final UUID owner = settlement.owner().orElse(null);
+            if (owner == null || !network.markPlayerGranted(owner)) {
+                continue;
+            }
+            network.markGranted(settlement.id());
             settlement.addTreasury(grant);
             data.setDirty();
             com.thee.the_e.theE.LOGGER.info("[{}] founding grant: {} received {} spurs",
                     com.thee.the_e.theE.MODID, settlement.name(), grant);
         }
+    }
+
+    // The grant paid again by an operator (1.64.0, #108), and returns what was paid. Nothing a
+    // player does earns a second grant, so this is the repair when one went to the wrong colony
+    // or was lost. It pays now, whatever the guards say and station or no station, and leaves
+    // both guards set.
+    public static long regrant(net.minecraft.server.MinecraftServer server,
+            com.thee.the_e.settlement.SettlementData data, com.thee.the_e.settlement.Settlement settlement) {
+        final long grant = MarketData.config().economy().foundingGrant();
+        if (!enabled() || grant <= 0L) {
+            return 0L;
+        }
+        final com.thee.the_e.caravan.TradeNetworkData network = com.thee.the_e.caravan.TradeNetworkData.get(server);
+        network.markGranted(settlement.id());
+        settlement.owner().ifPresent(network::markPlayerGranted);
+        settlement.addTreasury(grant);
+        data.setDirty();
+        com.thee.the_e.theE.LOGGER.info("[{}] founding grant: {} received {} spurs again, by operator",
+                com.thee.the_e.theE.MODID, settlement.name(), grant);
+        return grant;
     }
 
     private static double clamp01(double value) {
