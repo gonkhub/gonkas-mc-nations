@@ -35,6 +35,9 @@ final class FixtureColonyBridge {
     private FixtureColonyBridge() {
     }
 
+    // A style pack every Minecolonies jar ships, by the name in its pack.json.
+    private static final String STYLE_PACK = "Medieval Oak";
+
     private static final ResourceLocation TOWN_HALL =
             ResourceLocation.fromNamespaceAndPath("minecolonies", "blockhuttownhall");
 
@@ -57,9 +60,20 @@ final class FixtureColonyBridge {
         level.setBlockAndUpdate(pos, hut.defaultBlockState());
 
         final IColony colony = IMinecoloniesAPI.getInstance().getColonyManager()
-                .createColony(level, pos, player, "default", level.dimension().location().toString());
+                // The last argument is the STYLE PACK by its display name. It used to be handed the
+                // dimension id, which no pack is called; nothing noticed until a building was
+                // registered and asked its colony for a style that did not exist.
+                .createColony(level, pos, player, "theetest", STYLE_PACK);
         if (colony == null) {
             return null;
+        }
+        // createColony records the colony and nothing else: the hut it was founded on is not yet
+        // one of its buildings, so getTownHall() was null and setTownHallLevel did nothing. In play
+        // the message that founds a colony registers the hut straight after; so does this. Found
+        // the first time Minecolonies was in the rig (#121).
+        if (colony.getServerBuildingManager().getTownHall() == null && level.getBlockEntity(pos)
+                instanceof com.minecolonies.api.tileentities.AbstractTileEntityColonyBuilding townHall) {
+            colony.getServerBuildingManager().addNewBuilding(townHall, level);
         }
         return new ColonyIntegration.ColonyRef(colony.getID(), level.dimension());
     }

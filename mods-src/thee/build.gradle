@@ -280,6 +280,15 @@ dependencies {
     if (!project.hasProperty("lean")) {
         localRuntime contentMods
     }
+    // `-Pcolonies`: Minecolonies and what it needs (#121), so the scenarios that want a real
+    // colony run on the console, with a fake player for an owner, instead of skipping.
+    if (project.hasProperty("colonies")) {
+        localRuntime files("${nations_mods_dir}/minecolonies-1.1.1420-1.21.1.jar",
+                "${nations_mods_dir}/structurize-1.0.839-1.21.1.jar",
+                "${nations_mods_dir}/blockui-1.0.212-1.21.1-snapshot.jar",
+                "${nations_mods_dir}/domum-ornamentum-1.0.237-snapshot-main.jar",
+                "${nations_mods_dir}/multipiston-1.2.58-1.21.1.jar")
+    }
     // `-Psable`: Sable and Create Aeronautics, so `/theetest run vessel` reads a real vehicle.
     if (project.hasProperty("sable")) {
         localRuntime files("${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar",

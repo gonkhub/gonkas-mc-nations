@@ -622,6 +622,13 @@ final class TestScenarios {
         if (player == null) {
             return;
         }
+        // The stand-in the console gets is not in the player list, and an invasion looks for the
+        // nearest real player: it would refuse, correctly, and the checks below would read that
+        // as a failure. Said as a skip instead.
+        if (player instanceof net.neoforged.neoforge.common.util.FakePlayer) {
+            report.skip("needs a real player in the world (an invasion looks for one near the colony)");
+            return;
+        }
         if (!ColonyIntegration.isAvailable()) {
             report.skip("Minecolonies is not loaded");
             return;

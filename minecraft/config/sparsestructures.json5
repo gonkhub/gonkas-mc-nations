@@ -28,6 +28,15 @@
       "structure": "minecraft:villages",
       "factor": 0
     },
+    // Minecolonies' own pre-built colonies (gonkhub/gonkas-mc-nations#121): the standing
+    // colonies a player can take over. Minecolonies tries one every 95 chunks, which is dozens
+    // to a continent; the ruling is about one per continent. 5.5 makes that one try every 522
+    // chunks (some 8,400 blocks), and a try only lands where the biome allows it. Only affects
+    // chunks generated from now on.
+    {
+      "structure": "minecolonies:empty_colony",
+      "factor": 5.5
+    },
     // add the structures you want to modify in the format:
     // (don't forget to remove "//", and use dots for decimal numbers)
     //

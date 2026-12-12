@@ -162,7 +162,10 @@ public final class TheeTest {
     @org.jetbrains.annotations.Nullable
     private static net.minecraft.server.level.ServerPlayer fakePlayer(CommandSourceStack source) {
         try {
-            final net.minecraft.server.level.ServerLevel level = source.getLevel();
+            // The console's source has no level of its own on a dedicated server (found the first
+            // time Minecolonies was in the rig, #121): the overworld then.
+            final net.minecraft.server.level.ServerLevel level = source.getLevel() != null ? source.getLevel()
+                    : source.getServer().overworld();
             final net.minecraft.server.level.ServerPlayer fake =
                     net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
             if (fake == null) {
