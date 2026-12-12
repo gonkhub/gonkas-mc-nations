@@ -1,5 +1,5 @@
 #!/bin/sh
-# Rebuilds omnifix-1.16.1.jar. No Gradle: everything on the classpath is already on disk.
+# Rebuilds omnifix-1.17.0.jar. No Gradle: everything on the classpath is already on disk.
 # Run from Git Bash:  sh build.sh
 set -e
 
@@ -68,6 +68,6 @@ mkdir -p "$HERE/build/classes" "$HERE/build/jar" "$HERE/build/libs"
 
 cp -r "$HERE/build/classes/." "$HERE/build/jar/"
 cp -r "$HERE/src/main/resources/." "$HERE/build/jar/"
-( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.16.1.jar" . )
+( cd "$HERE/build/jar" && "$JDK/jar.exe" --create --file "$HERE/build/libs/omnifix-1.17.0.jar" . )
 
-echo "built: $HERE/build/libs/omnifix-1.16.1.jar"
+echo "built: $HERE/build/libs/omnifix-1.17.0.jar"

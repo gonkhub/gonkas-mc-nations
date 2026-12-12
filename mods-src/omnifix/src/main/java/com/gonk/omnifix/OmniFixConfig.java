@@ -39,6 +39,8 @@ public final class OmniFixConfig {
    public static final ModConfigSpec.BooleanValue FFH_MOD_ORES;
    public static final ModConfigSpec.BooleanValue FFH_NO_SILK_TOUCH_BONUS;
    public static final ModConfigSpec.BooleanValue FFH_TOOL_WEAR;
+   public static final ModConfigSpec.BooleanValue ARENA_DISTANCE_ENABLED;
+   public static final ModConfigSpec.ConfigValue<List<? extends String>> ARENA_MIN_DISTANCE;
 
    static {
       final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -251,6 +253,33 @@ public final class OmniFixConfig {
             .comment("Wear the tool, count the block as mined and use hunger on a bonus ore, as on any",
                   "other block. Far From Home cancels the break to drop its own loot, which skipped all three.")
             .define("toolWear", true);
+
+      b.pop();
+
+      // 1.17.0 (gonkhub/gonkas-mc-nations#117): see CataclysmArenaDistanceMixin.
+      b.comment("Cataclysm's boss arenas only generate far from the middle of the world, so the",
+            "hardest fights in the pack are a journey and not a short walk from spawn. Land that",
+            "is already generated never changes: an arena somebody has found stays where it is.")
+            .push("arenas");
+
+      ARENA_DISTANCE_ENABLED = b
+            .comment("Use the distances below. false leaves every arena to Cataclysm's own placement.")
+            .define("enabled", true);
+
+      ARENA_MIN_DISTANCE = b
+            .comment("\"structure set=blocks\": that Cataclysm structure set does not generate nearer",
+                  "x=0, z=0 of its own dimension than this many blocks. 30000 is where the first",
+                  "frontier tier starts. The two Nether arenas are at an eighth of that, which is the",
+                  "same line seen from the Nether. A set not listed generates anywhere, as do",
+                  "Cataclysm's small ruins and the End's citadel. Read when a world loads: restart",
+                  "to change it.")
+            .defineList("minDistance",
+                  List.of("cataclysm:acropolis=30000", "cataclysm:ancient_factory=30000",
+                        "cataclysm:cursed_pyramid=30000", "cataclysm:frosted_prison=30000",
+                        "cataclysm:sunken_city=30000", "cataclysm:burning_arena=3750",
+                        "cataclysm:soul_black_smith=3750"),
+                  () -> "cataclysm:cursed_pyramid=30000",
+                  o -> o instanceof String s && s.matches("\\s*[a-z0-9_.-]+:[a-z0-9_./-]+\\s*=\\s*\\d+\\s*"));
 
       b.pop();
       SPEC = b.build();

@@ -27,7 +27,8 @@
     "EffortlessUndoLeakMixin",
     "SablePhysicsChunkWaitMixin",
     "CrabbersFishingSpotChunkWaitMixin",
-    "TideInfoScanChunkWaitMixin"
+    "TideInfoScanChunkWaitMixin",
+    "CataclysmArenaDistanceMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",
