@@ -6,18 +6,38 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.thee.the_e.caravan.CaravanJob;
+import com.thee.the_e.caravan.CaravanService;
+import com.thee.the_e.caravan.Counter;
+import com.thee.the_e.caravan.OrderBook;
+import com.thee.the_e.caravan.RoadRoute;
+import com.thee.the_e.caravan.Shipment;
+import com.thee.the_e.caravan.TradeNetwork;
+import com.thee.the_e.caravan.TradeNetworkData;
+import com.thee.the_e.colony.ColonyDemand;
+import com.thee.the_e.colony.ColonyIntegration;
+import com.thee.the_e.market.Economy;
 import com.thee.the_e.market.MarketData;
 import com.thee.the_e.outpost.Outpost;
 import com.thee.the_e.outpost.OutpostData;
 import com.thee.the_e.outpost.Outposts;
 import com.thee.the_e.settlement.Claims;
 import com.thee.the_e.settlement.Settlement;
+import com.thee.the_e.settlement.SettlementData;
+import com.thee.the_e.stock.StationLedger;
+import com.thee.the_e.stock.StationOrder;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -36,8 +56,28 @@ import net.minecraft.world.level.block.state.BlockState;
 //   - taking the block out of the world ends the outpost
 //   - an outpost survives a save
 //   - a new colony is held to the same spacing, from colonies and from outposts
-// What needs a body in the world - a stranger's pickaxe, a piston, a bucket - is not covered here.
+//
+// AND IT TRADES LIKE A COLONY, BY HAND. An outpost P, joined by harness roads to colony B and
+// through it to colony C (bare ledgers, as CounterScenario and TradeNetworkScenario do it):
+//   - founding one makes a settlement its owner holds, with a station where the block stands
+//   - it is paid no founding grant and does not use up its owner's
+//   - the owner shelves plain goods for sale, and only at an outpost
+//   - a colony down the road buys them: off the shelf at once, paid into the outpost's own bank
+//     when they arrive, less the market fee
+//   - it asks for nothing but what its owner orders, and an order is sold to it by the nearest
+//     colony that has the goods, out of its bank
+//   - goods that came for the owner are not for sale, and are collected before anything that is
+//   - losing the block takes the settlement, the station and its place on the network with it
+// What needs a body in the world - a stranger's pickaxe, a piston, a bucket, a Mechanical Broker
+// doing the shelving - is not covered here. Nor is the trade scan choosing these sales by itself:
+// it runs by town hall level, and the rig has no Minecolonies to give a colony one.
 final class OutpostScenario {
+
+    private static final int B_COLONY = -950_021;
+    private static final int C_COLONY = -950_022;
+    // On every name this scenario invents, so TestFixtures.cleanUp finds a settlement that a run
+    // which died half way left behind.
+    private static final String OWNER_NAME = TestFixtures.TAG + "Tester";
 
     private OutpostScenario() {
     }
@@ -46,6 +86,7 @@ final class OutpostScenario {
         final MinecraftServer server = source.getServer();
         final ServerLevel level = server.overworld();
         final OutpostData data = OutpostData.get(server);
+        sweep(server, data);
         final TestFixtures.Fixture fixture = TestFixtures.settlement(server, null, "Outpost", 0, null, 0);
         if (fixture == null) {
             report.skip("settlement fixtures unavailable");
@@ -72,10 +113,11 @@ final class OutpostScenario {
             if (!report.check("open country far from everything takes one", clear.ok(), "check=" + clear)) {
                 return;
             }
-            final Outpost one = Outposts.found(server, owner, "Tester", dim, first);
+            final Outpost one = Outposts.found(server, owner, OWNER_NAME, dim, first);
             made.add(one);
             report.equal("the second costs one step", config.outpostPriceStep(), Outposts.price(server, owner));
-            made.add(Outposts.found(server, owner, "Tester", dim, first.offset(4 * spacing, 0, 0)));
+            final Outpost two = Outposts.found(server, owner, OWNER_NAME, dim, first.offset(4 * spacing, 0, 0));
+            made.add(two);
             report.equal("the third costs two", 2L * config.outpostPriceStep(), Outposts.price(server, owner));
             report.equal("and somebody else's first is still free", 0L, Outposts.price(server, stranger));
 
@@ -148,6 +190,7 @@ final class OutpostScenario {
             level.removeBlock(first, false);
             report.check("and taking the block out of the world ends it", data.at(dim, first) == null
                     && data.covering(dim, cx, cz) == null, "");
+            report.check("its settlement with it", SettlementData.get(server).byId(one.id()) == null, "");
             report.equal("so the owner's next one costs a step less", config.outpostPriceStep(),
                     Outposts.price(server, owner));
 
@@ -156,11 +199,335 @@ final class OutpostScenario {
             final Outpost back = Outpost.CODEC.encodeStart(NbtOps.INSTANCE, kept).result()
                     .flatMap(tag -> Outpost.CODEC.parse(NbtOps.INSTANCE, tag).result()).orElse(null);
             report.equal("an outpost survives a save", kept, back);
+
+            // ---- trade ----
+            trade(server, report, two, owner);
+            report.equal("and its owner holds none now", 0L, Outposts.price(server, owner));
         } finally {
+            // Through lost(), as the block going would: found() made a settlement and a station
+            // for each, and those have to go too.
             for (Outpost outpost : made) {
+                Outposts.lost(server, outpost.dimension(), outpost.pos());
                 data.remove(outpost.id());
             }
             before.forEach((pos, state) -> level.setBlock(pos, state, 3));
+        }
+    }
+
+    // The trading half, on the one outpost still standing.
+    private static void trade(MinecraftServer server, TheeTest.Report report, Outpost outpost, UUID owner) {
+        final SettlementData settlements = SettlementData.get(server);
+        final Settlement post = settlements.byId(outpost.id());
+        final StationLedger shelf = settlements.ledgerForSettlement(outpost.id());
+        if (!report.check("founding an outpost makes a settlement its owner holds",
+                post != null && post.owner().filter(owner::equals).isPresent(), "settlement=" + post)) {
+            return;
+        }
+        if (!report.check("with a station where its block stands and no colony behind it",
+                shelf != null && shelf.isOutpost() && shelf.stations().equals(List.of(outpost.pos()))
+                        && settlements.hasStation(post) && Outposts.isOutpost(server, post.id()),
+                "ledger=" + (shelf == null ? "none" : shelf.describe()))) {
+            return;
+        }
+        report.check("under a name no other outpost has", post.name().startsWith(OWNER_NAME)
+                && settlements.all().stream().filter(s -> s.name().equalsIgnoreCase(post.name())).count() == 1L,
+                "name=" + post.name());
+
+        // Past the spots the spacing checks above measured from, and made only now, after them.
+        final TestFixtures.Fixture bFix = TestFixtures.settlement(server, null, "OutB", -20, null, 0);
+        final TestFixtures.Fixture cFix = TestFixtures.settlement(server, null, "OutC", -40, null, 0);
+        if (bFix == null || cFix == null) {
+            report.check("fixture colonies were created", false, "settlement fixtures unavailable");
+            return;
+        }
+        final Settlement b = bFix.settlement();
+        final Settlement c = cFix.settlement();
+        final StationLedger lb = station(settlements, b, B_COLONY);
+        final StationLedger lc = station(settlements, c, C_COLONY);
+        empty(settlements, lb, false);
+        empty(settlements, lc, false);
+        RoadRoute.harnessRoad(post, b);
+        RoadRoute.harnessRoad(b, c);
+        TradeNetwork.invalidate();
+        try {
+            trading(server, report, settlements, outpost, post, shelf, b, c, lc, owner);
+        } finally {
+            RoadRoute.clearHarnessRoads();
+            TradeNetwork.invalidate();
+            ColonyDemand.clearTestWants();
+            Counter.clearMemo();
+            final java.util.Set<UUID> ours = java.util.Set.of(outpost.id(), b.id(), c.id());
+            for (CaravanJob job : List.copyOf(settlements.stagingJobs())) {
+                if (ours.contains(job.originId())) {
+                    settlements.removeStagingJob(job);
+                }
+            }
+            final TradeNetworkData network = TradeNetworkData.get(server);
+            for (Shipment shipment : List.copyOf(network.shipments())) {
+                if (ours.contains(shipment.buyerId())) {
+                    TradeNetwork.lost(server, shipment.id(), shipment.remaining(), "test cleanup");
+                }
+            }
+            empty(settlements, lb, true);
+            empty(settlements, lc, true);
+            // An outpost's ledger is never handed out again, so what this run left on it would
+            // sit in the save for good.
+            empty(settlements, shelf, true);
+        }
+    }
+
+    private static void trading(MinecraftServer server, TheeTest.Report report, SettlementData settlements,
+            Outpost outpost, Settlement post, StationLedger shelf, Settlement b, Settlement c, StationLedger lc,
+            UUID owner) {
+        final long now = server.overworld().getGameTime();
+        final TradeNetworkData network = TradeNetworkData.get(server);
+        final Item bricks = Items.STONE_BRICKS;
+        final Item cobble = Items.COBBLESTONE;
+
+        // ---- the founding grant ----
+        final long grant = MarketData.config().economy().foundingGrant();
+        for (Settlement s : List.of(post, b, c)) {
+            s.addTreasury(-s.treasury());
+        }
+        Economy.grantFounders(server, settlements);
+        report.equal("an outpost is paid no founding grant", 0L, post.treasury());
+        report.check("and does not use up its owner's", !network.isPlayerGranted(owner), "");
+        b.setOwner(owner);
+        Economy.grantFounders(server, settlements);
+        report.equal("which a colony of theirs still gets", grant, b.treasury());
+        for (Settlement s : List.of(b, c)) {
+            s.addTreasury(50_000L - s.treasury());
+        }
+
+        // ---- the shelf ----
+        final SimpleContainer pack = new SimpleContainer(9);
+        pack.setItem(0, new ItemStack(bricks, 64));
+        pack.setItem(1, new ItemStack(bricks, 36));
+        final ItemStack named = new ItemStack(bricks, 10);
+        named.set(DataComponents.CUSTOM_NAME, Component.literal("keepsake"));
+        pack.setItem(2, named);
+        report.check("a new outpost holds nothing", Outposts.empty(server, outpost), "");
+        report.equal("its owner shelves 100 stone bricks", 100, Outposts.shelve(server, post, pack, bricks, 1_000));
+        report.check("out of the pack, all but the stack with a name on it",
+                pack.getItem(0).isEmpty() && pack.getItem(1).isEmpty() && pack.getItem(2).getCount() == 10,
+                "pack=" + pack);
+        report.equal("they are on the outpost's shelf", 100, settlements.stock(post).count(bricks));
+        report.equal("every one of them for sale", 100, CaravanService.doorstepSurplus(server, post, bricks).amount());
+        report.check("so it is not empty any more", !Outposts.empty(server, outpost), "");
+        pack.setItem(0, new ItemStack(bricks, 10));
+        report.check("a colony's station is nobody's to shelve at",
+                Outposts.shelve(server, b, pack, bricks, 10) == 0 && pack.getItem(0).getCount() == 10, "");
+        pack.setItem(0, ItemStack.EMPTY);
+
+        // ---- on the network ----
+        final List<Settlement> path = TradeNetwork.path(server, settlements, post, c);
+        if (!report.check("a road puts it on the network: it reaches C through B",
+                path != null && path.size() == 3 && path.get(1) == b, "path=" + names(path))) {
+            return;
+        }
+
+        // ---- a colony buys from it ----
+        ColonyDemand.setTestWants(c.id(), List.of(want(bricks, 60)));
+        Counter.clearMemo();
+        final long postBefore = post.treasury();
+        final long cBefore = c.treasury();
+        final CaravanService.Dispatch sale = TradeNetwork.stageRouted(server, settlements, path, bricks, 60, now);
+        final Shipment sold = latest(network, c, bricks);
+        if (!report.check("a colony down the road that wants them buys 60",
+                sale.ok() && sale.shipped() == 60 && sold != null, "result=" + sale.result())) {
+            return;
+        }
+        final long goods = sold.payment();
+        report.equal("they come off the shelf at once", 40, settlements.stock(post).count(bricks));
+        report.equal("and off what is for sale", 40, CaravanService.doorstepSurplus(server, post, bricks).amount());
+        report.equal("C pays goods, freight and B's fee", cBefore - (goods + sold.freight() + sold.feeEach()),
+                c.treasury());
+        report.equal("and the outpost is not paid yet", postBefore, post.treasury());
+        if (!carry(server, report, settlements, sold, List.of(post, b, c), bricks, 60, now)) {
+            return;
+        }
+        report.equal("C's station holds them", 60, settlements.stock(c).count(bricks));
+        final long marketFee = Math.round(goods * MarketData.config().economy().marketFee());
+        final long paid = post.treasury() - postBefore;
+        report.check("and the outpost is paid into its own bank, less the market fee",
+                goods > 0L && paid >= goods - marketFee + sold.freight() && paid < goods + sold.freight() + goods,
+                "paid=" + paid + " goods=" + goods + " fee=" + marketFee + " freight=" + sold.freight());
+
+        // ---- its owner orders ----
+        lc.setQuota(cobble, 200);
+        settlements.stock(c).deposit(cobble, 200);
+        report.check("an outpost asks for nothing on its own", ColonyDemand.wants(server, post).isEmpty(),
+                "wants=" + ColonyDemand.wants(server, post).size());
+        shelf.addOrder(StationOrder.create(cobble, 48, 0L, now));
+        final List<ColonyIntegration.Want> asked = ColonyDemand.wants(server, post);
+        report.check("what its owner orders is what it asks for",
+                asked.size() == 1 && asked.get(0).count() == 48 && asked.get(0).wants(cobble), "wants=" + asked.size());
+        post.addTreasury(-post.treasury());
+        OrderBook.tick(server, settlements, now);
+        report.check("an order it cannot pay for waits", latest(network, post, cobble) == null
+                && settlements.stock(c).count(cobble) == 200, "status=" + status(post, cobble));
+        post.addTreasury(20_000L);
+        final long bank = post.treasury();
+        OrderBook.tick(server, settlements, now);
+        final Shipment coming = latest(network, post, cobble);
+        if (!report.check("with money in its bank the order is sold to it by the colony that has the goods",
+                coming != null && coming.sellerId().equals(c.id()), "status=" + status(post, cobble))) {
+            return;
+        }
+        report.equal("all 48 are on their way", 48, settlements.inboundCargo(post.id(), cobble));
+        report.equal("paid for out of the outpost's bank",
+                bank - (coming.payment() + coming.freight() + coming.feeEach()), post.treasury());
+        OrderBook.tick(server, settlements, now);
+        report.equal("and are not ordered twice", 48, settlements.inboundCargo(post.id(), cobble));
+        if (!carry(server, report, settlements, coming, List.of(c, b, post), cobble, 48, now)) {
+            return;
+        }
+        report.equal("the outpost's shelf holds them", 48, settlements.stock(post).count(cobble));
+        report.check("which closes the order", shelf.orders().isEmpty(), "orders=" + shelf.orders().size());
+        report.equal("goods that came for the owner are not for sale", 0,
+                CaravanService.doorstepSurplus(server, post, cobble).amount());
+
+        // ---- collecting ----
+        pack.setItem(0, new ItemStack(cobble, 20));
+        report.equal("the owner shelves 20 cobblestone of their own beside them", 20,
+                Outposts.shelve(server, post, pack, cobble, 20));
+        final SimpleContainer chest = new SimpleContainer(1);
+        report.equal("and collects the delivery", 48, Outposts.collect(server, post, chest, cobble, 48));
+        report.equal("into the container", 48, chest.countItem(cobble));
+        report.equal("with what was shelved for sale left on the market", 20,
+                CaravanService.doorstepSurplus(server, post, cobble).amount());
+        report.equal("a container with room for 16 more takes 16", 16,
+                Outposts.collect(server, post, chest, cobble, 1_000));
+        report.equal("off what was for sale, there being nothing else", 4,
+                CaravanService.doorstepSurplus(server, post, cobble).amount());
+        report.check("and a full one takes nothing", Outposts.collect(server, post, chest, cobble, 1_000) == 0
+                && settlements.stock(post).count(cobble) == 4, "");
+
+        // ---- the block goes ----
+        report.check("an outpost with goods and money is not empty", !Outposts.empty(server, outpost), "");
+        Outposts.lost(server, outpost.dimension(), outpost.pos());
+        report.check("losing the block ends the outpost and its settlement",
+                OutpostData.get(server).byId(outpost.id()) == null && settlements.byId(post.id()) == null, "");
+        report.check("and its station", !shelf.hasStation() && settlements.ledgerForSettlement(post.id()) == null,
+                "stations=" + shelf.stations());
+        report.check("and its place on the network", TradeNetwork.path(server, settlements, c, post) == null
+                && !TradeNetwork.reachable(server, settlements, b).contains(post),
+                "reach=" + names(TradeNetwork.reachable(server, settlements, b)));
+        report.check("and its claim", !Claims.covers(server.overworld(), outpost.pos()), "");
+    }
+
+    // Walks a routed sale down `route`, standing in for the caravans: each staged leg is taken
+    // off the road and its goods handed to the next stop. False if a leg was never staged or the
+    // buyer did not take the whole load.
+    private static boolean carry(MinecraftServer server, TheeTest.Report report, SettlementData settlements,
+            Shipment shipment, List<Settlement> route, Item item, int count, long now) {
+        for (int i = 1; i < route.size(); i++) {
+            final Settlement from = route.get(i - 1);
+            final Settlement to = route.get(i);
+            final CaravanJob leg = leg(settlements, from, to, shipment.id());
+            if (!report.check("a caravan stages at " + plain(from) + " for " + plain(to), leg != null,
+                    "jobs=" + settlements.stagingJobs().size())) {
+                return false;
+            }
+            settlements.removeStagingJob(leg);
+            final int taken = TradeNetwork.arrived(server, settlements, shipment.id(), to, item, count, now);
+            if (!report.check(plain(to) + " takes all " + count, taken == count, "taken=" + taken)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // What a run that died half way left: outposts this scenario founded, and the settlements
+    // that runs before 1.72.0's trading half left without their outposts.
+    private static void sweep(MinecraftServer server, OutpostData data) {
+        for (Outpost outpost : List.copyOf(data.all())) {
+            if (outpost.ownerName().equals(OWNER_NAME) || outpost.ownerName().equals("Tester")) {
+                Outposts.lost(server, outpost.dimension(), outpost.pos());
+                data.remove(outpost.id());
+            }
+        }
+        final SettlementData settlements = SettlementData.get(server);
+        for (Settlement settlement : List.copyOf(settlements.all())) {
+            if (settlement.name().startsWith("Tester's outpost") || settlement.name().startsWith(OWNER_NAME)) {
+                final StationLedger ledger = settlements.ledgerForSettlement(settlement.id());
+                if (ledger != null) {
+                    empty(settlements, ledger, true);
+                }
+                settlements.remove(settlement.id());
+            }
+        }
+        TradeNetwork.invalidate();
+    }
+
+    private static CaravanJob leg(SettlementData data, Settlement from, Settlement to, UUID shipment) {
+        for (CaravanJob job : data.stagingJobs()) {
+            if (job.originId().equals(from.id()) && job.destinationId().equals(to.id())
+                    && job.shipmentId().map(shipment::equals).orElse(false)) {
+                return job;
+            }
+        }
+        return null;
+    }
+
+    private static Shipment latest(TradeNetworkData network, Settlement buyer, Item item) {
+        Shipment found = null;
+        for (Shipment s : network.shipments()) {
+            if (s.buyerId().equals(buyer.id()) && s.item() == item) {
+                found = s;
+            }
+        }
+        return found;
+    }
+
+    private static String status(Settlement buyer, Item item) {
+        final String[] status = OrderBook.status(buyer.id(), item);
+        return status == null ? "none" : status[0];
+    }
+
+    private static ColonyIntegration.Want want(Item item, int count) {
+        return new ColonyIntegration.Want(item, stack -> stack.is(item), count);
+    }
+
+    // A fixture's name without the harness's tag, for a check's wording.
+    private static String plain(Settlement settlement) {
+        final String name = settlement.name();
+        return name.startsWith(TestFixtures.TAG) ? name.substring(TestFixtures.TAG.length()) : name;
+    }
+
+    private static String names(List<Settlement> list) {
+        if (list == null) {
+            return "none";
+        }
+        final StringBuilder out = new StringBuilder();
+        for (Settlement s : list) {
+            out.append(out.length() == 0 ? "" : " > ").append(s.name());
+        }
+        return out.toString();
+    }
+
+    private static StationLedger station(SettlementData data, Settlement settlement, int colony) {
+        final StationLedger ledger = data.ledgerForColonyOrCreate(colony, settlement.dimension());
+        ledger.addStation(settlement.center());
+        ledger.bindSettlement(settlement.id());
+        return ledger;
+    }
+
+    // Goods, quotas, orders and counter state out; with `unbind`, the frontages and the binding
+    // too. Fixture ledgers are found again by colony id on the next run, so they are emptied going
+    // in as well as coming out.
+    private static void empty(SettlementData data, StationLedger ledger, boolean unbind) {
+        for (var entry : Map.copyOf(ledger.goods()).entrySet()) {
+            data.stockOf(ledger).withdraw(entry.getKey(), entry.getValue());
+        }
+        List.copyOf(ledger.quotas().keySet()).forEach(item -> ledger.setQuota(item, 0));
+        List.copyOf(ledger.orders()).forEach(order -> ledger.cancelOrder(order.id()));
+        ledger.setFetching(Map.of());
+        ledger.setAutoExport(Map.of());
+        ledger.clearCounter();
+        if (unbind) {
+            List.copyOf(ledger.stations()).forEach(ledger::removeStation);
+            ledger.bindSettlement(null);
         }
     }
 }
