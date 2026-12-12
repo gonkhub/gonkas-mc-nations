@@ -74,6 +74,8 @@ import net.minecraft.world.level.block.state.BlockState;
 //   - it asks for nothing but what its owner orders, and an order is sold to it by the nearest
 //     colony that has the goods, out of its bank
 //   - goods that came for the owner are not for sale, and are collected before anything that is
+//   - its counter is shut until its owner sets a budget, then buys out of its bank, and no sale
+//     at it makes new money
 //   - losing the block takes the settlement, the station and its place on the network with it
 // What needs a body in the world - a stranger's pickaxe, a piston, a bucket, a Mechanical Broker
 // doing the shelving - is not covered here. Nor is the trade scan choosing these sales by itself:
@@ -519,6 +521,43 @@ final class OutpostScenario {
                 CaravanService.doorstepSurplus(server, post, cobble).amount());
         report.check("and a full one takes nothing", Outposts.collect(server, post, chest, cobble, 1_000) == 0
                 && settlements.stock(post).count(cobble) == 4, "");
+
+        // ---- its counter ----
+        final long till = post.treasury();
+        report.equal("an outpost's counter is shut until its owner opens it", Counter.Result.CLOSED,
+                Counter.quote(server, settlements, post, bricks, 64, now, true).result());
+        shelf.setCounterBudget(1_000L);
+        // Half of what is sold is on order, which at a colony would make new money for a stranger.
+        shelf.addOrder(StationOrder.create(bricks, 32, 0L, now));
+        pack.setItem(0, new ItemStack(bricks, 64));
+        final int shelved = settlements.stock(post).count(bricks);
+        final int forSale = CaravanService.doorstepSurplus(server, post, bricks).amount();
+        final long[] purse = {0L};
+        final Counter.Sale walkUp = Counter.sell(server, settlements, post, pack, spurs -> {
+            purse[0] += spurs;
+            return 0L;
+        }, bricks, 64, now, true);
+        if (report.check("with a budget set, a passer-by sells to it", walkUp.ok() && walkUp.moved() > 0,
+                "result=" + walkUp.result())) {
+            report.equal("out of the outpost's bank", till - walkUp.spurs(), post.treasury());
+            report.equal("and off the day's budget", 1_000L - walkUp.spurs(),
+                    Counter.budgetLeft(post, shelf, now));
+            report.check("for the price alone: no sale at an outpost makes new money",
+                    walkUp.minted() == 0L && purse[0] == walkUp.spurs(), "minted=" + walkUp.minted());
+            report.equal("what it bought is on its shelf", shelved + walkUp.moved(),
+                    settlements.stock(post).count(bricks));
+            int stillOrdered = 0;
+            for (StationOrder order : shelf.orders()) {
+                stillOrdered += order.item() == bricks ? order.remaining() : 0;
+            }
+            report.check("the first of it filled the owner's order", stillOrdered < 32, "left on order=" + stillOrdered);
+            report.equal("and the rest is for sale like anything shelved",
+                    forSale + walkUp.moved() - (32 - stillOrdered),
+                    CaravanService.doorstepSurplus(server, post, bricks).amount());
+        }
+        shelf.setCounterBudget(0L);
+        report.equal("and a budget of nothing shuts it again", Counter.Result.CLOSED,
+                Counter.quote(server, settlements, post, bricks, 64, now).result());
 
         // ---- the block goes ----
         report.check("an outpost with goods and money is not empty", !Outposts.empty(server, outpost), "");

@@ -136,9 +136,15 @@ public final class Counter {
 
     // Spurs a day this colony's counter may spend: the owner's figure, or the pack's default
     // until they set one.
+    //
+    // AN OUTPOST'S COUNTER IS SHUT UNTIL ITS OWNER SETS ONE (1.72.0, #116; the user's ruling,
+    // 2026-12-12: "shut until set"). Its bank is coins its owner put there by hand to pay for
+    // their own orders, and a default would spend them on whatever a passer-by was carrying.
     public static long budget(StationLedger ledger) {
-        return ledger.counterBudget() >= 0L ? ledger.counterBudget()
-                : Math.max(0L, MarketData.config().economy().counterBudget());
+        if (ledger.counterBudget() >= 0L) {
+            return ledger.counterBudget();
+        }
+        return ledger.isOutpost() ? 0L : Math.max(0L, MarketData.config().economy().counterBudget());
     }
 
     // What the counter can still pay out today: the rest of the budget, or the bank if smaller.
@@ -217,7 +223,9 @@ public final class Counter {
         if (payout <= 0L) {
             return Quote.refused(Result.WORTHLESS, item, count);
         }
-        final long mint = !stranger ? 0L : TradeNetworkData.get(server).mintRoom(colony.id(),
+        // Never at an outpost (#116): what it asks for is an order its owner typed, not a
+        // shortage, and paying new money for that would let an owner and a friend make spurs.
+        final long mint = !stranger || ledger.isOutpost() ? 0L : TradeNetworkData.get(server).mintRoom(colony.id(),
                 (long) Math.floor(lot.mintable()), MarketData.config().economy().mintDailyCap(), gameTime);
         return new Quote(Result.OK, item, count, lot.filled(), payout, mint, lot.wanted(),
                 Math.min(own, lot.filled()));

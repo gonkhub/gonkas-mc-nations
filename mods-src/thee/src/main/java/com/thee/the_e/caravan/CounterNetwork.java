@@ -459,8 +459,16 @@ public final class CounterNetwork {
     // ---- which counter ----------------------------------------------------------------
 
     // The colony whose borders hold `player`, if it has a caravan station and a record; else null.
+    // Or the outpost whose claim does (1.72.0, #116): it trades like a colony, and anybody may
+    // sell at its counter once its owner has opened one (Counter.budget).
     @org.jetbrains.annotations.Nullable
     static Settlement here(MinecraftServer server, SettlementData data, ServerPlayer player) {
+        final com.thee.the_e.outpost.Outpost outpost = com.thee.the_e.outpost.OutpostData.get(server)
+                .covering(player.serverLevel().dimension(), player.blockPosition());
+        if (outpost != null) {
+            final Settlement post = data.byId(outpost.id());
+            return post != null && data.hasStation(post) ? post : null;
+        }
         final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(),
                 player.blockPosition());
         if (ref == null) {
@@ -475,6 +483,12 @@ public final class CounterNetwork {
 
     // Is `player` a stranger to the colony they are standing in? Its own people sell to it like
     // anybody, but only a stranger's sale creates money (Counter, #115).
+    //
+    // NOBODY IS A STRANGER AT AN OUTPOST, so no sale there creates money (#116). New money is
+    // for goods a colony's citizens ran short of; all an outpost ever asks for is an order its
+    // owner typed, and an owner with a friend could turn that into spurs at will. There is no
+    // colony under an outpost's ground, so `ref` is null there and this is already false;
+    // Counter.quote refuses the mint by itself as well.
     static boolean stranger(MinecraftServer server, ServerPlayer player) {
         final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(),
                 player.blockPosition());
