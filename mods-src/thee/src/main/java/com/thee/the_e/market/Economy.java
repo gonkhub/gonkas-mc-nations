@@ -59,6 +59,16 @@ public final class Economy {
         return enabled() && MarketData.config().economy().nations();
     }
 
+    // Do Mechanical Brokers trade? With money running and `economy.broker` on (1.68.0, #111).
+    // A scenario that forces the economy forces this with it, as for nationsMechanical.
+    public static boolean brokers() {
+        final Boolean forced = testOverride;
+        if (forced != null) {
+            return forced;
+        }
+        return enabled() && MarketData.config().economy().broker();
+    }
+
     // ---- where money comes from and where it goes (1.50.0, #32) -------------------------
 
     // Pays the seller for goods that have reached their buyer, and returns what was credited.

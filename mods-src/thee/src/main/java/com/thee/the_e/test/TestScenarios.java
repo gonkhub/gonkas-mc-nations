@@ -80,6 +80,7 @@ final class TestScenarios {
         register.accept("trade-tabs", TradeTabsScenario::run);
         register.accept("counter", CounterScenario::run);
         register.accept("claim-fire", ClaimFireScenario::run);
+        register.accept("sculk-routes", SculkRoutesScenario::run);
         register.accept("station-platform", StationPlatformScenario::run);
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
         register.accept("config", TestScenarios::config);

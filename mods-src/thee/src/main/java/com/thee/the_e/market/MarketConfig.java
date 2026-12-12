@@ -200,11 +200,17 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     //   - counter_margin: taken off the price of goods some colony on the network is asking for.
     //   - counter_margin_unwanted: taken off everything else. This is the junk filter: goods
     //     nobody asked for pay next to nothing, so the budget goes on what the world needs.
+    //
+    // THE MECHANICAL BROKER (thee 1.68.0, #111). It came back with `enabled` in 1.50.0 as a side
+    // effect, while the record still called it shelved. The user's ruling, 2026-12-12: it stays -
+    // it is to be the way into the economy for a player with no colony, after a rework. `broker`
+    // makes that a setting of its own: true with money on, the Brokers trade; false stops every
+    // one of them and touches nothing else.
     public record Economy(boolean enabled, boolean nations, long foundingGrant, double mintFraction,
             long mintDailyCap, double marketFee, double transitFee, long counterBudget, double counterMargin,
-            double counterMarginUnwanted) {
+            double counterMarginUnwanted, boolean broker) {
         public static final Economy FALLBACK = new Economy(false, false, 25_000L, 0.20D, 5_000L, 0.05D, 0.03D,
-                2_500L, 0.10D, 0.90D);
+                2_500L, 0.10D, 0.90D, true);
 
         public static final Codec<Economy> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled).forGetter(Economy::enabled),
@@ -218,7 +224,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Codec.DOUBLE.optionalFieldOf("counter_margin", FALLBACK.counterMargin)
                         .forGetter(Economy::counterMargin),
                 Codec.DOUBLE.optionalFieldOf("counter_margin_unwanted", FALLBACK.counterMarginUnwanted)
-                        .forGetter(Economy::counterMarginUnwanted)
+                        .forGetter(Economy::counterMarginUnwanted),
+                Codec.BOOL.optionalFieldOf("broker", FALLBACK.broker).forGetter(Economy::broker)
         ).apply(instance, Economy::new));
     }
 

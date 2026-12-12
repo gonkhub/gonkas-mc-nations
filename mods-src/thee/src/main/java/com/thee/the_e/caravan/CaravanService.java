@@ -226,10 +226,17 @@ public final class CaravanService {
 
     // The sign path a caravan from `from` to `to` would walk, or null when there is none and
     // so no caravan may go (#7).
+    //
+    // A road the Sculk has spread across is no road (1.68.0, sculk/SculkRoutes): this is the one
+    // place every "is there a road" question comes through - the scan, each leg as it leaves, a
+    // relay's two halves, the trade network's links - so cutting it here cuts it for all of them.
+    // A caravan already on the road keeps the route it set out with and arrives.
     @Nullable
     public static List<BlockPos> caravanRoute(MinecraftServer server, SettlementData data, Settlement from,
             Settlement to) {
-        return RoadRoute.find(server, data, from, to);
+        final List<BlockPos> route = RoadRoute.find(server, data, from, to);
+        return route != null && com.thee.the_e.sculk.SculkRoutes.cut(server, data, from.dimension(), route)
+                ? null : route;
     }
 
     // The length of road a caravan between these two would walk: the sign path where there is

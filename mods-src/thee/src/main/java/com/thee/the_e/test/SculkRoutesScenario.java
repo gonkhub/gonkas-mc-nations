@@ -1,0 +1,159 @@
+package com.thee.the_e.test;
+
+import java.util.List;
+
+import com.thee.the_e.caravan.CaravanService;
+import com.thee.the_e.caravan.RoadRoute;
+import com.thee.the_e.caravan.TradeNetwork;
+import com.thee.the_e.market.MarketData;
+import com.thee.the_e.sculk.SculkData;
+import com.thee.the_e.sculk.SculkSwitch;
+import com.thee.the_e.sculk.SculkTerrain;
+import com.thee.the_e.settlement.Claims;
+import com.thee.the_e.settlement.Settlement;
+import com.thee.the_e.settlement.SettlementData;
+import com.thee.the_e.stock.StationLedger;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+
+// THE SCULK AND WHAT PEOPLE BUILT (thee 1.68.0), with the Sculk on.
+//
+// Two colonies 320 blocks apart on a straight road, and a city of the Sculk woken half way:
+//   - the road is open before the city wakes, and while it holds no ground
+//   - once it holds the ground the road crosses, the road is cut and the trade network has no
+//     link between the two
+//   - with the Sculk switched off the same city cuts nothing
+//   - a city grown over one of the colonies does not cut the road inside that colony's borders
+//   - the road opens again when the city is gone
+// And on claimed ground the Sculk plants nothing, where the same ground unclaimed it does.
+final class SculkRoutesScenario {
+
+    private static final int A_COLONY = -950_021;
+    private static final int B_COLONY = -950_022;
+
+    private SculkRoutesScenario() {
+    }
+
+    static void run(CommandSourceStack source, TheeTest.Report report) {
+        final MinecraftServer server = source.getServer();
+        final SettlementData data = SettlementData.get(server);
+        final TestFixtures.Fixture aFix = TestFixtures.settlement(server, null, "CutA", 0, null, 0);
+        final TestFixtures.Fixture bFix = TestFixtures.settlement(server, null, "CutB", 20, null, 0);
+        if (aFix == null || bFix == null) {
+            report.skip("settlement fixtures unavailable");
+            return;
+        }
+        final Settlement a = aFix.settlement();
+        final Settlement b = bFix.settlement();
+        final StationLedger la = station(data, a, A_COLONY);
+        final StationLedger lb = station(data, b, B_COLONY);
+        RoadRoute.harnessRoad(a, b);
+        TradeNetwork.invalidate();
+        final SculkData sculk = SculkData.get(server);
+        final BlockPos half = new BlockPos((a.center().getX() + b.center().getX()) / 2, a.center().getY(),
+                (a.center().getZ() + b.center().getZ()) / 2);
+        try {
+            roads(server, data, report, a, b, sculk, half);
+            claims(server, report, sculk);
+        } finally {
+            sculk.remove(a.dimension(), half);
+            sculk.remove(a.dimension(), a.center());
+            Claims.setTestCover(null);
+            RoadRoute.clearHarnessRoads();
+            TradeNetwork.invalidate();
+            for (StationLedger ledger : List.of(la, lb)) {
+                List.copyOf(ledger.stations()).forEach(ledger::removeStation);
+                ledger.bindSettlement(null);
+            }
+        }
+    }
+
+    private static void roads(MinecraftServer server, SettlementData data, TheeTest.Report report, Settlement a,
+            Settlement b, SculkData sculk, BlockPos half) {
+        final var config = MarketData.config().sculk();
+        final long now = server.overworld().getGameTime();
+        report.check("the Sculk is on for this scenario", SculkSwitch.enabled(), "");
+        report.check("the road is open to begin with", CaravanService.caravanRoute(server, data, a, b) != null, "");
+
+        sculk.force(a.dimension(), half, Math.max(0L, config.massFor(1) - 1L), now);
+        report.check("a city that holds no ground cuts nothing",
+                CaravanService.caravanRoute(server, data, a, b) != null, "mass=" + (config.massFor(1) - 1L));
+
+        sculk.force(a.dimension(), half, config.massFor(1), now);
+        TradeNetwork.invalidate();
+        report.check("a city holding the ground the road crosses cuts it",
+                CaravanService.caravanRoute(server, data, a, b) == null, "radius=" + config.radiusFor(1) + " chunks");
+        report.check("from either end", CaravanService.caravanRoute(server, data, b, a) == null, "");
+        report.check("and the trade network has no way between the two",
+                TradeNetwork.path(server, data, a, b) == null, "path=" + TradeNetwork.path(server, data, a, b));
+
+        SculkSwitch.with(false, () -> report.check("with the Sculk off the same city cuts nothing",
+                CaravanService.caravanRoute(server, data, a, b) != null, ""));
+
+        sculk.remove(a.dimension(), half);
+        TradeNetwork.invalidate();
+        report.check("the road opens again when the city is gone",
+                CaravanService.caravanRoute(server, data, a, b) != null
+                        && TradeNetwork.path(server, data, a, b) != null, "");
+
+        // A city one chunk from A: its square lies over A and stops short of the open road
+        // beyond A's borders only if stage 1 reaches less than the 48 blocks a fixture claims.
+        sculk.force(a.dimension(), a.center(), config.massFor(1), now);
+        final boolean reachesPastTheBorder = config.radiusFor(1) * 16 + 15 > 48;
+        report.equal("a city over a colony cuts the road only where it leaves the colony's borders",
+                reachesPastTheBorder, CaravanService.caravanRoute(server, data, a, b) == null);
+        sculk.remove(a.dimension(), a.center());
+    }
+
+    private static void claims(MinecraftServer server, TheeTest.Report report, SculkData sculk) {
+        final ServerLevel level = server.overworld();
+        final ChunkPos spawn = new ChunkPos(level.getSharedSpawnPos());
+        final ChunkPos centre = new ChunkPos(spawn.x + 8, spawn.z + 8);
+        final int radius = 3;
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dz = -radius; dz <= radius; dz++) {
+                level.getChunk(centre.x + dx, centre.z + dz);
+            }
+        }
+        final BlockPos city = centre.getMiddleBlockPosition(64);
+        sculk.force(level.dimension(), city, MarketData.config().sculk().massFor(1), level.getGameTime());
+        try {
+            Claims.setTestCover(pos -> true);
+            report.equal("the Sculk plants nothing on claimed ground", 0, SculkTerrain.plantNow(level, centre, radius));
+            Claims.setTestCover(null);
+            final int planted = SculkTerrain.plantNow(level, centre, radius);
+            report.check("where the same ground unclaimed it does", planted > 0,
+                    "planted=" + planted + " (0 can also mean no catalyst site or no plantable ground in these "
+                            + (2 * radius + 1) * (2 * radius + 1) + " chunks, or a run that planted them already)");
+        } finally {
+            Claims.setTestCover(null);
+            sculk.remove(level.dimension(), city);
+            // Take the catalysts back out, so the next run finds the same bare ground this one did.
+            for (int dx = -radius; dx <= radius; dx++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    final ChunkPos chunk = new ChunkPos(centre.x + dx, centre.z + dz);
+                    for (int x = chunk.getMinBlockX(); x <= chunk.getMaxBlockX(); x++) {
+                        for (int z = chunk.getMinBlockZ(); z <= chunk.getMaxBlockZ(); z++) {
+                            final BlockPos top = new BlockPos(x, level.getHeight(
+                                    net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+                            if (level.getBlockState(top).is(net.minecraft.world.level.block.Blocks.SCULK_CATALYST)) {
+                                level.removeBlock(top, false);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static StationLedger station(SettlementData data, Settlement settlement, int colony) {
+        final StationLedger ledger = data.ledgerForColonyOrCreate(colony, settlement.dimension());
+        ledger.addStation(settlement.center());
+        ledger.bindSettlement(settlement.id());
+        return ledger;
+    }
+}

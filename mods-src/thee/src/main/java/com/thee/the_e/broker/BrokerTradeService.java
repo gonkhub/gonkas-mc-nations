@@ -97,7 +97,9 @@ public final class BrokerTradeService {
         if (!NumismaticsIntegration.isAvailable()) {
             return BrokerStatus.NO_CURRENCY;
         }
-        if (!com.thee.the_e.market.Economy.enabled()) {
+        // Money off, or the Brokers' own switch off (#111): either way no Broker trades, and the
+        // readout says the same thing for both.
+        if (!com.thee.the_e.market.Economy.brokers()) {
             return BrokerStatus.MONEY_SHELVED;
         }
         return null;

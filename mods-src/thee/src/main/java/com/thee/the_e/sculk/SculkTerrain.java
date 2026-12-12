@@ -227,6 +227,11 @@ public final class SculkTerrain {
         if (tooCloseToSettlement(level, at)) {
             return false;
         }
+        // And never on or beside claimed ground (1.68.0): a catalyst turns what dies within a
+        // few blocks of it, so one planted against a border would reach across it.
+        if (com.thee.the_e.settlement.Claims.near(level, at, CLAIM_MARGIN_BLOCKS)) {
+            return false;
+        }
         if (level.getBlockState(at).is(Blocks.SCULK_CATALYST)) {
             return false;
         }
@@ -237,6 +242,10 @@ public final class SculkTerrain {
         theE.LOGGER.debug("[{}] sculk: catalyst planted at {} {} {}", theE.MODID, x, y, z);
         return true;
     }
+
+    // How far from claimed ground a catalyst is kept: a chunk, comfortably more than the eight
+    // blocks a catalyst listens over plus what one death's charge can walk.
+    static final int CLAIM_MARGIN_BLOCKS = 16;
 
     // Is this inside a settlement's safe radius?
     //

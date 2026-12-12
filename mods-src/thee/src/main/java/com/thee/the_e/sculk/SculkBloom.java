@@ -159,10 +159,16 @@ public final class SculkBloom {
         if (SculkTerrain.tooCloseToSettlement(level, at)) {
             return false;
         }
+        final int iterations = Math.max(1, config.iterationsPerSeed());
+        // CLAIMED GROUND IS NEVER TURNED (1.68.0; the rule is the pack's, not the Sculk's: nothing
+        // touches a claim). A bloom is a spreader walked `iterations` steps from its seed, one
+        // block a step, so no seed is started closer to a claim than it could walk.
+        if (com.thee.the_e.settlement.Claims.near(level, at, iterations + 2)) {
+            return false;
+        }
 
         final SculkSpreader spreader = SculkSpreader.createWorldGenSpreader();
         spreader.addCursors(at, charge);
-        final int iterations = Math.max(1, config.iterationsPerSeed());
         for (int i = 0; i < iterations && !spreader.getCursors().isEmpty(); i++) {
             spreader.updateCursors(level, at, level.getRandom(), true);
         }

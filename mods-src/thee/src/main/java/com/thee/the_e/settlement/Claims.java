@@ -49,6 +49,22 @@ public final class Claims {
         return ColonyIntegration.colonyAt(server.getServer(), server.dimension(), pos) != null;
     }
 
+    // Is any claimed ground within `blocks` of here? Claims are whole chunks, so this asks once
+    // for each chunk the square around `pos` touches. For things that spread from where they
+    // start (the Sculk's catalysts and blooms): keeping the seed off a claim is not enough when
+    // what grows from it can reach one.
+    public static boolean near(Level level, BlockPos pos, int blocks) {
+        final int reach = Math.max(0, blocks);
+        for (int cx = (pos.getX() - reach) >> 4; cx <= (pos.getX() + reach) >> 4; cx++) {
+            for (int cz = (pos.getZ() - reach) >> 4; cz <= (pos.getZ() + reach) >> 4; cz++) {
+                if (covers(level, new BlockPos((cx << 4) + 8, pos.getY(), (cz << 4) + 8))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     // Is fire kept off this block: claimed ground, with the `claims.fireproof` switch on?
     public static boolean fireproof(Level level, BlockPos pos) {
         return MarketData.config().claims().fireproof() && covers(level, pos);
