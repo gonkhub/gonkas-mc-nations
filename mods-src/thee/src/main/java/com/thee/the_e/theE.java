@@ -248,6 +248,8 @@ public class theE {
             com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
+            // Ground a dead city held goes back, a couple of chunks a tick (#118).
+            com.thee.the_e.sculk.SculkRecession.tick(event.getServer());
             // Makes the world agree with the caravan records: spawns a porter where a
             // player can see one, removes it again when nobody can. Reads the records
             // and never writes them, so it runs AFTER the service that owns them and

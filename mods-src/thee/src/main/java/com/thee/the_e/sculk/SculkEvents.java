@@ -51,6 +51,8 @@ public final class SculkEvents {
         // Queued, not converted here: a load event is the wrong place to spend a
         // few hundred block writes. SculkTerrain.tick drains it against a budget.
         SculkTerrain.onChunkLoad(level, chunk.getPos());
+        // And the other way: ground a dead city once held is put right as it loads (1.71.0).
+        SculkRecession.onChunkLoad(level, chunk.getPos());
     }
 
     // Puts a Heart at the centre of every live node whose city sits in this chunk.

@@ -33,6 +33,9 @@ import net.minecraft.world.level.ChunkPos;
 // A railway is a network, so there it is a question of whether any way round is left
 // (thee 1.69.0), asked of a made-up network of four stops: the direct line and a loop round.
 // And on claimed ground the Sculk plants nothing, where the same ground unclaimed it does.
+// And when a city's Heart is destroyed the sculk on the surface of its old ground goes back
+// (thee 1.71.0): grass where it was open over dirt, the veins and catalysts gone, nothing while
+// the city lives, nothing on a claim, and nothing deep down where the world's own sculk is.
 final class SculkRoutesScenario {
 
     private static final int A_COLONY = -950_021;
@@ -63,6 +66,7 @@ final class SculkRoutesScenario {
             roads(server, data, report, a, b, sculk, half);
             network(server, data, report, a, b, sculk, half);
             claims(server, report, sculk);
+            recession(server, report, sculk);
         } finally {
             sculk.remove(a.dimension(), half);
             sculk.remove(a.dimension(), a.center());
@@ -211,6 +215,67 @@ final class SculkRoutesScenario {
                     }
                 }
             }
+        }
+    }
+
+    private static void recession(MinecraftServer server, TheeTest.Report report, SculkData sculk) {
+        final ServerLevel level = server.overworld();
+        final ChunkPos spawn = new ChunkPos(level.getSharedSpawnPos());
+        final ChunkPos chunk = new ChunkPos(spawn.x - 9, spawn.z - 9);
+        level.getChunk(chunk.x, chunk.z);
+        final int x = chunk.getMiddleBlockX();
+        final int z = chunk.getMiddleBlockZ();
+        // A little platform well above the ground, so what is under the sculk is known: dirt
+        // with sculk on it and a vein on that, open to the sky; and one sculk block far below it.
+        final int y = Math.min(level.getMaxBuildHeight() - 6,
+                level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) + 30);
+        final BlockPos dirt = new BlockPos(x, y, z);
+        final BlockPos turned = dirt.above();
+        final BlockPos vein = turned.above();
+        final BlockPos catalyst = new BlockPos(x + 2, y + 1, z);
+        // Twenty blocks under the real ground of its own column, where the band does not reach.
+        final BlockPos deep = new BlockPos(x + 4, level.getHeight(
+                net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x + 4, z) - 20, z);
+        final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before = new java.util.LinkedHashMap<>();
+        for (BlockPos pos : List.of(dirt, turned, vein, catalyst.below(), catalyst, deep)) {
+            before.put(pos, level.getBlockState(pos));
+        }
+        final BlockPos city = chunk.getMiddleBlockPosition(-40);
+        try {
+            level.setBlock(dirt, net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 3);
+            level.setBlock(turned, net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState(), 3);
+            level.setBlock(vein, net.minecraft.world.level.block.Blocks.SCULK_VEIN.defaultBlockState(), 3);
+            level.setBlock(catalyst.below(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 3);
+            level.setBlock(catalyst, net.minecraft.world.level.block.Blocks.SCULK_CATALYST.defaultBlockState(), 3);
+            level.setBlock(deep, net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState(), 3);
+
+            final var node = sculk.force(level.dimension(), city, MarketData.config().sculk().massFor(1),
+                    level.getGameTime());
+            report.check("ground a living city holds is not abandoned",
+                    !com.thee.the_e.sculk.SculkRecession.abandoned(sculk, level.dimension(), chunk), "");
+            com.thee.the_e.sculk.SculkService.harnessKill(node);
+            report.check("ground a dead city held is", com.thee.the_e.sculk.SculkRecession.abandoned(sculk,
+                    level.dimension(), chunk), "peak=" + node.peakMass());
+
+            Claims.setTestCover(pos -> true);
+            report.equal("on a claim nothing goes back", 0, com.thee.the_e.sculk.SculkRecession.recede(level, chunk));
+            Claims.setTestCover(null);
+            final int changed = com.thee.the_e.sculk.SculkRecession.recede(level, chunk);
+            report.check("off a claim it does", changed >= 3, "changed=" + changed);
+            report.check("sculk open to the sky over dirt comes back as grass",
+                    level.getBlockState(turned).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK),
+                    "now=" + level.getBlockState(turned));
+            report.check("the vein and the catalyst are gone", level.getBlockState(vein).isAir()
+                    && level.getBlockState(catalyst).isAir(), "vein=" + level.getBlockState(vein) + " catalyst="
+                    + level.getBlockState(catalyst));
+            report.check("sculk far below the surface is left alone",
+                    level.getBlockState(deep).is(net.minecraft.world.level.block.Blocks.SCULK), "");
+            report.equal("and a second pass finds nothing to do", 0,
+                    com.thee.the_e.sculk.SculkRecession.recede(level, chunk));
+        } finally {
+            Claims.setTestCover(null);
+            sculk.remove(level.dimension(), city);
+            before.forEach((pos, state) -> level.setBlock(pos, state, 3));
         }
     }
 
