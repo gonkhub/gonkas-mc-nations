@@ -52,18 +52,23 @@ public class CaravanStationBuilding extends AbstractBuilding {
         return SCHEMATIC_NAME;
     }
 
-    // One level, and that is a design decision rather than a stub.
+    // TWO LEVELS, AND THE SECOND IS THE RAILWAY (thee 1.72.0, #122; the user's ruling, 2026-12-12).
     //
-    // Levels in Minecolonies exist to scale a worker's output and a building's storage. This
-    // building has no worker, and its storage is the global ledger, which is sized by the
-    // settlement's tier rather than by the hut. A second level would be a bigger shed that
-    // does exactly the same thing, plus a second blueprint to author and keep consistent.
+    // Level 1 is the early-game station: planks, gravel and fences, nothing from Create, so a
+    // new colony can join the trade network before it has any automation. It used to come with
+    // a Create train station and a postbox built in, and its hut took a brass casing to craft,
+    // which made the door to trade a mid-game build.
     //
-    // If throughput ever wants gating, the honest knob is the station's quota — a number in
-    // config or on the ledger — not a building level.
+    // Level 2 is the same building with the train station and the postbox back, and a line of
+    // track laid down the gravel bed for a train to pull in on. A colony upgrades to it once it
+    // has the track and the station to give its Builder.
+    //
+    // The level changes nothing in the trade code. Rail is found by a Create station standing
+    // near the hut (rail.RailLinks), whoever put it there, so a level 1 station with a station
+    // built by hand beside it is on the railway too.
     @Override
     public int getMaxBuildingLevel() {
-        return 1;
+        return 2;
     }
 
     // THE PACK AND PATH ARE FIXED, NOT TAKEN FROM THE COLONY'S STYLE.
@@ -134,9 +139,12 @@ public class CaravanStationBuilding extends AbstractBuilding {
         return PACK;
     }
 
+    // Minecolonies reads the level a building is AT from the last digit of this, and swaps that
+    // digit for the next level's when it writes an upgrade order (WorkOrderBuilding.create), so
+    // it has to follow the level. An unbuilt station (level 0) names level 1, the one to build.
     @Override
     public String getBlueprintPath() {
-        return PATH;
+        return getBuildingLevel() >= 2 ? PATH.replace("1.blueprint", "2.blueprint") : PATH;
     }
 
     // ---- lifecycle ------------------------------------------------------------------

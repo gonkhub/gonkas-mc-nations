@@ -10,7 +10,7 @@
     "X": { "tag": "minecraft:planks" },
     "S": { "item": "structurize:sceptergold" },
     "I": { "tag": "c:chests" },
-    "C": { "item": "create:brass_casing" }
+    "C": { "item": "minecraft:hay_block" }
   },
   "result": {
     "id": "thee:blockhutcaravanstation",
