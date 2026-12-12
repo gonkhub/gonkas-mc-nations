@@ -190,9 +190,19 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // transit_fee is the share of the goods price each colony a multi-hop shipment passes
     // through earns for carrying it on (caravan/TradeNetwork). Paid by the buyer, so a transfer,
     // not a mint.
+    //
+    // THE COUNTER (thee 1.65.0, #113; caravan/Counter), the user's rulings of 2026-12-12:
+    //   - counter_budget: what a colony will spend a day buying from players who walk up, until
+    //     its owner sets a figure of their own in the station window. Zero closes every counter
+    //     whose owner has not.
+    //   - counter_margin: taken off the price of goods some colony on the network is asking for.
+    //   - counter_margin_unwanted: taken off everything else. This is the junk filter: goods
+    //     nobody asked for pay next to nothing, so the budget goes on what the world needs.
     public record Economy(boolean enabled, boolean nations, long foundingGrant, double mintFraction,
-            long mintDailyCap, double marketFee, double transitFee) {
-        public static final Economy FALLBACK = new Economy(false, false, 25_000L, 0.20D, 5_000L, 0.05D, 0.03D);
+            long mintDailyCap, double marketFee, double transitFee, long counterBudget, double counterMargin,
+            double counterMarginUnwanted) {
+        public static final Economy FALLBACK = new Economy(false, false, 25_000L, 0.20D, 5_000L, 0.05D, 0.03D,
+                2_500L, 0.10D, 0.90D);
 
         public static final Codec<Economy> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled).forGetter(Economy::enabled),
@@ -201,7 +211,12 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Codec.DOUBLE.optionalFieldOf("mint_fraction", FALLBACK.mintFraction).forGetter(Economy::mintFraction),
                 Codec.LONG.optionalFieldOf("mint_daily_cap", FALLBACK.mintDailyCap).forGetter(Economy::mintDailyCap),
                 Codec.DOUBLE.optionalFieldOf("market_fee", FALLBACK.marketFee).forGetter(Economy::marketFee),
-                Codec.DOUBLE.optionalFieldOf("transit_fee", FALLBACK.transitFee).forGetter(Economy::transitFee)
+                Codec.DOUBLE.optionalFieldOf("transit_fee", FALLBACK.transitFee).forGetter(Economy::transitFee),
+                Codec.LONG.optionalFieldOf("counter_budget", FALLBACK.counterBudget).forGetter(Economy::counterBudget),
+                Codec.DOUBLE.optionalFieldOf("counter_margin", FALLBACK.counterMargin)
+                        .forGetter(Economy::counterMargin),
+                Codec.DOUBLE.optionalFieldOf("counter_margin_unwanted", FALLBACK.counterMarginUnwanted)
+                        .forGetter(Economy::counterMarginUnwanted)
         ).apply(instance, Economy::new));
     }
 

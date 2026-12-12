@@ -207,6 +207,9 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.nation.TerritoryNetwork::register);
         // Trade routes and the player's own shipments on the world map (thee 1.51.0, #33).
         modEventBus.addListener(com.thee.the_e.caravan.TradeMapNetwork::register);
+        // The counter: selling to the colony you are standing in, from the map or /sell (#113).
+        modEventBus.addListener(com.thee.the_e.caravan.CounterNetwork::register);
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                     if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {

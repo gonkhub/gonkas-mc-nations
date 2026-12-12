@@ -2,6 +2,9 @@
 <!--
   The caravan station's Trade Stats tab (thee 1.45.0). Same paper and geometry as the
   Minimum Stock tab beside it. IDs here are contract with StationStatsWindow.
+
+  At the foot, the counter's settings (thee 1.65.0, #113): spurs a day and margin, each a box,
+  and Set.
 -->
 <window xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/ldtteam/BlockUI/version/main/src/main/resources/assets/blockui/gui/block_ui.xsd"
@@ -20,7 +23,7 @@
     <text size="34 11" pos="132 64" color="black" textscale="0.8" textalign="MIDDLE_RIGHT"
           label="$(com.thee.station.stats.received)"/>
 
-    <list id="items" size="170 158" pos="10 76"
+    <list id="items" size="170 100" pos="10 76"
           emptytext="$(com.thee.station.stats.empty)" emptycolor="black">
         <box size="100% 17" linewidth="1">
             <itemicon id="icon" size="16 16" pos="1 1"/>
@@ -30,4 +33,15 @@
             <text id="received" size="34 12" pos="122 3" color="black" textscale="0.8" textalign="MIDDLE_RIGHT"/>
         </box>
     </list>
+
+    <text size="166 11" pos="12 181" color="black" textscale="0.75" label="$(com.thee.station.counter)"/>
+    <text id="counterToday" size="166 10" pos="12 192" color="black" textscale="0.65"/>
+    <text size="56 12" pos="12 207" color="black" textscale="0.7" label="$(com.thee.station.counter.budget)"/>
+    <input id="counterBudget" size="48 14" pos="70 204" maxlength="9"/>
+    <text size="56 12" pos="12 223" color="black" textscale="0.7" label="$(com.thee.station.counter.margin)"/>
+    <input id="counterMargin" size="24 14" pos="70 220" maxlength="2"/>
+    <text id="counterAuto" size="82 10" pos="98 224" color="black" textscale="0.6"/>
+    <button id="counterSet" size="40 15" pos="134 204" color="black"
+            source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"
+            label="$(com.thee.station.counter.set)"/>
 </window>

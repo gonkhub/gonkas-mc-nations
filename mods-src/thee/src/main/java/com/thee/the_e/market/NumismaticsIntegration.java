@@ -94,6 +94,31 @@ public final class NumismaticsIntegration {
         }
     }
 
+    // Pays a player in coins (thee 1.65.0, #113): into their inventory, made up into the fewest
+    // coins with whatever they already carry, and anything that does not fit dropped at their
+    // feet. False without Numismatics - there is no coin to pay in - and then nothing is paid.
+    public static boolean payPlayer(net.minecraft.server.level.ServerPlayer player, long spurs) {
+        if (!isAvailable()) {
+            return false;
+        }
+        if (spurs <= 0L) {
+            return true;
+        }
+        final long unpaid = CoinPurse.depositConsolidated(player.getInventory(), spurs);
+        if (unpaid > 0L) {
+            final net.minecraft.world.SimpleContainer overflow = new net.minecraft.world.SimpleContainer(54);
+            CoinPurse.deposit(overflow, unpaid);
+            for (int slot = 0; slot < overflow.getContainerSize(); slot++) {
+                final ItemStack stack = overflow.getItem(slot);
+                if (!stack.isEmpty()) {
+                    player.drop(stack, false);
+                }
+            }
+        }
+        player.getInventory().setChanged();
+        return true;
+    }
+
     // Harness only — see BankBridge's headless section. Null / EMPTY without Numismatics,
     // which is the caller's cue to say why the simulation cannot run rather than to run a
     // cardless one and report it as a pass.

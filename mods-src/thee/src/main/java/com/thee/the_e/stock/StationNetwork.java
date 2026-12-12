@@ -199,9 +199,10 @@ public final class StationNetwork {
     }
 
     // The ledger behind `hut` if `player` may act on it, else null. The four checks SetQuota makes,
-    // in one place for every trade-tab message.
+    // in one place for every trade-tab message. Public for the counter's settings
+    // (caravan.CounterNetwork), which are held to the same bar.
     @org.jetbrains.annotations.Nullable
-    private static StationLedger ledgerFor(final ServerPlayer player, final BlockPos hut) {
+    public static StationLedger ledgerFor(final ServerPlayer player, final BlockPos hut) {
         if (!player.blockPosition().closerThan(hut, REACH)) {
             return null;
         }
@@ -235,7 +236,7 @@ public final class StationNetwork {
 
     // Shows the change in the open window at once (thee 1.51.1): without this the tab waited for
     // the station's next work pass, and a player who saw no new order row placed it again.
-    private static void refresh(final StationLedger ledger, final BlockPos hut) {
+    public static void refresh(final StationLedger ledger, final BlockPos hut) {
         ColonyIntegration.markBuildingDirty(
                 new ColonyIntegration.ColonyRef(ledger.colonyId(), ledger.dimension()), hut);
     }

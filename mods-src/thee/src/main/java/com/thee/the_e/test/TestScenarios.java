@@ -78,6 +78,7 @@ final class TestScenarios {
         register.accept("vessel", com.thee.the_e.freight.VesselScenario::run);
         register.accept("trade-network", TradeNetworkScenario::run);
         register.accept("trade-tabs", TradeTabsScenario::run);
+        register.accept("counter", CounterScenario::run);
         register.accept("station-platform", StationPlatformScenario::run);
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
         register.accept("config", TestScenarios::config);

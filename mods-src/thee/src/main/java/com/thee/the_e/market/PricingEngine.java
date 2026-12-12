@@ -307,6 +307,72 @@ public final class PricingEngine {
         return new Quote(item, direction, quantity, filled, total, firstUnit, lastUnit, demand);
     }
 
+    // ---- a sale, unit by unit (thee 1.65.0, #113) ---------------------------------------
+
+    // What this settlement would pay for goods sold to it now, one unit at a time: the figures
+    // quote() works out for SELL_TO_SETTLEMENT, kept apart so a caller can price each unit by a
+    // rule of its own (caravan.Counter pays some units at ANOTHER colony's price) and still be
+    // held to the round-trip backstop.
+    //
+    //   bid(unit, premium)  quote()'s price for that unit, with or without this settlement's own
+    //                       request premium.
+    //   ceiling(unit)       the most that unit may be paid whatever the rule: what buying it
+    //                       straight back would cost at the state the sale leaves, over
+    //                       round_trip_margin. bid() is never above it. ANYTHING A CALLER PAYS
+    //                       FROM ANOTHER SOURCE MUST BE CAPPED TO IT, or selling here and buying
+    //                       back here makes money - the copper-ingot exploit in the header.
+    //
+    // Units count from zero and each is priced at the pressure the ones before it left, as
+    // quote() prices them; execute() then banks the same pressure for the whole sale.
+    public record SaleCurve(double base, Defaults defaults, double pressure, double impactPerUnit, boolean onBill,
+            double staleNow, double stalePostSale, double settlementMultiplier, double famine) {
+
+        public double bid(int unit, boolean premium) {
+            final double at = pressure - impactPerUnit * unit;
+            final boolean bill = premium && onBill;
+            final double halfSpread = defaults.spread() / 2.0D;
+            final double here = mid(base, defaults, at, bill, staleNow, settlementMultiplier, famine);
+            final double after = mid(base, defaults, at - impactPerUnit, bill, stalePostSale,
+                    settlementMultiplier, famine);
+            return Math.min(here * (1.0D - halfSpread),
+                    after * (1.0D + halfSpread) / Math.max(1.0D, defaults.roundTripMargin()));
+        }
+
+        public double ceiling(int unit) {
+            final double after = mid(base, defaults, pressure - impactPerUnit * (unit + 1), onBill, stalePostSale,
+                    settlementMultiplier, famine);
+            return after * (1.0D + defaults.spread() / 2.0D) / Math.max(1.0D, defaults.roundTripMargin());
+        }
+    }
+
+    // Null when the item has no price, which is how quote() says "not dealt in here" too.
+    @Nullable
+    public static SaleCurve saleCurve(MinecraftServer server, Settlement settlement, Item item) {
+        final MarketConfig config = MarketData.config();
+        final double base = MarketData.baseFor(item);
+        if (base <= 0.0D) {
+            return null;
+        }
+        final Defaults defaults = config.defaults();
+        final double demand = demandPerDay(server, settlement, item, defaults);
+        final double impactPerUnit = defaults.tradeImpact() / Math.max(1.0D, demand);
+        final com.thee.the_e.stock.SettlementStock stock = SettlementData.get(server).stock(settlement);
+        final long gameTime = server.overworld().getGameTime();
+        final double pressure = settlement.tradePressure(item, gameTime, defaults.pressureHalfLifeTicks());
+        final MarketConfig.Treasury treasuryCfg = config.treasury();
+        final double activityFactor = TreasuryService.activityFactor(settlement, treasuryCfg, gameTime);
+        final double housingFactor = treasuryCfg.housingFactor(TreasuryService.housing(server, settlement));
+        final double settlementMultiplier =
+                Math.max(0.0D, 1.0D + defaults.activityPriceWeight() * (activityFactor - 1.0D))
+                        * Math.max(0.0D, 1.0D + defaults.housingPriceWeight() * (housingFactor - 1.0D));
+        final double staleNow = config.staleness().multiplierFor(gameTime - stock.freshnessTick(item, gameTime));
+        // Goods landing on a bare shelf start a new clock, as in quote().
+        final double stalePostSale = stock.count(item) <= 0 ? 1.0D : staleNow;
+        final double famine = Famine.isEdible(item) ? Famine.priceMultiplier(server, settlement) : 1.0D;
+        return new SaleCurve(base, defaults, pressure, impactPerUnit, onProjectBill(server, settlement, item),
+                staleNow, stalePostSale, settlementMultiplier, famine);
+    }
+
     // Quotes, then commits: moves the goods and banks the resulting price pressure.
     // Currency is intentionally not moved here — the coin side belongs to the settlement
     // trade menu (§8.2), which pays in Numismatics coins.

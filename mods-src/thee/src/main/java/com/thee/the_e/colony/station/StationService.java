@@ -264,6 +264,9 @@ public final class StationService {
             ledger.markHandsActive(now + 1_200L);
         }
         refreshAutoExport(building, data, ledger, stock, now);
+        // Counter stock the colony itself has come to need goes on to the Warehouse (#113).
+        ledger.settlementId().map(data::byId).ifPresent(settlement ->
+                com.thee.the_e.caravan.Counter.releaseForColony(level.getServer(), data, settlement, ledger));
         // STATION HANDS DO ALL THE CARRYING (thee 1.52.0, #35). The user's ruling, 2026-11-27: "a
         // courier should never deliver or pickup goods from the caravan station". So the station no
         // longer asks Couriers for anything (topUp, fetchProvisions and handOff are retired),
@@ -327,7 +330,9 @@ public final class StationService {
             }
             // What the ledger already holds of it counts toward the target, so a station that
             // has fetched its export up does not ask for the same amount again on top.
-            final int target = Math.min(Math.min(AUTO_PER_ITEM, entry.getValue() + ledger.count(entry.getKey())), room);
+            // Less what was bought over the counter (#113), which is for sale on top of this.
+            final int target = Math.min(Math.min(AUTO_PER_ITEM, entry.getValue() + ledger.count(entry.getKey())
+                    - ledger.counterHeld(entry.getKey())), room);
             next.put(entry.getKey(), target);
             room -= target;
         }

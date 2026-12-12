@@ -99,8 +99,23 @@ public final class StationLedger {
             // carried in, and how much of each outgoing item the hands have already carried out.
             PlatformParcel.CODEC.listOf().optionalFieldOf("platformIn", List.of()).forGetter(StationLedger::platformIn),
             Codec.unboundedMap(BuiltInRegistries.ITEM.byNameCodec(), Codec.INT)
-                    .optionalFieldOf("platformOut", Map.<Item, Integer>of()).forGetter(StationLedger::platformOut)
+                    .optionalFieldOf("platformOut", Map.<Item, Integer>of()).forGetter(StationLedger::platformOut),
+            // The counter (thee 1.65.0, #113): what the owner set, what it has spent today, and
+            // the goods bought over it that the station is holding for sale.
+            CounterState.CODEC.optionalFieldOf("counter").forGetter(StationLedger::counterState)
     ).apply(instance, StationLedger::new));
+
+    // The counter's saved state. `budget` -1 is "the pack's default", `margin` -1 is automatic.
+    public record CounterState(long budget, int margin, long day, long spent, Map<Item, Integer> held) {
+        static final Codec<CounterState> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.LONG.optionalFieldOf("budget", -1L).forGetter(CounterState::budget),
+                Codec.INT.optionalFieldOf("margin", -1).forGetter(CounterState::margin),
+                Codec.LONG.optionalFieldOf("day", 0L).forGetter(CounterState::day),
+                Codec.LONG.optionalFieldOf("spent", 0L).forGetter(CounterState::spent),
+                Codec.unboundedMap(BuiltInRegistries.ITEM.byNameCodec(), Codec.INT)
+                        .optionalFieldOf("held", Map.<Item, Integer>of()).forGetter(CounterState::held)
+        ).apply(instance, CounterState::new));
+    }
 
     private final int colonyId;
     private final ResourceKey<Level> dimension;
@@ -115,6 +130,11 @@ public final class StationLedger {
     private final List<StationOrder> orders = new ArrayList<>();
     private final List<PlatformParcel> platformIn = new ArrayList<>();
     private final Map<Item, Integer> platformOut = new HashMap<>();
+    private long counterBudget = -1L;
+    private int counterMargin = -1;
+    private long counterDay;
+    private long counterSpent;
+    private final Map<Item, Integer> counterHeld = new HashMap<>();
 
     // Set by whoever owns this ledger's storage, so a mutation can mark the save dirty
     // without this class knowing what SavedData is. Same `attach` arrangement Settlement and
@@ -154,6 +174,26 @@ public final class StationLedger {
             Optional<UUID> settlementId, Optional<StationStats> stats, Map<Item, Integer> autoExport,
             List<Item> never, List<StationOrder> orders, List<PlatformParcel> platformIn,
             Map<Item, Integer> platformOut) {
+        this(colonyId, dimension, goods, quotas, stations, freshness, settlementId, stats, autoExport, never, orders,
+                platformIn, platformOut, Optional.empty());
+    }
+
+    public StationLedger(int colonyId, ResourceKey<Level> dimension, Map<Item, Integer> goods,
+            Map<Item, Integer> quotas, List<BlockPos> stations, Map<Item, Long> freshness,
+            Optional<UUID> settlementId, Optional<StationStats> stats, Map<Item, Integer> autoExport,
+            List<Item> never, List<StationOrder> orders, List<PlatformParcel> platformIn,
+            Map<Item, Integer> platformOut, Optional<CounterState> counter) {
+        counter.ifPresent(saved -> {
+            this.counterBudget = saved.budget();
+            this.counterMargin = saved.margin();
+            this.counterDay = saved.day();
+            this.counterSpent = saved.spent();
+            saved.held().forEach((item, count) -> {
+                if (count > 0) {
+                    this.counterHeld.put(item, count);
+                }
+            });
+        });
         for (PlatformParcel parcel : platformIn) {
             if (parcel.count() > 0) {
                 this.platformIn.add(parcel);
@@ -374,19 +414,126 @@ public final class StationLedger {
 
     // What this station holds for sale: the player's quota where one is set, which always wins,
     // otherwise the automatic amount, unless the player said never (1.51.0, #33).
+    //
+    // Whatever was bought over the counter (#113) is for sale on top of either: it was bought to
+    // be sold on, and "never export" is about what leaves the Warehouse on its own.
     public int exportTarget(Item item) {
+        final int held = counterHeld(item);
         final int set = quota(item);
         if (set > 0) {
-            return set;
+            return set + held;
         }
         if (neverExport.contains(item)) {
-            return 0;
+            return held;
         }
         // A luxury (#104): everything above what the colony keeps for its own citizens.
         if (Luxuries.is(item)) {
             return Math.max(0, count(item) - Luxuries.KEEP);
         }
-        return autoExport(item);
+        return autoExport(item) + held;
+    }
+
+    // ---- the counter (thee 1.65.0, #113) ----------------------------------------------
+    //
+    // GOODS BOUGHT OVER THE COUNTER STAY AT THE STATION. `counterHeld` is how many of each item
+    // the station holds because a player sold them here. They count as for sale (exportTarget) and
+    // as kept (keep), so the network can buy them and the Station Hands do not carry them to the
+    // Warehouse. They go in only when the colony itself asks for them (caravan.Counter releases
+    // them). They are the LAST of an item to leave: debit() only trims the figure down to what is
+    // left, so stock held under a quota sells first and is fetched up again as it always was.
+
+    // Spurs a day this colony spends at its counter; -1 until the owner sets one, meaning the
+    // pack's default (MarketConfig.Economy.counterBudget).
+    public long counterBudget() {
+        return counterBudget;
+    }
+
+    public void setCounterBudget(long spurs) {
+        final long next = Math.max(-1L, Math.min(spurs, 1_000_000_000L));
+        if (next != counterBudget) {
+            counterBudget = next;
+            markDirty();
+        }
+    }
+
+    // The margin in percent the owner set, or -1 for automatic.
+    public int counterMargin() {
+        return counterMargin;
+    }
+
+    public void setCounterMargin(int percent) {
+        final int next = Math.max(-1, Math.min(percent, 95));
+        if (next != counterMargin) {
+            counterMargin = next;
+            markDirty();
+        }
+    }
+
+    public long counterSpent(long day) {
+        return day == counterDay ? counterSpent : 0L;
+    }
+
+    public void counterSpend(long day, long spurs) {
+        if (day != counterDay) {
+            counterDay = day;
+            counterSpent = 0L;
+        }
+        counterSpent += Math.max(0L, spurs);
+        markDirty();
+    }
+
+    public int counterHeld(Item item) {
+        return Math.min(counterHeld.getOrDefault(item, 0), count(item));
+    }
+
+    public Map<Item, Integer> counterHeldAll() {
+        return Collections.unmodifiableMap(counterHeld);
+    }
+
+    // Call AFTER the goods are on the ledger: the figure never stands above the count.
+    public void holdAtCounter(Item item, int amount) {
+        if (amount > 0) {
+            counterHeld.put(item, Math.min(count(item), counterHeld.getOrDefault(item, 0) + amount));
+            markDirty();
+        }
+    }
+
+    // Lets up to `amount` go on to the colony; returns how many were let go.
+    public int releaseFromCounter(Item item, int amount) {
+        final int released = Math.min(Math.max(0, amount), counterHeld(item));
+        if (released > 0) {
+            trimCounter(item, counterHeld(item) - released);
+            markDirty();
+        }
+        return released;
+    }
+
+    // Back to a counter nobody has touched. For the test harness, whose fixture ledgers outlive
+    // the run that made them.
+    public void clearCounter() {
+        counterBudget = -1L;
+        counterMargin = -1;
+        counterDay = 0L;
+        counterSpent = 0L;
+        counterHeld.clear();
+        markDirty();
+    }
+
+    private void trimCounter(Item item, int most) {
+        if (counterHeld.getOrDefault(item, 0) > most) {
+            if (most > 0) {
+                counterHeld.put(item, most);
+            } else {
+                counterHeld.remove(item);
+            }
+        }
+    }
+
+    private Optional<CounterState> counterState() {
+        if (counterBudget < 0L && counterMargin < 0 && counterSpent <= 0L && counterHeld.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new CounterState(counterBudget, counterMargin, counterDay, counterSpent, Map.copyOf(counterHeld)));
     }
 
     // ---- never export (thee 1.51.0, #33) ----------------------------------------------
@@ -582,6 +729,7 @@ public final class StationLedger {
             } else {
                 goods.remove(item);
             }
+            trimCounter(item, left);
             markDirty();
         }
         return removed;
