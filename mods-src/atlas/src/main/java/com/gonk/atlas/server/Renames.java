@@ -111,6 +111,30 @@ public final class Renames {
                 : "Renamed " + old + " to " + now);
     }
 
+    // A river's rename (1.38.0, #100). `current` is every river name on the continent as it
+    // stands, in order, `index` the one being renamed. Rivers have no finder of their own: the
+    // caller has checked that `who` discovered the continent, whose rivers these are.
+    public static Result applyRiver(MinecraftServer server, AtlasGeometry.Plate plate, int index,
+            List<String> current, String name, String who) {
+        name = clean(name);
+        final String problem = basic(name);
+        if (problem != null) {
+            return new Result(false, problem);
+        }
+        final String old = current.get(index);
+        if (name.equals(old)) {
+            return new Result(false, "It is already called " + old);
+        }
+        for (int k = 0; k < current.size(); k++) {
+            if (k != index && current.get(k).equalsIgnoreCase(name)) {
+                return new Result(false, "Another river on this continent is already called " + current.get(k));
+            }
+        }
+        AtlasNames.get(server).setRiver(plate.i(), plate.j(), index, name);
+        Atlas.LOGGER.info("{} renamed {} (plate {},{} river {}) to {}", who, old, plate.i(), plate.j(), index, name);
+        return new Result(true, "Renamed " + old + " to " + name);
+    }
+
     // Sends every online player the sea's info again, and that of every cell of its body (#70),
     // which all show the body's name and finder.
     public static RegionInfo pushSea(MinecraftServer server, AtlasGeometry.Sea sea) {

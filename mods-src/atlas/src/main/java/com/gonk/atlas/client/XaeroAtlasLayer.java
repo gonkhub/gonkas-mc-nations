@@ -157,6 +157,13 @@ final class XaeroAtlasLayer {
                     tab = OceanTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, mx, my);
                     gg.pose().popPose();
                 }
+            } else if (riverPinned()) {
+                gg.flush();
+                gg.pose().pushPose();
+                gg.pose().translate(0, 0, 310);
+                tab = RiverTab.render(gg, mc.font, pinned.i, pinned.j, pinned.region - RegionInfo.RIVER, pinned.x,
+                        pinned.y, w, h, mx, my);
+                gg.pose().popPose();
             } else if (pinned.continent) {
                 gg.flush();
                 gg.pose().pushPose();
@@ -198,6 +205,13 @@ final class XaeroAtlasLayer {
                 final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, RegionInfo.SEA);
                 if (info != null) {
                     NameEdit.start(OceanTab.target(info), info.continent());
+                }
+            } else if (tab.title() != null && tab.title().contains(mx, my) && !NameEdit.active() && riverPinned()) {
+                final int index = pinned.region - RegionInfo.RIVER;
+                final java.util.List<com.gonk.atlas.net.AtlasNetwork.RiverName> names =
+                        ClientAtlas.rivers(pinned.i, pinned.j);
+                if (index < names.size()) {
+                    NameEdit.start(RiverTab.target(pinned.i, pinned.j, index), names.get(index).name());
                 }
             } else if (tab.title() != null && tab.title().contains(mx, my) && !NameEdit.active()) {
                 final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, pinned.continent ? 0 : pinned.region);
@@ -271,6 +285,16 @@ final class XaeroAtlasLayer {
         if (v == null || g == null) {
             return;
         }
+        // A river's name first (1.38.0, #100): it is drawn over the land, and up to 1.37.0 a click
+        // on it opened the region underneath, so a river could never be picked at all.
+        for (RiverBox river : RIVER_BOXES) {
+            if (river.box().contains(mx, my)) {
+                NameEdit.cancel();
+                pinned = new Pin(river.i(), river.j(), RegionInfo.RIVER + river.index(), false, (int) mx, (int) my);
+                tab = null;
+                return;
+            }
+        }
         final double wx = v.ox + mx / v.k;
         final double wz = v.oz + my / v.k;
         final AtlasGeometry.Sample s = g.sample(wx, wz);
@@ -299,6 +323,11 @@ final class XaeroAtlasLayer {
     // An ocean's card is pinned: a sea cell, with the flag that on land means the continent.
     private static boolean oceanPinned() {
         return pinned != null && pinned.continent && pinned.region == RegionInfo.SEA;
+    }
+
+    // A river's card is pinned: its continent, and RIVER + its place in the continent's list.
+    private static boolean riverPinned() {
+        return pinned != null && !pinned.continent && pinned.region >= RegionInfo.RIVER;
     }
 
     private static void unpin() {
@@ -425,8 +454,15 @@ final class XaeroAtlasLayer {
         }
     }
 
+    // Where each river's name was drawn last frame, so a click on one finds its river (#100).
+    private record RiverBox(int i, int j, int index, RegionTab.Box box) {
+    }
+
+    private static final java.util.List<RiverBox> RIVER_BOXES = new java.util.ArrayList<>();
+
     private static void drawLabels(GuiGraphics gg, Font font, AtlasGeometry g, double k, double ox, double oz,
             int w, int h) {
+        RIVER_BOXES.clear();
         final boolean continents = k < CONTINENT_ZOOM;
         final double x0 = ox;
         final double z0 = oz;
@@ -474,12 +510,21 @@ final class XaeroAtlasLayer {
             return;
         }
         // Rivers and inland seas by name (#100); the small ones only once zoomed well in.
-        for (com.gonk.atlas.net.AtlasNetwork.RiverName n : ClientAtlas.rivers(p.i(), p.j())) {
+        final java.util.List<com.gonk.atlas.net.AtlasNetwork.RiverName> rivers = ClientAtlas.rivers(p.i(), p.j());
+        for (int index = 0; index < rivers.size(); index++) {
+            final com.gonk.atlas.net.AtlasNetwork.RiverName n = rivers.get(index);
             if (n.kind() == 1 && k < 0.2) {
                 continue;
             }
-            label(gg, font, n.name(), (n.x() - ox) * k, (n.z() - oz) * k, n.kind() == 1 ? 0.75f : 0.95f, RIVER_COLOUR,
-                    w, h);
+            final float size = n.kind() == 1 ? 0.75f : 0.95f;
+            final double sx = (n.x() - ox) * k;
+            final double sz = (n.z() - oz) * k;
+            label(gg, font, n.name(), sx, sz, size, RIVER_COLOUR, w, h);
+            final int tw = (int) Math.ceil(font.width(n.name()) * size);
+            if (sx + tw / 2.0 >= 0 && sx - tw / 2.0 <= w && sz >= 0 && sz <= h) {
+                RIVER_BOXES.add(new RiverBox(p.i(), p.j(), index, new RegionTab.Box((int) (sx - tw / 2.0) - 2,
+                        (int) (sz - 4 * size) - 2, tw + 4, (int) Math.ceil(9 * size) + 4)));
+            }
         }
         for (int r = 0; r < p.regionCount(); r++) {
             final double sx = (p.regionX(r) - ox) * k;

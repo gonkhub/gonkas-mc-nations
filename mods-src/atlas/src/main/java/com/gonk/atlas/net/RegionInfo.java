@@ -51,6 +51,11 @@ public record RegionInfo(int i, int j, int region, String continent, String name
     // does nothing, which is the right answer from a server that cannot rename oceans.
     public static final int OCEAN = 16;
 
+    // In a rename only (1.38.0, #100): RIVER + k is river k of the continent i, j, in the order
+    // AtlasNetwork.RiverNames lists them. An older server ignores it, as it does OCEAN.
+    public static final int RIVER = 32;
+    public static final int MAX_RIVERS = 64;
+
     public boolean sea() {
         return region == SEA;
     }

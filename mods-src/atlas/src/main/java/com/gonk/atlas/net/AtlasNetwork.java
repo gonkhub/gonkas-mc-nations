@@ -224,21 +224,60 @@ public final class AtlasNetwork {
         if (!plate.exists()) {
             return;
         }
+        PacketDistributor.sendToPlayer(player, riverNames(player.server, g, rolls, plate));
+    }
+
+    // A continent's rivers by name, in the order everything else numbers them: the name a player
+    // gave (1.38.0, #100) where there is one, the generated name otherwise.
+    private static RiverNames riverNames(net.minecraft.server.MinecraftServer server, AtlasGeometry g,
+            com.gonk.atlas.roll.RegionRolls rolls, AtlasGeometry.Plate plate) {
         final List<RiverName> names = new ArrayList<>();
         // A continent frozen before great rivers has none, whatever a command may have worked out.
         if (rolls.features(plate) < com.gonk.atlas.roll.RuleSet.RIVERS) {
-            PacketDistributor.sendToPlayer(player, new RiverNames(p.i, p.j, true, names));
-            return;
+            return new RiverNames(plate.i(), plate.j(), true, names);
         }
         final com.gonk.atlas.geo.Rivers.Network network = g.rivers().ready(plate);
         if (network != null) {
-            for (int k = 0; k < network.rivers().size() && names.size() < 64; k++) {
+            final AtlasNames given = AtlasNames.get(server);
+            for (int k = 0; k < network.rivers().size() && names.size() < RegionInfo.MAX_RIVERS; k++) {
                 final com.gonk.atlas.geo.Rivers.River r = network.rivers().get(k);
-                names.add(new RiverName(com.gonk.atlas.roll.Names.river(g.seed, p.i, p.j, k, r.kind()),
+                final String name = given.river(plate.i(), plate.j(), k);
+                names.add(new RiverName(name != null ? name
+                        : com.gonk.atlas.roll.Names.river(g.seed, plate.i(), plate.j(), k, r.kind()),
                         r.kind().equals("river") ? 0 : r.kind().equals("tributary") ? 1 : 2, (int) r.mx(), (int) r.mz()));
             }
         }
-        PacketDistributor.sendToPlayer(player, new RiverNames(p.i, p.j, network != null, names));
+        return new RiverNames(plate.i(), plate.j(), network != null, names);
+    }
+
+    // A river renamed from its card on the map (1.38.0, #100) by the player who discovered its
+    // continent. Rivers are not discovered one by one, so the continent's discoverer holds them.
+    private static void renameRiver(ServerPlayer player, AtlasGeometry g, int i, int j, int index, String name) {
+        final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
+        final AtlasGeometry.Plate plate = g.plate(i, j);
+        if (rolls == null || !plate.exists()) {
+            return;
+        }
+        final RiverNames now = riverNames(player.server, g, rolls, plate);
+        if (!now.known() || index < 0 || index >= now.names().size()) {
+            return;
+        }
+        final AtlasNames.Finder finder = AtlasNames.get(player.server).continentFinder(i, j);
+        if (finder == null || !finder.id().equals(player.getUUID())) {
+            PacketDistributor.sendToPlayer(player, new Notice(false,
+                    "Only the player who discovered this continent can rename its rivers"));
+            return;
+        }
+        final List<String> current = new ArrayList<>();
+        for (RiverName n : now.names()) {
+            current.add(n.name());
+        }
+        final Renames.Result r = Renames.applyRiver(player.server, plate, index, current, name,
+                player.getGameProfile().getName());
+        if (r.ok()) {
+            PacketDistributor.sendToAllPlayers(riverNames(player.server, g, rolls, plate));
+        }
+        PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
 
     public record StatsRequest(int i, int j) implements CustomPacketPayload {
@@ -491,6 +530,10 @@ public final class AtlasNetwork {
         }
         if (!p.continent && p.region == RegionInfo.OCEAN) {
             renameOcean(player, g, new AtlasGeometry.Sea(p.i, p.j), p.name);
+            return;
+        }
+        if (!p.continent && p.region >= RegionInfo.RIVER && p.region < RegionInfo.RIVER + RegionInfo.MAX_RIVERS) {
+            renameRiver(player, g, p.i, p.j, p.region - RegionInfo.RIVER, p.name);
             return;
         }
         final AtlasGeometry.Plate plate = g.plate(p.i, p.j);

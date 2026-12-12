@@ -35,6 +35,7 @@ public final class AtlasNames extends SavedData {
     // "i,j" -> continent; "i,j,r" -> region.
     private final Map<String, String> continents = new HashMap<>();
     private final Map<String, String> regions = new HashMap<>();
+    private final Map<String, String> rivers = new HashMap<>();
     private final Map<String, Finder> continentFinders = new HashMap<>();
     private final Map<String, Finder> regionFinders = new HashMap<>();
     // Seas (#58), keyed "i,j" by sea cell: renames and the first player to sail into each.
@@ -58,6 +59,7 @@ public final class AtlasNames extends SavedData {
         final AtlasNames n = new AtlasNames();
         readNames(tag.getCompound("continents"), n.continents);
         readNames(tag.getCompound("regions"), n.regions);
+        readNames(tag.getCompound("rivers"), n.rivers);
         readFinders(tag.getCompound("continentFinders"), n.continentFinders);
         readFinders(tag.getCompound("regionFinders"), n.regionFinders);
         readNames(tag.getCompound("seas"), n.seas);
@@ -93,6 +95,9 @@ public final class AtlasNames extends SavedData {
         final CompoundTag r = new CompoundTag();
         regions.forEach(r::putString);
         tag.put("regions", r);
+        final CompoundTag rv = new CompoundTag();
+        rivers.forEach(rv::putString);
+        tag.put("rivers", rv);
         tag.put("continentFinders", writeFinders(continentFinders));
         tag.put("regionFinders", writeFinders(regionFinders));
         final CompoundTag sn = new CompoundTag();
@@ -152,6 +157,16 @@ public final class AtlasNames extends SavedData {
             map.put(key, name);
         }
         setDirty();
+    }
+
+    // A river's given name (1.38.0, #100), keyed like a region: continent i, j and the river's
+    // place in its continent's list. null while it has only its generated name.
+    public String river(int i, int j, int index) {
+        return rivers.get(regionKey(i, j, index));
+    }
+
+    public void setRiver(int i, int j, int index, String name) {
+        put(rivers, regionKey(i, j, index), name);
     }
 
     public Map<String, String> continents() {
