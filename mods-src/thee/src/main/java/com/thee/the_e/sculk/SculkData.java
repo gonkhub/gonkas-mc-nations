@@ -138,6 +138,17 @@ public class SculkData extends SavedData {
         envelopesStale = false;
     }
 
+    // A number that changes whenever what the Sculk holds can have changed: a city found, gone,
+    // grown, shrunk, woken or put to sleep. For keeping an answer about held ground until it
+    // might be wrong (SculkRoutes), without this class having to know who is asking.
+    public long stamp() {
+        long stamp = nodes.size();
+        for (SculkNode node : nodes.values()) {
+            stamp = stamp * 31L + node.mass() * 2L + (node.dormant() ? 1L : 0L) + node.pos().asLong();
+        }
+        return stamp * 31L + MarketData.config().sculk().radiusFor(4);
+    }
+
     public SculkNode strongestAt(ResourceKey<Level> dimension, ChunkPos chunk) {
         // O(1) REJECT FOR THE COMMON CASE. Called from SculkService.onDeath, which
         // fires on EVERY living death on the server - a mob farm is hundreds a second

@@ -7,6 +7,7 @@ import com.thee.the_e.caravan.RoadRoute;
 import com.thee.the_e.caravan.TradeNetwork;
 import com.thee.the_e.market.MarketData;
 import com.thee.the_e.sculk.SculkData;
+import com.thee.the_e.sculk.SculkRoutes;
 import com.thee.the_e.sculk.SculkSwitch;
 import com.thee.the_e.sculk.SculkTerrain;
 import com.thee.the_e.settlement.Claims;
@@ -29,6 +30,8 @@ import net.minecraft.world.level.ChunkPos;
 //   - with the Sculk switched off the same city cuts nothing
 //   - a city grown over one of the colonies does not cut the road inside that colony's borders
 //   - the road opens again when the city is gone
+// A railway is a network, so there it is a question of whether any way round is left
+// (thee 1.69.0), asked of a made-up network of four stops: the direct line and a loop round.
 // And on claimed ground the Sculk plants nothing, where the same ground unclaimed it does.
 final class SculkRoutesScenario {
 
@@ -58,6 +61,7 @@ final class SculkRoutesScenario {
                 (a.center().getZ() + b.center().getZ()) / 2);
         try {
             roads(server, data, report, a, b, sculk, half);
+            network(server, data, report, a, b, sculk, half);
             claims(server, report, sculk);
         } finally {
             sculk.remove(a.dimension(), half);
@@ -77,6 +81,7 @@ final class SculkRoutesScenario {
         final var config = MarketData.config().sculk();
         final long now = server.overworld().getGameTime();
         report.check("the Sculk is on for this scenario", SculkSwitch.enabled(), "");
+        report.check("and as shipped it pays no bounty", !MarketData.config().sculk().bounty(), "");
         report.check("the road is open to begin with", CaravanService.caravanRoute(server, data, a, b) != null, "");
 
         sculk.force(a.dimension(), half, Math.max(0L, config.massFor(1) - 1L), now);
@@ -107,6 +112,50 @@ final class SculkRoutesScenario {
         report.equal("a city over a colony cuts the road only where it leaves the colony's borders",
                 reachesPastTheBorder, CaravanService.caravanRoute(server, data, a, b) == null);
         sculk.remove(a.dimension(), a.center());
+    }
+
+    // Four stops: A and B at the colonies, joined by the straight line through the half-way
+    // point, and by a loop that goes 400 blocks north round it. And a fifth leg through a portal,
+    // which no Sculk can hold.
+    private static void network(MinecraftServer server, SettlementData data, TheeTest.Report report, Settlement a,
+            Settlement b, SculkData sculk, BlockPos half) {
+        final var config = MarketData.config().sculk();
+        final long now = server.overworld().getGameTime();
+        final var dim = a.dimension();
+        final double ax = a.center().getX();
+        final double az = a.center().getZ();
+        final double bx = b.center().getX();
+        final double bz = b.center().getZ();
+        final double loopZ = az - 16.0D * (config.radiusFor(1) + 25);
+        final java.util.function.Function<String, List<SculkRoutes.Leg<String>>> straight = at -> switch (at) {
+            case "A" -> List.of(new SculkRoutes.Leg<>("B", dim, ax, az, bx, bz));
+            case "B" -> List.of(new SculkRoutes.Leg<>("A", dim, bx, bz, ax, az));
+            default -> List.of();
+        };
+        final java.util.function.Function<String, List<SculkRoutes.Leg<String>>> looped = at -> switch (at) {
+            case "A" -> List.of(new SculkRoutes.Leg<>("B", dim, ax, az, bx, bz),
+                    new SculkRoutes.Leg<>("N1", dim, ax, az, ax, loopZ));
+            case "N1" -> List.of(new SculkRoutes.Leg<>("N2", dim, ax, loopZ, bx, loopZ));
+            case "N2" -> List.of(new SculkRoutes.Leg<>("B", dim, bx, loopZ, bx, bz));
+            default -> List.of();
+        };
+        final java.util.function.Function<String, List<SculkRoutes.Leg<String>>> portal = at -> switch (at) {
+            case "A" -> List.of(new SculkRoutes.Leg<>("B", null, ax, az, bx, bz));
+            default -> List.of();
+        };
+        report.check("a line with no Sculk on it is open",
+                SculkRoutes.open(server, data, "test|clear", now, List.of("A"), "B"::equals, straight), "");
+        sculk.force(dim, half, config.massFor(1), now);
+        report.check("a single line the Sculk holds is cut",
+                !SculkRoutes.open(server, data, "test|straight", now, List.of("A"), "B"::equals, straight), "");
+        report.check("a network with a way round it is not",
+                SculkRoutes.open(server, data, "test|looped", now, List.of("A"), "B"::equals, looped),
+                "loop at z=" + loopZ);
+        report.check("nor is a line that goes through a portal",
+                SculkRoutes.open(server, data, "test|portal", now, List.of("A"), "B"::equals, portal), "");
+        sculk.remove(dim, half);
+        report.check("and the single line opens when the city is gone, without waiting",
+                SculkRoutes.open(server, data, "test|straight", now, List.of("A"), "B"::equals, straight), "");
     }
 
     private static void claims(MinecraftServer server, TheeTest.Report report, SculkData sculk) {

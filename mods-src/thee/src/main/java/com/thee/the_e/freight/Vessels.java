@@ -102,7 +102,19 @@ public final class Vessels {
         if (!waterEnabled() || a == null || b == null) {
             return "";
         }
-        return WaterRoutes.get(server).linked(a.id(), b.id()) ? SHIP : "";
+        if (!WaterRoutes.get(server).linked(a.id(), b.id())) {
+            return "";
+        }
+        // A lane the Sculk has spread across is no lane (1.69.0, sculk/SculkRoutes). Asked here
+        // because this is the one place every "are these two joined by water" question comes
+        // through: the scan, the trade network's links, and the colony boats.
+        if (com.thee.the_e.sculk.SculkRoutes.active(server, a.dimension())
+                && com.thee.the_e.sculk.SculkRoutes.cut(server,
+                        com.thee.the_e.settlement.SettlementData.get(server), a.dimension(),
+                        WaterRoutes.get(server).path(a.id(), b.id()))) {
+            return "";
+        }
+        return SHIP;
     }
 
     public static boolean linked(MinecraftServer server, Settlement a, Settlement b) {

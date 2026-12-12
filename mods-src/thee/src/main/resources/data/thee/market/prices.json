@@ -1502,6 +1502,7 @@
     "mass_per_citizen_death": 100,
     "mass_per_player_death": 500,
     "mass_per_strike": 250,
+    "bounty": false,
     "bounty_per_mass": 2.0,
     "kill_bounty": {
       "1": 20000,

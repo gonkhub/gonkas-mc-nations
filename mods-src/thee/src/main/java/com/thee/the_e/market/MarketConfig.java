@@ -1309,7 +1309,7 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
             long massPerStrike, double bountyPerMass, Map<String, Long> killBounty,
             int coreRadiusBlocks, int frontierRadiusBlocks,
             Map<String, Double> bandGrowth, Map<String, Integer> bandStageCeiling,
-            boolean enabled) {
+            boolean enabled, boolean bounty) {
 
         public static final Sculk FALLBACK = new Sculk(
                 // Every five in-game minutes. Growth is described in per-cycle terms and a
@@ -1364,6 +1364,13 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Map.of("core", 2, "middle", 3, "frontier", 4),
                 // SHELVED (#80): off until the Sculk gets its own update. See sculk/SculkSwitch
                 // for what stands down. Nodes, mass and Hearts stay saved as they are.
+                false,
+                // THE BOUNTY IS OFF (thee 1.69.0, #118). Beating the Sculk back paid spurs because
+                // it was the pack's only faucet; the need-backed mint does that job now, and the
+                // Sculk's reward is to be a material. With `bounty` false a strike and a kill pay
+                // nothing, whatever bounty_per_mass and kill_bounty say - a kill alone was worth
+                // up to 900,000 spurs, and that must not come back by accident the day `enabled`
+                // does. Who struck how hard is still recorded: the material will be shared on it.
                 false);
 
         private static final Codec<Map<String, Long>> MASSES =
@@ -1402,7 +1409,9 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 COUNTS.optionalFieldOf("band_stage_ceiling", FALLBACK.bandStageCeiling)
                         .forGetter(Sculk::bandStageCeiling),
                 Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled)
-                        .forGetter(Sculk::enabled)
+                        .forGetter(Sculk::enabled),
+                Codec.BOOL.optionalFieldOf("bounty", FALLBACK.bounty)
+                        .forGetter(Sculk::bounty)
         ).apply(instance, Sculk::new));
 
         // Mass needed for a stage. Long.MAX_VALUE for an unconfigured stage, so a missing

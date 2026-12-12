@@ -83,6 +83,84 @@ final class RailBridge {
         return found;
     }
 
+    // Is there a way along this track network, from a station at one colony's huts to a station
+    // at the other's, over track the Sculk does not hold (thee 1.69.0)? The walk itself is
+    // SculkRoutes.open; this hands it Create's graph:
+    //
+    //   GlobalStation.edgeLocation                        -> Couple<TrackNodeLocation>, the two
+    //                                                        ends of the piece of track it is on
+    //   TrackGraph.locateNode(TrackNodeLocation)          -> TrackNode
+    //   TrackGraph.getConnectionsFrom(TrackNode)          -> Map<TrackNode, TrackEdge>
+    //   TrackEdge.isInterDimensional()                    -> true for the step through a portal
+    //   TrackNode.getLocation()                           -> TrackNodeLocation
+    //   TrackNodeLocation.getLocation() / .dimension      -> Vec3 in blocks / the level it is in
+    //
+    // Each piece of track is taken as the straight line between its two ends. A curve is a few
+    // dozen blocks at most and its ends are on it, so a chunk of Sculk it clips is not missed by
+    // more than the corner of one.
+    //
+    // TRUE when the network or either end cannot be read: this only ever takes a link away, and
+    // must not take one away on a guess.
+    static boolean open(MinecraftServer server, com.thee.the_e.settlement.SettlementData data, UUID graphId,
+            String key, ResourceKey<Level> dimensionA, List<BlockPos> hutsA, ResourceKey<Level> dimensionB,
+            List<BlockPos> hutsB, int range) {
+        final TrackGraph graph = Create.RAILWAYS.sided(server.overworld()).trackNetworks.get(graphId);
+        if (graph == null) {
+            return true;
+        }
+        final Set<com.simibubi.create.content.trains.graph.TrackNode> starts = stationNodes(graph, dimensionA, hutsA, range);
+        final Set<com.simibubi.create.content.trains.graph.TrackNode> ends = stationNodes(graph, dimensionB, hutsB, range);
+        if (starts.isEmpty() || ends.isEmpty()) {
+            return true;
+        }
+        return com.thee.the_e.sculk.SculkRoutes.open(server, data, key, server.overworld().getGameTime(), starts,
+                ends::contains, node -> {
+                    final List<com.thee.the_e.sculk.SculkRoutes.Leg<com.simibubi.create.content.trains.graph.TrackNode>>
+                            legs = new java.util.ArrayList<>();
+                    final var from = node.getLocation();
+                    final var fromAt = from.getLocation();
+                    for (var entry : graph.getConnectionsFrom(node).entrySet()) {
+                        final var to = entry.getKey().getLocation();
+                        final var toAt = to.getLocation();
+                        final boolean portal = entry.getValue().isInterDimensional() || from.dimension != to.dimension;
+                        legs.add(new com.thee.the_e.sculk.SculkRoutes.Leg<>(entry.getKey(),
+                                portal ? null : from.dimension, fromAt.x, fromAt.z, toAt.x, toAt.z));
+                    }
+                    return legs;
+                });
+    }
+
+    // The ends of every piece of track on `graph` that has a station within `range` of one of
+    // these huts.
+    private static Set<com.simibubi.create.content.trains.graph.TrackNode> stationNodes(TrackGraph graph,
+            ResourceKey<Level> dimension, List<BlockPos> huts, int range) {
+        final Set<com.simibubi.create.content.trains.graph.TrackNode> nodes = new HashSet<>();
+        final long rangeSq = (long) range * (long) range;
+        for (GlobalStation station : graph.getPoints(EdgePointType.STATION)) {
+            final BlockPos at = station.getBlockEntityPos();
+            if (at == null || station.getBlockEntityDimension() != dimension || station.edgeLocation == null) {
+                continue;
+            }
+            boolean near = false;
+            for (BlockPos hut : huts) {
+                if (at.distSqr(hut) <= rangeSq) {
+                    near = true;
+                    break;
+                }
+            }
+            if (!near) {
+                continue;
+            }
+            for (var end : station.edgeLocation) {
+                final var node = graph.locateNode(end);
+                if (node != null) {
+                    nodes.add(node);
+                }
+            }
+        }
+        return nodes;
+    }
+
     // The names of Create stations within range, for operator output. Separate from the
     // graph query because it costs a second walk and nothing but a command wants it.
     static List<String> stationNames(MinecraftServer server, ResourceKey<Level> dimension, BlockPos pos,

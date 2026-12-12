@@ -62,10 +62,26 @@ public final class RailLinks {
         final Set<UUID> graphsB = graphsFor(server, data, b, stationRange);
         for (UUID graph : graphsB) {
             if (graphsA.contains(graph)) {
-                return true;
+                // One network, so joined - unless the Sculk holds every way round it (1.69.0,
+                // sculk/SculkRoutes). Only looked into when there is Sculk in the world at all.
+                if (!com.thee.the_e.sculk.SculkRoutes.active(server, a.dimension())
+                        || openBySculk(server, data, a, b, graph, stationRange)) {
+                    return true;
+                }
             }
         }
         return false;
+    }
+
+    private static boolean openBySculk(MinecraftServer server, SettlementData data, Settlement a, Settlement b,
+            UUID graph, int stationRange) {
+        final StationLedger ledgerA = data.ledgerForSettlement(a.id());
+        final StationLedger ledgerB = data.ledgerForSettlement(b.id());
+        if (ledgerA == null || ledgerB == null) {
+            return true;
+        }
+        return RailBridge.open(server, data, graph, a.id() + "|" + b.id() + "|" + graph, ledgerA.dimension(),
+                ledgerA.stations(), ledgerB.dimension(), ledgerB.stations(), stationRange);
     }
 
     // Every track graph this settlement's colony has a platform on.

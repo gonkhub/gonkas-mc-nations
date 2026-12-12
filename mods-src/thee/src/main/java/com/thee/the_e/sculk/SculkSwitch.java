@@ -20,6 +20,14 @@ public final class SculkSwitch {
         return forced != null ? forced : MarketData.config().sculk().enabled();
     }
 
+    // Does beating the Sculk back pay spurs (`sculk.bounty`, off since 1.69.0, #118)? A scenario
+    // that forces the Sculk forces this the same way, so the scenarios written while the bounty
+    // was the point of it keep testing the money path they were written to test.
+    public static boolean bounty() {
+        final Boolean forced = testOverride;
+        return forced != null ? forced : MarketData.config().sculk().bounty();
+    }
+
     public static void with(boolean enabled, Runnable body) {
         final Boolean previous = testOverride;
         testOverride = enabled;

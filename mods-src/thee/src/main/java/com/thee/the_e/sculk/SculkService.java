@@ -337,7 +337,7 @@ public final class SculkService {
         node.addContribution(player.getUUID(), removed);
         data.touch();
 
-        final long paid = Math.round(removed * config.bountyPerMass());
+        final long paid = SculkSwitch.bounty() ? Math.round(removed * config.bountyPerMass()) : 0L;
         if (paid > 0L) {
             pay(server, player, paid, "cutting back " + node.describe());
         }
@@ -399,7 +399,7 @@ public final class SculkService {
         // The clamp to 1 is kept for a node killed from nothing — `/sculk feed` to zero, or a
         // node forced to 0 mass — which never had a stage at all.
         final int stage = Math.max(1, stageOf(node, node.peakMass()));
-        final long lump = config.killBountyFor(stage);
+        final long lump = SculkSwitch.bounty() ? config.killBountyFor(stage) : 0L;
 
         node.setDormant(true);
         node.setMass(0L);
