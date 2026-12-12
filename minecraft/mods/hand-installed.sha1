@@ -5,7 +5,7 @@
 # thee 1.0.0 has shipped as at least four DIFFERENT builds all stamped 1.0.0.
 # The 434300-byte build has no Mechanical Broker. This one does (35 entries).
 # A client/server mismatch here is a hard connect failure, not a soft degrade.
-fcc4dd8c05d799a7c1cc6f8f0b8c90eb5cf7d42a *minecraft/mods/thee-1.66.0.jar
+5896f15190daec11c5279727d198d5b87679df87 *minecraft/mods/thee-1.67.0.jar
 46e4b29fc6de34963d6f519c8777a16c4509bd99 *minecraft/mods/chaosgate-1.0.0.jar
 8410f1b634882caaedc5e56f46ce26b8b2ef6d14 *minecraft/mods/omnifix-1.16.1.jar
 bf70ed6907721427d8a07460549186183f4c1424 *minecraft/mods/atlas-1.37.0.jar

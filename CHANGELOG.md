@@ -22,6 +22,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Colony owners set a daily buying budget.** At the foot of the Caravan Station's Trade Stats tab: how many spurs a day the colony spends buying from visitors (2,500 until you change it, 0 to stop) and its margin (empty for automatic). What it buys is held at the station for sale and goes to the Warehouse only when the colony asks for it.
 - **Wanted boards.** Every colony's panel on the world map has a Wanted tab: the goods its counter is paying for because somebody is asking for them, what it pays against the usual price, and how many are wanted. You can read the board of any colony that is on your map.
 - **Selling a colony what it needs pays extra.** Sell a colony goods it is asking for itself, when you are not one of its own people, and you are paid about a fifth more than the colony spends.
+- **Fire cannot burn a colony.** Inside a colony's borders a fire goes out within a couple of seconds and burns nothing, wherever it was lit and whatever lit it. A fire on netherrack stays lit and does not spread.
 
 
 ## 0.25.0 - 2026-12-10

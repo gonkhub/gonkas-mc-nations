@@ -28,7 +28,11 @@ brain between them.
 # village_production/profiles.json) so it can be /reload-ed on a running server. The
 # NeoForge config spec in com.thee.the_e.Config is deliberately empty.
 
-# The ONE mixin config this mod has, and it is deliberately optional: required=false with
+# TWO mixin configs. The second, thee.mixins.json, patches vanilla's fire so it cannot burn
+# claimed ground (FireBlockClaimMixin, #110) and is REQUIRED: the class is always there, and a
+# failed injection should stop the game rather than leave claims that burn.
+#
+# The first is deliberately optional: required=false with
 # defaultRequire=0, so a pack without Structurize (every pack before the nations one, and
 # this project's own dev runtime, where Minecolonies and Structurize are compileOnly) loads
 # with the mixin simply not applying rather than failing to boot.
@@ -39,6 +43,9 @@ brain between them.
 # the server builds.
 [[mixins]]
 config="thee.structurize.mixins.json"
+
+[[mixins]]
+config="thee.mixins.json"
 
 [[dependencies.${mod_id}]]
     modId="neoforge"
