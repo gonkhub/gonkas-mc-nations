@@ -41,6 +41,8 @@ public final class SculkCommand {
         dispatcher.register(Commands.literal("sculk")
                 .then(Commands.literal("list").executes(SculkCommand::list))
                 .then(Commands.literal("here").executes(SculkCommand::here))
+                // Which roads, railways and sea lanes the Sculk has cut, and which city did it.
+                .then(Commands.literal("routes").executes(SculkCommand::routes))
                 .then(Commands.literal("catalysts")
                         .requires(source -> source.hasPermission(2))
                         .executes(SculkCommand::catalysts))
@@ -90,6 +92,25 @@ public final class SculkCommand {
                     SculkService.ceilingFor(node))), false);
         }
         return data.all().size();
+    }
+
+    private static int routes(CommandContext<CommandSourceStack> ctx) {
+        final CommandSourceStack source = ctx.getSource();
+        final java.util.List<SculkRoutes.Cut> cuts = SculkRoutes.cuts(source.getServer(),
+                com.thee.the_e.settlement.SettlementData.get(source.getServer()));
+        if (cuts.isEmpty()) {
+            source.sendSuccess(() -> Component.literal(SculkSwitch.enabled()
+                    ? "The Sculk has cut nothing." : "The Sculk is switched off; nothing is cut."), false);
+            return 0;
+        }
+        for (SculkRoutes.Cut cut : cuts) {
+            source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                    "%s between %s and %s: cut by the city at %d, %d (stage %d)",
+                    cut.mode() == 1 ? "Railway" : cut.mode() == 2 ? "Sea lane" : "Road", cut.a().name(),
+                    cut.b().name(), cut.city().pos().getX(), cut.city().pos().getZ(),
+                    SculkService.stage(cut.city()))), false);
+        }
+        return cuts.size();
     }
 
     // What is sculking the ground under your feet, and what it would pay to end it.

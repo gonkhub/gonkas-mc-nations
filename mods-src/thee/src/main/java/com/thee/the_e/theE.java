@@ -209,6 +209,8 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.caravan.TradeMapNetwork::register);
         // The counter: selling to the colony you are standing in, from the map or /sell (#113).
         modEventBus.addListener(com.thee.the_e.caravan.CounterNetwork::register);
+        // The ways the Sculk has cut, for the world map (#118). Sends nothing while it is off.
+        modEventBus.addListener(com.thee.the_e.sculk.SculkMapNetwork::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
@@ -243,6 +245,7 @@ public class theE {
             com.thee.the_e.caravan.TradeMapNetwork.tick(event.getServer());
             // Every colony's wanted board, every half minute (#114).
             com.thee.the_e.caravan.CounterNetwork.tick(event.getServer());
+            com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
             // Makes the world agree with the caravan records: spawns a porter where a

@@ -40,6 +40,10 @@ final class XaeroRouteLayer {
     private static final int ROAD = 0xD0A06830;
     private static final int RAIL = 0xD0808080;
     private static final int WATER = 0xD04FA0FF;
+    // A link the Sculk has cut, and the line from it to the city that cut it (#118).
+    private static final int SCULK = 0xE0A855E6;
+    private static final int CUT = 3;
+    private static final int BLAME = 4;
     private static final int LEAVING = 0xFFFF9020;
     private static final int ARRIVING = 0xFF40C040;
     private static final int OUTLINE = 0xB0000000;
@@ -120,6 +124,18 @@ final class XaeroRouteLayer {
                 if (line.dimension().equals(ctx.dimension)) {
                     ctx.items.add(new Element(line, null, null, null));
                 }
+            }
+            // What the Sculk has cut: the dead link from town to town, and a line from its middle
+            // to the city to blame. Drawn as lines of two more kinds, so they go through the same
+            // code as the links that are still open.
+            for (com.thee.the_e.sculk.SculkMapNetwork.CutLine cut : ClientSculkMap.cuts()) {
+                if (!cut.dimension().equals(ctx.dimension)) {
+                    continue;
+                }
+                ctx.items.add(new Element(new TradeMapNetwork.Line(cut.dimension(), cut.ax(), cut.az(), cut.bx(),
+                        cut.bz(), CUT), null, null, null));
+                ctx.items.add(new Element(new TradeMapNetwork.Line(cut.dimension(), (cut.ax() + cut.bx()) / 2,
+                        (cut.az() + cut.bz()) / 2, cut.cityX(), cut.cityZ(), BLAME), null, null, null));
             }
             for (TradeMapNetwork.Sea sea : ClientTradeMap.seas()) {
                 if (sea.dimension().equals(ctx.dimension) && sea.xs().length >= 2
@@ -270,11 +286,18 @@ final class XaeroRouteLayer {
                 final float z0 = (float) partialY;
                 final float x1 = (float) (partialX + (line.bx() - line.ax()) * scale);
                 final float z1 = (float) (partialY + (line.bz() - line.az()) * scale);
+                if (line.mode() == BLAME) {
+                    // Thin and unedged: it points at the city, it is not a way anything travels.
+                    dashed(vc, matrix, x0, z0, x1, z1, 1.5f, SCULK);
+                    buffers.endBatch(RenderType.gui());
+                    return false;
+                }
                 // A dark edge under the colour, so a route reads over grass, sand and sea alike.
                 segment(vc, matrix, x0, z0, x1, z1, LINE_WIDTH + 2f, OUTLINE);
                 switch (line.mode()) {
                     case 1 -> segment(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, RAIL);
                     case 2 -> dashed(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, WATER);
+                    case CUT -> dashed(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, SCULK);
                     default -> segment(vc, matrix, x0, z0, x1, z1, LINE_WIDTH, ROAD);
                 }
                 buffers.endBatch(RenderType.gui());

@@ -114,20 +114,45 @@ final class RailBridge {
             return true;
         }
         return com.thee.the_e.sculk.SculkRoutes.open(server, data, key, server.overworld().getGameTime(), starts,
-                ends::contains, node -> {
-                    final List<com.thee.the_e.sculk.SculkRoutes.Leg<com.simibubi.create.content.trains.graph.TrackNode>>
-                            legs = new java.util.ArrayList<>();
-                    final var from = node.getLocation();
-                    final var fromAt = from.getLocation();
-                    for (var entry : graph.getConnectionsFrom(node).entrySet()) {
-                        final var to = entry.getKey().getLocation();
-                        final var toAt = to.getLocation();
-                        final boolean portal = entry.getValue().isInterDimensional() || from.dimension != to.dimension;
-                        legs.add(new com.thee.the_e.sculk.SculkRoutes.Leg<>(entry.getKey(),
-                                portal ? null : from.dimension, fromAt.x, fromAt.z, toAt.x, toAt.z));
-                    }
-                    return legs;
-                });
+                ends::contains, legs(graph));
+    }
+
+    // The same walk, answered with the city of the Sculk that stops it, or null when it gets
+    // through or cannot be read. Not kept: asked only for the list of cut links.
+    @org.jetbrains.annotations.Nullable
+    static com.thee.the_e.sculk.SculkNode blocker(MinecraftServer server,
+            com.thee.the_e.settlement.SettlementData data, UUID graphId, ResourceKey<Level> dimensionA,
+            List<BlockPos> hutsA, ResourceKey<Level> dimensionB, List<BlockPos> hutsB, int range) {
+        final TrackGraph graph = Create.RAILWAYS.sided(server.overworld()).trackNetworks.get(graphId);
+        if (graph == null) {
+            return null;
+        }
+        final Set<com.simibubi.create.content.trains.graph.TrackNode> starts = stationNodes(graph, dimensionA, hutsA, range);
+        final Set<com.simibubi.create.content.trains.graph.TrackNode> ends = stationNodes(graph, dimensionB, hutsB, range);
+        if (starts.isEmpty() || ends.isEmpty()) {
+            return null;
+        }
+        return com.thee.the_e.sculk.SculkRoutes.blocker(server, data, starts, ends::contains, legs(graph));
+    }
+
+    // Each piece of track out of a node, as a leg for SculkRoutes.
+    private static java.util.function.Function<com.simibubi.create.content.trains.graph.TrackNode,
+            List<com.thee.the_e.sculk.SculkRoutes.Leg<com.simibubi.create.content.trains.graph.TrackNode>>> legs(
+                    TrackGraph graph) {
+        return node -> {
+            final List<com.thee.the_e.sculk.SculkRoutes.Leg<com.simibubi.create.content.trains.graph.TrackNode>>
+                    legs = new java.util.ArrayList<>();
+            final var from = node.getLocation();
+            final var fromAt = from.getLocation();
+            for (var entry : graph.getConnectionsFrom(node).entrySet()) {
+                final var to = entry.getKey().getLocation();
+                final var toAt = to.getLocation();
+                final boolean portal = entry.getValue().isInterDimensional() || from.dimension != to.dimension;
+                legs.add(new com.thee.the_e.sculk.SculkRoutes.Leg<>(entry.getKey(),
+                        portal ? null : from.dimension, fromAt.x, fromAt.z, toAt.x, toAt.z));
+            }
+            return legs;
+        };
     }
 
     // The ends of every piece of track on `graph` that has a station within `range` of one of

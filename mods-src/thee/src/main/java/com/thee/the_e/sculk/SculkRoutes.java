@@ -48,6 +48,11 @@ import net.minecraft.world.level.Level;
 //   has no ancient cities, so track there is never held - a line through the Nether is the one
 //   that cannot be cut.
 //
+// WHICH CITY IS TO BLAME is answered beside each yes: blocker() names the city whose ground the
+// line crosses, and cuts() lists every way the Sculk has cut with the city that cut it. That is
+// the signpost. Sculk across a road is not a mystery to be solved; the map points from the cut
+// to the city, and going there is the job.
+//
 // ANSWERS ARE KEPT while the Sculk has not changed (SculkData.stamp) and, for a railway, for
 // half a minute besides, since track can be laid or broken without the Sculk moving at all.
 public final class SculkRoutes {
@@ -60,6 +65,11 @@ public final class SculkRoutes {
     // One step along a network: to `to`, over the straight line from (ax, az) to (bx, bz) in
     // `dimension`. A null dimension is a step the Sculk cannot hold (through a portal).
     public record Leg<N>(N to, @Nullable ResourceKey<Level> dimension, double ax, double az, double bx, double bz) {
+    }
+
+    // A way the Sculk has cut, and the city that cut it. `mode` is TradeMapNetwork's: 0 road,
+    // 1 rail, 2 water.
+    public record Cut(Settlement a, Settlement b, int mode, SculkNode city) {
     }
 
     // {the Sculk's stamp, the tick asked, the answer as 0 or 1}
@@ -89,14 +99,29 @@ public final class SculkRoutes {
         if (kept != null && kept[0] == stamp) {
             return kept[2] != 0L;
         }
-        boolean cut = false;
-        for (int i = 0; i + 1 < route.size() && !cut; i++) {
-            final BlockPos a = route.get(i);
-            final BlockPos b = route.get(i + 1);
-            cut = held(sculk, data, dimension, a.getX(), a.getZ(), b.getX(), b.getZ());
-        }
+        final boolean cut = blocker(server, data, dimension, route) != null;
         keep(key, stamp, 0L, cut);
         return cut;
+    }
+
+    // The city whose ground this line crosses first, or null when the line is clear. Worked out
+    // afresh each time: it is asked about a way already known to be cut, not on every scan.
+    @Nullable
+    public static SculkNode blocker(MinecraftServer server, SettlementData data, ResourceKey<Level> dimension,
+            List<BlockPos> route) {
+        if (route == null || route.size() < 2 || !active(server, dimension)) {
+            return null;
+        }
+        final SculkData sculk = SculkData.get(server);
+        for (int i = 0; i + 1 < route.size(); i++) {
+            final BlockPos a = route.get(i);
+            final BlockPos b = route.get(i + 1);
+            final SculkNode city = holder(sculk, data, dimension, a.getX(), a.getZ(), b.getX(), b.getZ());
+            if (city != null) {
+                return city;
+            }
+        }
+        return null;
     }
 
     // Is there still a way from any of `starts` to a node `goal` accepts, over legs the Sculk
@@ -109,29 +134,87 @@ public final class SculkRoutes {
         if (kept != null && kept[0] == stamp && now >= kept[1] && now - kept[1] < RAIL_TTL_TICKS) {
             return kept[2] != 0L;
         }
-        boolean open = false;
+        final boolean open = blocker(server, data, starts, goal, legs) == null;
+        keep(key, stamp, now, open);
+        return open;
+    }
+
+    // The city holding the first leg the walk was turned back at, when the walk never arrives;
+    // null when it arrives. Null as well when it fails WITHOUT meeting any Sculk: a network that
+    // does not join its own two ends is not the Sculk's doing and is not blamed on it.
+    @Nullable
+    public static <N> SculkNode blocker(MinecraftServer server, SettlementData data, Collection<N> starts,
+            Predicate<N> goal, Function<N, List<Leg<N>>> legs) {
+        final SculkData sculk = SculkData.get(server);
+        SculkNode blocker = null;
         final Set<N> seen = new HashSet<>(starts);
         final ArrayDeque<N> queue = new ArrayDeque<>(starts);
-        while (!queue.isEmpty() && !open) {
+        while (!queue.isEmpty()) {
             final N at = queue.poll();
             if (goal.test(at)) {
-                open = true;
-                break;
+                return null;
             }
             for (Leg<N> leg : legs.apply(at)) {
                 if (seen.contains(leg.to())) {
                     continue;
                 }
-                if (leg.dimension() != null
-                        && held(sculk, data, leg.dimension(), leg.ax(), leg.az(), leg.bx(), leg.bz())) {
+                final SculkNode city = leg.dimension() == null ? null
+                        : holder(sculk, data, leg.dimension(), leg.ax(), leg.az(), leg.bx(), leg.bz());
+                if (city != null) {
+                    if (blocker == null) {
+                        blocker = city;
+                    }
                     continue;
                 }
                 seen.add(leg.to());
                 queue.add(leg.to());
             }
         }
-        keep(key, stamp, now, open);
-        return open;
+        return blocker;
+    }
+
+    // Every way between two colonies that would be there but for the Sculk, with the city to
+    // blame. Asks the raw question of each kind of link - is there a road, a lane, a shared
+    // network at all - and then whose ground it crosses. For the map and for `/sculk routes`;
+    // a pass over every pair, so not for anything that runs often.
+    public static List<Cut> cuts(MinecraftServer server, SettlementData data) {
+        if (!SculkSwitch.enabled()) {
+            return List.of();
+        }
+        final List<Settlement> towns = new java.util.ArrayList<>();
+        for (Settlement settlement : data.all()) {
+            if (data.hasStation(settlement) && active(server, settlement.dimension())) {
+                towns.add(settlement);
+            }
+        }
+        final List<Cut> out = new java.util.ArrayList<>();
+        final int railRange = com.thee.the_e.market.MarketData.config().caravans().railStationRange();
+        for (int i = 0; i < towns.size(); i++) {
+            for (int j = i + 1; j < towns.size(); j++) {
+                final Settlement a = towns.get(i);
+                final Settlement b = towns.get(j);
+                if (!a.dimension().equals(b.dimension())) {
+                    continue;
+                }
+                final SculkNode road = blocker(server, data, a.dimension(),
+                        com.thee.the_e.caravan.RoadRoute.find(server, data, a, b));
+                if (road != null) {
+                    out.add(new Cut(a, b, 0, road));
+                }
+                final SculkNode rail = com.thee.the_e.rail.RailLinks.blockedBy(server, data, a, b, railRange);
+                if (rail != null) {
+                    out.add(new Cut(a, b, 1, rail));
+                }
+                if (com.thee.the_e.freight.Vessels.waterEnabled()) {
+                    final SculkNode water = blocker(server, data, a.dimension(),
+                            com.thee.the_e.freight.WaterRoutes.get(server).path(a.id(), b.id()));
+                    if (water != null) {
+                        out.add(new Cut(a, b, 2, water));
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     private static void keep(String key, long stamp, long now, boolean answer) {
@@ -143,9 +226,10 @@ public final class SculkRoutes {
         KEPT.put(key, new long[] {stamp, now, answer ? 1L : 0L});
     }
 
-    // Does the Sculk hold any of the straight line from (ax, az) to (bx, bz), outside every
-    // colony's borders?
-    private static boolean held(SculkData sculk, SettlementData data, ResourceKey<Level> dimension, double ax,
+    // The city holding some of the straight line from (ax, az) to (bx, bz) outside every colony's
+    // borders - the first met, walking from a - or null.
+    @Nullable
+    private static SculkNode holder(SculkData sculk, SettlementData data, ResourceKey<Level> dimension, double ax,
             double az, double bx, double bz) {
         final double dx = bx - ax;
         final double dz = bz - az;
@@ -159,12 +243,12 @@ public final class SculkRoutes {
                 continue;
             }
             lastChunk = chunk;
-            if (sculk.strongestAt(dimension, new ChunkPos(x >> 4, z >> 4)) != null
-                    && !insideAColony(data, dimension, x, z)) {
-                return true;
+            final SculkNode city = sculk.strongestAt(dimension, new ChunkPos(x >> 4, z >> 4));
+            if (city != null && !insideAColony(data, dimension, x, z)) {
+                return city;
             }
         }
-        return false;
+        return null;
     }
 
     // Borders as the trade map draws them: a square of the colony's claim radius about its

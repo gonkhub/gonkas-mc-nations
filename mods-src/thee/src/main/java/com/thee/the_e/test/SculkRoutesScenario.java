@@ -95,12 +95,22 @@ final class SculkRoutesScenario {
         report.check("from either end", CaravanService.caravanRoute(server, data, b, a) == null, "");
         report.check("and the trade network has no way between the two",
                 TradeNetwork.path(server, data, a, b) == null, "path=" + TradeNetwork.path(server, data, a, b));
+        final List<SculkRoutes.Cut> cuts = SculkRoutes.cuts(server, data).stream()
+                .filter(cut -> (cut.a() == a && cut.b() == b) || (cut.a() == b && cut.b() == a)).toList();
+        report.check("and it is in what the maps are sent, with where the city is",
+                com.thee.the_e.sculk.SculkMapNetwork.current(server).cuts().stream().anyMatch(cut -> cut.mode() == 0
+                        && cut.cityX() == half.getX() && cut.cityZ() == half.getZ() && cut.stage() == 1), "");
+        report.check("the cut is listed once, as a road, against the city that made it",
+                cuts.size() == 1 && cuts.get(0).mode() == 0 && cuts.get(0).city().pos().equals(half),
+                "cuts=" + cuts.size());
 
         SculkSwitch.with(false, () -> report.check("with the Sculk off the same city cuts nothing",
                 CaravanService.caravanRoute(server, data, a, b) != null, ""));
 
         sculk.remove(a.dimension(), half);
         TradeNetwork.invalidate();
+        report.check("nothing between them is listed as cut any more", SculkRoutes.cuts(server, data).stream()
+                .noneMatch(cut -> cut.a() == a || cut.b() == a), "");
         report.check("the road opens again when the city is gone",
                 CaravanService.caravanRoute(server, data, a, b) != null
                         && TradeNetwork.path(server, data, a, b) != null, "");
@@ -148,6 +158,11 @@ final class SculkRoutesScenario {
         sculk.force(dim, half, config.massFor(1), now);
         report.check("a single line the Sculk holds is cut",
                 !SculkRoutes.open(server, data, "test|straight", now, List.of("A"), "B"::equals, straight), "");
+        report.check("and the city in the way is named",
+                half.equals(java.util.Optional.ofNullable(SculkRoutes.blocker(server, data, List.of("A"),
+                        "B"::equals, straight)).map(city -> city.pos()).orElse(null)), "");
+        report.check("a network that never joined its ends is not blamed on the Sculk",
+                SculkRoutes.blocker(server, data, List.of("N1"), "A"::equals, looped) == null, "");
         report.check("a network with a way round it is not",
                 SculkRoutes.open(server, data, "test|looped", now, List.of("A"), "B"::equals, looped),
                 "loop at z=" + loopZ);

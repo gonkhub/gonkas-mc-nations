@@ -73,6 +73,36 @@ public final class RailLinks {
         return false;
     }
 
+    // The city of the Sculk that leaves these two with no open way between them by rail, or null:
+    // not on one network at all, or some way round is open. For the list of cut links.
+    @org.jetbrains.annotations.Nullable
+    public static com.thee.the_e.sculk.SculkNode blockedBy(MinecraftServer server, SettlementData data,
+            Settlement a, Settlement b, int stationRange) {
+        if (!isAvailable() || stationRange <= 0 || !com.thee.the_e.sculk.SculkRoutes.active(server, a.dimension())) {
+            return null;
+        }
+        final StationLedger ledgerA = data.ledgerForSettlement(a.id());
+        final StationLedger ledgerB = data.ledgerForSettlement(b.id());
+        if (ledgerA == null || ledgerB == null) {
+            return null;
+        }
+        final Set<UUID> graphsA = graphsFor(server, data, a, stationRange);
+        com.thee.the_e.sculk.SculkNode blame = null;
+        for (UUID graph : graphsFor(server, data, b, stationRange)) {
+            if (!graphsA.contains(graph)) {
+                continue;
+            }
+            final com.thee.the_e.sculk.SculkNode city = RailBridge.blocker(server, data, graph, ledgerA.dimension(),
+                    ledgerA.stations(), ledgerB.dimension(), ledgerB.stations(), stationRange);
+            if (city == null) {
+                // One shared network with a way through is enough.
+                return null;
+            }
+            blame = city;
+        }
+        return blame;
+    }
+
     private static boolean openBySculk(MinecraftServer server, SettlementData data, Settlement a, Settlement b,
             UUID graph, int stationRange) {
         final StationLedger ledgerA = data.ledgerForSettlement(a.id());
