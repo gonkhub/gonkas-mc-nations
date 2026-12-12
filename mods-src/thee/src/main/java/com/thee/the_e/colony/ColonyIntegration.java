@@ -70,6 +70,16 @@ public final class ColonyIntegration {
         return ColonyBridge.canManageHuts(ref, player);
     }
 
+    // Is this player one of the colony's own people (owner, officer, friend, any rank it gave
+    // them)? TRUE when it cannot be told - no Minecolonies, no colony - because the one caller
+    // creates money for strangers (the counter's mint, #115), and not knowing must never do that.
+    public static boolean isMember(@Nullable ColonyRef ref, java.util.UUID player) {
+        if (!isAvailable() || ref == null || player == null) {
+            return true;
+        }
+        return ColonyBridge.isMember(ref, player);
+    }
+
     // Registers the caravan station: the hut block, its item, its block entity type and its
     // Minecolonies BuildingEntry. Called unconditionally from theE's constructor; the guard
     // is here rather than there so theE never names a Minecolonies type.

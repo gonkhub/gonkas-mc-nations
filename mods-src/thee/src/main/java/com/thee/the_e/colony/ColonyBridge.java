@@ -1041,6 +1041,30 @@ final class ColonyBridge {
                 com.minecolonies.api.colony.permissions.Action.MANAGE_HUTS);
     }
 
+    // Is this player one of the colony's own people: its owner, an officer, a friend, or anyone
+    // else its owner has given a rank? Everybody a colony has never heard of is Neutral, and so is
+    // not; nor is anyone it has marked Hostile.
+    //
+    // A RANK COMPARISON, unlike canManageHuts, and on purpose. That one asks what a player may DO,
+    // which the owner configures. This asks whose side a player is on, for the counter's mint
+    // (#115): new money is for goods coming in from outside, and an owner could otherwise open it
+    // to a friend by leaving one permission unticked.
+    static boolean isMember(ColonyIntegration.ColonyRef ref, java.util.UUID player) {
+        final IColony colony = byId(ref);
+        if (colony == null || colony.getPermissions() == null) {
+            return true;
+        }
+        final com.minecolonies.api.colony.permissions.IPermissions permissions = colony.getPermissions();
+        if (player.equals(permissions.getOwner())) {
+            return true;
+        }
+        if (!permissions.getPlayers().containsKey(player)) {
+            return false;
+        }
+        final com.minecolonies.api.colony.permissions.Rank rank = permissions.getRank(player);
+        return rank != null && !rank.isHostile() && !rank.equals(permissions.getRankNeutral());
+    }
+
     static boolean areConnected(ColonyIntegration.ColonyRef a, ColonyIntegration.ColonyRef b) {
         final IColony colony = byId(a);
         if (colony == null || a.id() == b.id()) {

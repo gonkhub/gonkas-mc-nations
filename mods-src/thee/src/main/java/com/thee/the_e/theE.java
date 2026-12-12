@@ -241,6 +241,8 @@ public class theE {
             com.thee.the_e.freight.FreightService.tick(event.getServer());
             // Trade routes and shipments to each player's world map, every five seconds (#33).
             com.thee.the_e.caravan.TradeMapNetwork.tick(event.getServer());
+            // Every colony's wanted board, every half minute (#114).
+            com.thee.the_e.caravan.CounterNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
             // Makes the world agree with the caravan records: spawns a porter where a

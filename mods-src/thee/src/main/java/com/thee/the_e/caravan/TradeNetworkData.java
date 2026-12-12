@@ -156,6 +156,18 @@ public final class TradeNetworkData extends SavedData {
         return allowed;
     }
 
+    // What mint() would allow `seller` now, recording nothing: for a price shown before a sale.
+    public long mintRoom(UUID seller, long wanted, long dailyCap, long gameTime) {
+        if (wanted <= 0L) {
+            return 0L;
+        }
+        if (dailyCap <= 0L) {
+            return wanted;
+        }
+        final long sofar = minted.getOrDefault((gameTime / TICKS_PER_DAY) + "|" + seller, 0L);
+        return Math.max(0L, Math.min(wanted, dailyCap - sofar));
+    }
+
     // ---- small orders waiting ---------------------------------------------------------
 
     // When `buyer` first wanted `item` in a quantity under the minimum load; recorded now if this

@@ -13,6 +13,8 @@ public final class ClientCounter {
     private static volatile long soldAt;
     // The owner's settings as the server last sent them, for the station's Trade Stats tab.
     private static volatile CounterNetwork.Settings settings;
+    // Every colony's wanted board (#114). Which of them this player may read is the panel's call.
+    private static volatile java.util.List<CounterNetwork.Board> boards = java.util.List.of();
 
     private ClientCounter() {
     }
@@ -28,6 +30,14 @@ public final class ClientCounter {
     public static void acceptSold(CounterNetwork.Sold next) {
         sold = next;
         soldAt = System.currentTimeMillis();
+    }
+
+    public static void acceptBoards(java.util.List<CounterNetwork.Board> next) {
+        boards = java.util.List.copyOf(next);
+    }
+
+    public static java.util.List<CounterNetwork.Board> boards() {
+        return boards;
     }
 
     public static void acceptSettings(CounterNetwork.Settings next) {

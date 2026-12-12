@@ -47,6 +47,12 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 // out whose borders hold the player, so there is nothing to forge, and every message is answered
 // from the player's real inventory, never from what the client says it carries.
 //
+// THE WANTED BOARDS (thee 1.66.0, #114) ride here too: every colony's board, worked out once
+// every BOARDS_EVERY_TICKS for everybody and sent to each player who has the channel, and at once
+// to a player who opens a colony's panel. Everybody is sent every board; which of them a player
+// may READ - the colonies on their own map - is the client's call, because only the client knows
+// what is on its map (XaeroTradePanel.onMap).
+//
 // ONLY THE 36 SLOTS OF THE PACK. Armour being worn and the off hand are not for sale by a click
 // on a list.
 //
@@ -66,6 +72,10 @@ public final class CounterNetwork {
     // One look a player per this many ticks: a look prices a whole pack.
     private static final long LOOK_EVERY_TICKS = 10L;
     private static final Map<UUID, Long> LAST_LOOK = new HashMap<>();
+    // Boards change as slowly as requests do, and a pass prices every colony's wants.
+    private static final long BOARDS_EVERY_TICKS = 600L;
+    private static final int BOARD_LINES = 24;
+    private static Boards lastBoards;
 
     public static final int OPEN = 0;
     // Not inside a colony that has a caravan station.
@@ -81,7 +91,8 @@ public final class CounterNetwork {
     }
 
     // One kind of goods in the seller's pack: how many they carry, how many of those the counter
-    // would take now, for how much, and how many of them somebody is asking for.
+    // would take now, for how much in all (new money included), and how many of them somebody is
+    // asking for.
     public record Offer(Item item, int count, int filled, long total, int wanted) {
     }
 
@@ -225,6 +236,100 @@ public final class CounterNetwork {
         }
     }
 
+    // ---- wanted boards (thee 1.66.0, #114) ----------------------------------------------
+
+    // One colony's board: where it is, whether its counter is buying, and what it wants.
+    public record Board(String dimension, int x, int z, String name, int state, List<Counter.Wanted> wanted) {
+    }
+
+    public record Boards(List<Board> boards) implements CustomPacketPayload {
+        public static final Type<Boards> TYPE =
+                new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID, "counter_boards"));
+
+        public static final StreamCodec<RegistryFriendlyByteBuf, Boards> STREAM_CODEC = StreamCodec.of(
+                (buf, boards) -> {
+                    buf.writeVarInt(boards.boards().size());
+                    for (Board board : boards.boards()) {
+                        buf.writeUtf(board.dimension());
+                        buf.writeVarInt(board.x());
+                        buf.writeVarInt(board.z());
+                        buf.writeUtf(board.name());
+                        buf.writeVarInt(board.state());
+                        buf.writeVarInt(board.wanted().size());
+                        for (Counter.Wanted line : board.wanted()) {
+                            buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(line.item()));
+                            buf.writeVarInt(line.percent());
+                            buf.writeVarInt(line.units());
+                        }
+                    }
+                },
+                buf -> {
+                    final int count = buf.readVarInt();
+                    final List<Board> boards = new ArrayList<>(count);
+                    for (int i = 0; i < count; i++) {
+                        final String dimension = buf.readUtf();
+                        final int x = buf.readVarInt();
+                        final int z = buf.readVarInt();
+                        final String name = buf.readUtf();
+                        final int state = buf.readVarInt();
+                        final int lines = buf.readVarInt();
+                        final List<Counter.Wanted> wanted = new ArrayList<>(lines);
+                        for (int j = 0; j < lines; j++) {
+                            wanted.add(new Counter.Wanted(BuiltInRegistries.ITEM.get(buf.readResourceLocation()),
+                                    buf.readVarInt(), buf.readVarInt()));
+                        }
+                        boards.add(new Board(dimension, x, z, name, state, wanted));
+                    }
+                    return new Boards(boards);
+                });
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    private static Boards boards(MinecraftServer server) {
+        final SettlementData data = SettlementData.get(server);
+        final long now = server.overworld().getGameTime();
+        final List<Board> out = new ArrayList<>();
+        for (Settlement colony : data.all()) {
+            final StationLedger ledger = data.ledgerForSettlement(colony.id());
+            if (ledger == null || !ledger.hasStation()) {
+                continue;
+            }
+            out.add(new Board(colony.dimension().location().toString(), colony.center().getX(),
+                    colony.center().getZ(), colony.name(), state(colony, ledger, now),
+                    Counter.board(server, data, colony, BOARD_LINES)));
+        }
+        return new Boards(out);
+    }
+
+    private static void sendBoards(ServerPlayer player) {
+        if (lastBoards != null && player.connection.hasChannel(Boards.TYPE)) {
+            PacketDistributor.sendToPlayer(player, lastBoards);
+        }
+    }
+
+    // Server tick: the boards, for everybody online, every half minute. Nothing with nobody on.
+    public static void tick(MinecraftServer server) {
+        if (server.overworld().getGameTime() % BOARDS_EVERY_TICKS != 0L
+                || server.getPlayerList().getPlayerCount() == 0) {
+            return;
+        }
+        lastBoards = boards(server);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            sendBoards(player);
+        }
+    }
+
+    // OPEN, CLOSED, SPENT or NO_MONEY for a colony that has a station.
+    private static int state(Settlement colony, StationLedger ledger, long now) {
+        return !Economy.enabled() || !NumismaticsIntegration.isAvailable() ? NO_MONEY
+                : Counter.budget(ledger) <= 0L ? CLOSED
+                : Counter.budgetLeft(colony, ledger, now) <= 0L ? SPENT : OPEN;
+    }
+
     // ---- the owner's settings, for the station's Trade Stats tab --------------------------
 
     public record AskSettings(BlockPos hut) implements CustomPacketPayload {
@@ -346,6 +451,9 @@ public final class CounterNetwork {
         registrar.playToClient(Sold.TYPE, Sold.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.thee.the_e.client.ClientCounter.acceptSold(payload)));
+        registrar.playToClient(Boards.TYPE, Boards.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(
+                        () -> com.thee.the_e.client.ClientCounter.acceptBoards(payload.boards())));
     }
 
     // ---- which counter ----------------------------------------------------------------
@@ -365,6 +473,14 @@ public final class CounterNetwork {
         return data.byId(ledger.settlementId().get());
     }
 
+    // Is `player` a stranger to the colony they are standing in? Its own people sell to it like
+    // anybody, but only a stranger's sale creates money (Counter, #115).
+    static boolean stranger(MinecraftServer server, ServerPlayer player) {
+        final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(),
+                player.blockPosition());
+        return ref != null && !ColonyIntegration.isMember(ref, player.getUUID());
+    }
+
     static Offers offersFor(MinecraftServer server, SettlementData data, ServerPlayer player) {
         final Settlement colony = here(server, data, player);
         if (colony == null) {
@@ -373,11 +489,10 @@ public final class CounterNetwork {
         final StationLedger ledger = data.ledgerForSettlement(colony.id());
         final long now = server.overworld().getGameTime();
         final long left = ledger == null ? 0L : Counter.budgetLeft(colony, ledger, now);
-        final int state = !Economy.enabled() || !NumismaticsIntegration.isAvailable() ? NO_MONEY
-                : ledger == null || Counter.budget(ledger) <= 0L ? CLOSED
-                : left <= 0L ? SPENT : OPEN;
+        final int state = ledger == null ? CLOSED : state(colony, ledger, now);
         final List<Offer> offers = new ArrayList<>();
         if (state == OPEN) {
+            final boolean stranger = stranger(server, player);
             final Container pack = new Pack(player.getInventory());
             final Map<Item, Integer> carried = new LinkedHashMap<>();
             for (int slot = 0; slot < pack.getContainerSize(); slot++) {
@@ -387,11 +502,13 @@ public final class CounterNetwork {
                 }
             }
             for (Map.Entry<Item, Integer> entry : carried.entrySet()) {
-                final Counter.Quote quote = Counter.quote(server, data, colony, entry.getKey(), entry.getValue(), now);
+                final Counter.Quote quote = Counter.quote(server, data, colony, entry.getKey(), entry.getValue(), now,
+                        stranger);
                 if (quote.result() == Counter.Result.NOT_DEALT_IN) {
                     continue;
                 }
-                offers.add(new Offer(entry.getKey(), entry.getValue(), quote.filled(), quote.total(), quote.wanted()));
+                offers.add(new Offer(entry.getKey(), entry.getValue(), quote.filled(), quote.total() + quote.mint(),
+                        quote.wanted()));
             }
             // What somebody is asking for first, then by what it pays.
             offers.sort((a, b) -> a.wanted() > 0 != b.wanted() > 0 ? (a.wanted() > 0 ? -1 : 1)
@@ -414,6 +531,11 @@ public final class CounterNetwork {
             }
             LAST_LOOK.put(player.getUUID(), now);
             PacketDistributor.sendToPlayer(player, offersFor(server, SettlementData.get(server), player));
+            // Somebody has a panel open: they get the boards now, not at the next half minute.
+            if (lastBoards == null) {
+                lastBoards = boards(server);
+            }
+            sendBoards(player);
         });
     }
 
@@ -431,9 +553,9 @@ public final class CounterNetwork {
             }
             final int carried = Counter.sellableCount(new Pack(player.getInventory()), item);
             final Counter.Quote quote = Counter.quote(server, data, colony, item, Math.min(payload.amount(), carried),
-                    server.overworld().getGameTime());
+                    server.overworld().getGameTime(), stranger(server, player));
             PacketDistributor.sendToPlayer(player, new Priced(payload.item(), payload.amount(), quote.filled(),
-                    quote.total(), quote.wanted(), quote.result().ordinal()));
+                    quote.total() + quote.mint(), quote.wanted(), quote.result().ordinal()));
         });
     }
 
@@ -449,7 +571,7 @@ public final class CounterNetwork {
             }
             final Counter.Sale sale = sell(server, player, item, payload.amount());
             PacketDistributor.sendToPlayer(player,
-                    new Sold(payload.item(), sale.moved(), sale.spurs(), sale.result().ordinal()));
+                    new Sold(payload.item(), sale.moved(), sale.spurs() + sale.minted(), sale.result().ordinal()));
             LAST_LOOK.remove(player.getUUID());
             PacketDistributor.sendToPlayer(player, offersFor(server, SettlementData.get(server), player));
         });
@@ -460,20 +582,20 @@ public final class CounterNetwork {
         final SettlementData data = SettlementData.get(server);
         final Settlement colony = here(server, data, player);
         if (colony == null) {
-            return new Counter.Sale(Counter.Result.NO_STATION, 0, 0L, 0);
+            return Counter.Sale.refused(Counter.Result.NO_STATION);
         }
         if (!NumismaticsIntegration.isAvailable()) {
-            return new Counter.Sale(Counter.Result.ECONOMY_SHELVED, 0, 0L, 0);
+            return Counter.Sale.refused(Counter.Result.ECONOMY_SHELVED);
         }
         final Counter.Sale sale = Counter.sell(server, data, colony, new Pack(player.getInventory()), spurs -> {
             NumismaticsIntegration.payPlayer(player, spurs);
             return 0L;
-        }, item, amount, server.overworld().getGameTime());
+        }, item, amount, server.overworld().getGameTime(), stranger(server, player));
         if (sale.ok()) {
             player.containerMenu.broadcastChanges();
-            theE.LOGGER.info("[{}] {} sold {} x {} to {} for {} spurs ({} wanted)", theE.MODID,
+            theE.LOGGER.info("[{}] {} sold {} x {} to {} for {} spurs, {} more minted ({} wanted)", theE.MODID,
                     player.getGameProfile().getName(), sale.moved(), BuiltInRegistries.ITEM.getKey(item),
-                    colony.name(), sale.spurs(), sale.wanted());
+                    colony.name(), sale.spurs(), sale.minted(), sale.wanted());
         }
         return sale;
     }
@@ -511,7 +633,8 @@ public final class CounterNetwork {
             return 0;
         }
         source.sendSuccess(() -> Component.literal("Sold " + sale.moved() + " x "
-                + new ItemStack(item).getHoverName().getString() + " for " + sale.spurs() + " spurs"), false);
+                + new ItemStack(item).getHoverName().getString() + " for " + (sale.spurs() + sale.minted())
+                + " spurs"), false);
         return sale.moved();
     }
 

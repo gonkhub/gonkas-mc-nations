@@ -1,7 +1,13 @@
 package com.thee.the_e.caravan;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.LongUnaryOperator;
 
 import com.thee.the_e.colony.ColonyDemand;
@@ -22,17 +28,18 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 // THE COUNTER (thee 1.65.0, gonkhub/gonkas-mc-nations#113): any player sells goods to the colony
 // they are standing in and is paid on the spot.
 //
-//   - PAID FROM THE COLONY'S OWN BANK. Nothing is created here, so there is no item that can be
-//     farmed into spurs without end: a colony can only pay out what it has earned.
+//   - PAID FROM THE COLONY'S OWN BANK. A colony can only pay out what it has earned, so there is
+//     no item that can be farmed into spurs without end. The one exception is the mint below.
 //   - THE GOODS LAND AS STATION STOCK. They are for sale to the network at once and never reach
 //     the Warehouse unless the colony itself asks for them (StationLedger.counterHeld).
 //   - ONE BUDGET. The owner sets spurs a day (StationLedger.counterBudget); zero closes it.
 //   - THE PRICE COMES FROM THE NETWORK, less transit, less the colony's margin - worked out unit
-//     by unit in quote() below.
+//     by unit in lot() below.
 //
 // WHAT A UNIT IS WORTH. In this order, as far as each runs:
 //   1. THIS colony is asking for it (its own requests and orders, less what is already coming):
@@ -52,8 +59,20 @@ import net.minecraft.world.item.ItemStack;
 // THE MARGIN an owner sets by hand replaces counter_margin only. The unwanted margin is never
 // lower than the config's: the junk filter is not something a setting can switch off.
 //
-// NO MINECOLONIES AND NO NUMISMATICS TYPES. Who may sell, and where, is CounterNetwork's
-// question; the coins are paid through `pay`, so a scenario can run all of this with neither mod.
+// NEW MONEY (thee 1.66.0, #115). When the seller is a STRANGER to the colony and the goods are
+// ones the colony itself is asking for (step 1), mint_fraction of their price is created and paid
+// to the seller ON TOP: the colony pays what it would have paid anyway and the stranger gets
+// about a fifth more. The subsidy buys a better price, never a fatter margin. It counts against
+// the colony's mint_daily_cap, the same tally its sales to other colonies use
+// (TradeNetworkData.mint), and it stays under the ceiling like everything else here.
+//   - Not for a member of the colony: an owner with a build queued would sell his own colony his
+//     own iron, be paid from his own bank, and keep the new money.
+//   - Not for goods a FAR colony is asking for (step 2): those mint when they get there
+//     (Economy.settleSale), and would otherwise mint twice.
+//
+// NO MINECOLONIES AND NO NUMISMATICS TYPES. Who may sell, where, and whether they are a stranger
+// is CounterNetwork's question; the coins are paid through `pay`, so a scenario can run all of
+// this with neither mod.
 public final class Counter {
 
     public enum Result {
@@ -73,25 +92,40 @@ public final class Counter {
         WORTHLESS
     }
 
-    // `filled` of `requested` would be bought for `total` spurs; `wanted` of them are priced as
-    // goods somebody is asking for, and `forColony` of those are for this colony itself.
-    public record Quote(Result result, Item item, int requested, int filled, long total, int wanted, int forColony) {
+    // `filled` of `requested` would be bought: the colony pays `total` spurs and `mint` more are
+    // created for the seller. `wanted` of them are priced as goods somebody is asking for, and
+    // `forColony` of those are for this colony itself.
+    public record Quote(Result result, Item item, int requested, int filled, long total, long mint, int wanted,
+            int forColony) {
         public boolean ok() {
             return result == Result.OK;
         }
 
         static Quote refused(Result why, Item item, int requested) {
-            return new Quote(why, item, requested, 0, 0L, 0, 0);
+            return new Quote(why, item, requested, 0, 0L, 0L, 0, 0);
         }
     }
 
-    public record Sale(Result result, int moved, long spurs, int wanted) {
+    // `spurs` came out of the colony's bank and `minted` were created; the seller got both.
+    public record Sale(Result result, int moved, long spurs, long minted, int wanted) {
         public boolean ok() {
             return result == Result.OK;
         }
+
+        public static Sale refused(Result why) {
+            return new Sale(why, 0, 0L, 0L, 0);
+        }
+    }
+
+    // One line of a colony's wanted board (#114): goods somebody it can reach is asking for, what
+    // its counter pays a stranger for the first of them as a percentage of the normal price, and
+    // how many are asked for.
+    public record Wanted(Item item, int percent, int units) {
     }
 
     private static final long TICKS_PER_DAY = 24_000L;
+    // Kinds of goods looked at for one board.
+    private static final int BOARD_CANDIDATES = 128;
 
     private Counter() {
     }
@@ -116,8 +150,11 @@ public final class Counter {
     // enchantment, a name, contents - would go on the ledger as a bare count and come off it as a
     // new item, which is a free repair for a worn tool and the loss of everything in a full box.
     public static boolean sellable(ItemStack stack) {
-        return !stack.isEmpty() && stack.isComponentsPatchEmpty()
-                && !(NumismaticsIntegration.isAvailable() && CoinPurse.isCoin(stack.getItem()));
+        return !stack.isEmpty() && stack.isComponentsPatchEmpty() && !isMoney(stack.getItem());
+    }
+
+    private static boolean isMoney(Item item) {
+        return NumismaticsIntegration.isAvailable() && CoinPurse.isCoin(item);
     }
 
     public static int sellableCount(Container goods, Item item) {
@@ -131,8 +168,15 @@ public final class Counter {
         return total;
     }
 
+    // A quote for a member of the colony: no new money.
     public static Quote quote(MinecraftServer server, SettlementData data, Settlement colony, Item item, int count,
             long gameTime) {
+        return quote(server, data, colony, item, count, gameTime, false);
+    }
+
+    // `stranger`: the seller is not one of this colony's own people, so goods it asked for mint.
+    public static Quote quote(MinecraftServer server, SettlementData data, Settlement colony, Item item, int count,
+            long gameTime, boolean stranger) {
         if (!Economy.enabled()) {
             return Quote.refused(Result.ECONOMY_SHELVED, item, count);
         }
@@ -146,7 +190,7 @@ public final class Counter {
         if (count <= 0) {
             return Quote.refused(Result.NO_GOODS, item, count);
         }
-        if (NumismaticsIntegration.isAvailable() && CoinPurse.isCoin(item)) {
+        if (isMoney(item)) {
             return Quote.refused(Result.NOT_DEALT_IN, item, count);
         }
         final PricingEngine.SaleCurve curve = PricingEngine.saleCurve(server, colony, item);
@@ -162,16 +206,41 @@ public final class Counter {
             return Quote.refused(Result.NO_ROOM, item, count);
         }
 
+        final int own = Math.min(units, ownNeed(server, data, colony, item));
+        final List<double[]> remote = units > own
+                ? remoteNeeds(server, data, colony, ledger, item, units - own) : List.of();
+        final Lot lot = lot(curve, units, own, remote, ledger, left);
+        if (lot.filled() <= 0) {
+            return Quote.refused(Result.BUDGET_SPENT, item, count);
+        }
+        final long payout = (long) Math.floor(lot.total());
+        if (payout <= 0L) {
+            return Quote.refused(Result.WORTHLESS, item, count);
+        }
+        final long mint = !stranger ? 0L : TradeNetworkData.get(server).mintRoom(colony.id(),
+                (long) Math.floor(lot.mintable()), MarketData.config().economy().mintDailyCap(), gameTime);
+        return new Quote(Result.OK, item, count, lot.filled(), payout, mint, lot.wanted(),
+                Math.min(own, lot.filled()));
+    }
+
+    // A sale worked out and not yet rounded: `filled` units for `total` spurs from the bank, with
+    // up to `mintable` more that may be created for a stranger.
+    private record Lot(int filled, double total, int wanted, double mintable) {
+    }
+
+    // Prices `units` one at a time, until `left` spurs are spent: the first `own` as goods this
+    // colony asks for, then through `remote` ({spurs a unit, units}, best first, used up as it
+    // goes), then as goods nobody asks for.
+    private static Lot lot(PricingEngine.SaleCurve curve, int units, int own, List<double[]> remote,
+            StationLedger ledger, long left) {
         final MarketConfig.Economy config = MarketData.config().economy();
         final double margin = ledger.counterMargin() >= 0 ? ledger.counterMargin() / 100.0D
                 : clamp01(config.counterMargin());
         final double unwantedMargin = Math.max(margin, clamp01(config.counterMarginUnwanted()));
-
-        final int own = Math.min(units, ownNeed(server, data, colony, item));
-        final List<double[]> remote = units > own
-                ? remoteNeeds(server, data, colony, ledger, item, units - own) : List.of();
+        final double mintFraction = Math.max(0.0D, config.mintFraction());
 
         double total = 0.0D;
+        double mintable = 0.0D;
         int filled = 0;
         int wanted = 0;
         int at = 0;
@@ -192,7 +261,8 @@ public final class Counter {
                     asked = false;
                 }
             }
-            price = Math.max(0.0D, Math.min(price, curve.ceiling(unit)));
+            final double ceiling = curve.ceiling(unit);
+            price = Math.max(0.0D, Math.min(price, ceiling));
             // FLOOR, as MarketTransaction pays: rounding never favours the seller.
             if (Math.floor(total + price) > left) {
                 break;
@@ -202,28 +272,32 @@ public final class Counter {
             if (asked) {
                 wanted++;
             }
+            if (unit < own) {
+                // New money sits on top of the price and under the same ceiling.
+                mintable += Math.max(0.0D, Math.min(price * mintFraction, ceiling - price));
+            }
         }
-        if (filled <= 0) {
-            return Quote.refused(Result.BUDGET_SPENT, item, count);
-        }
-        final long payout = (long) Math.floor(total);
-        if (payout <= 0L) {
-            return Quote.refused(Result.WORTHLESS, item, count);
-        }
-        return new Quote(Result.OK, item, count, filled, payout, wanted, Math.min(own, filled));
+        return new Lot(filled, total, wanted, mintable);
     }
 
-    // Sells up to `count` plain `item` out of `goods` to `colony`. `pay` is handed the spurs and
-    // pays the seller; the colony is charged all of it whatever `pay` does with it.
+    // A sale by a member of the colony: no new money.
     public static Sale sell(MinecraftServer server, SettlementData data, Settlement colony, Container goods,
             LongUnaryOperator pay, Item item, int count, long gameTime) {
+        return sell(server, data, colony, goods, pay, item, count, gameTime, false);
+    }
+
+    // Sells up to `count` plain `item` out of `goods` to `colony`. `pay` is handed every spur the
+    // seller is due, the colony's and the minted, and pays them; the colony is charged its part
+    // whatever `pay` does with it.
+    public static Sale sell(MinecraftServer server, SettlementData data, Settlement colony, Container goods,
+            LongUnaryOperator pay, Item item, int count, long gameTime, boolean stranger) {
         final int have = sellableCount(goods, item);
         if (have <= 0) {
-            return new Sale(Result.NO_GOODS, 0, 0L, 0);
+            return Sale.refused(Result.NO_GOODS);
         }
-        final Quote quote = quote(server, data, colony, item, Math.min(count, have), gameTime);
+        final Quote quote = quote(server, data, colony, item, Math.min(count, have), gameTime, stranger);
         if (!quote.ok()) {
-            return new Sale(quote.result(), 0, 0L, 0);
+            return Sale.refused(quote.result());
         }
         final StationLedger ledger = data.ledgerForSettlement(colony.id());
         final int moving = quote.filled();
@@ -247,8 +321,10 @@ public final class Counter {
         StationStats.spent(data, colony.id(), payout);
         StationStats.received(data, colony.id(), item, moving);
         TreasuryService.recordTrade(colony, payout, gameTime);
-        pay.applyAsLong(payout);
-        return new Sale(Result.OK, moving, payout, quote.wanted());
+        final long minted = quote.mint() <= 0L ? 0L : TradeNetworkData.get(server).mint(colony.id(), quote.mint(),
+                MarketData.config().economy().mintDailyCap(), gameTime);
+        pay.applyAsLong(payout + minted);
+        return new Sale(Result.OK, moving, payout, minted, quote.wanted());
     }
 
     // Counter stock the colony itself has come to ask for stops being held, so the Station Hands
@@ -267,6 +343,65 @@ public final class Counter {
         }
     }
 
+    // ---- the wanted board (thee 1.66.0, #114) -------------------------------------------
+
+    // What this colony's counter is paying for goods somebody is asking for, best first, at most
+    // `most` lines. Priced as the first unit sold by a stranger, whatever is left of the budget:
+    // the board says what the colony wants, and the panel beside it says whether it can pay.
+    public static List<Wanted> board(MinecraftServer server, SettlementData data, Settlement colony, int most) {
+        final StationLedger ledger = data.ledgerForSettlement(colony.id());
+        if (!Economy.enabled() || ledger == null || !ledger.hasStation()) {
+            return List.of();
+        }
+        final Set<Item> candidates = new LinkedHashSet<>();
+        asksFor(candidates, server, colony);
+        for (Settlement other : TradeNetwork.reachable(server, data, colony)) {
+            if (data.hasStation(other)) {
+                asksFor(candidates, server, other);
+            }
+        }
+        final List<Wanted> out = new ArrayList<>();
+        for (Item item : candidates) {
+            if (isMoney(item)) {
+                continue;
+            }
+            final PricingEngine.SaleCurve curve = PricingEngine.saleCurve(server, colony, item);
+            if (curve == null) {
+                continue;
+            }
+            final int own = ownNeed(server, data, colony, item);
+            final List<double[]> remote = remoteNeeds(server, data, colony, ledger, item, 1);
+            double units = own;
+            for (double[] entry : remote) {
+                units += entry[1];
+            }
+            if (units < 1.0D) {
+                continue;
+            }
+            final Lot first = lot(curve, 1, Math.min(1, own), remote, ledger, Long.MAX_VALUE);
+            out.add(new Wanted(item, (int) Math.round(100.0D * (first.total() + first.mintable()) / curve.base()),
+                    (int) Math.min(Integer.MAX_VALUE, Math.round(units))));
+        }
+        out.sort((a, b) -> a.percent() != b.percent() ? Integer.compare(b.percent(), a.percent())
+                : Integer.compare(b.units(), a.units()));
+        return out.size() > most ? List.copyOf(out.subList(0, most)) : out;
+    }
+
+    // The goods `colony` is asking for, by the item each request names. A request for "any
+    // planks" or "food" names one of them, and that one stands for it.
+    private static void asksFor(Set<Item> into, MinecraftServer server, Settlement colony) {
+        for (ColonyIntegration.Want want : ColonyDemand.wants(server, colony)) {
+            if (into.size() >= BOARD_CANDIDATES) {
+                return;
+            }
+            if (want.item() != null && want.item() != Items.AIR && want.count() > 0) {
+                into.add(want.item());
+            }
+        }
+    }
+
+    // ---- who is asking ------------------------------------------------------------------
+
     // How many of `item` this colony is asking for and has not got coming: its citizens'
     // requests, its players' orders and its luxuries, each less what already covers it.
     static int ownNeed(MinecraftServer server, SettlementData data, Settlement colony, Item item) {
@@ -279,21 +414,53 @@ public final class Counter {
         return wanted;
     }
 
+    // ONE TICK'S MEMO of what each colony is short of and how each pair is joined, on the rule
+    // ColonyDemand's own memo follows. A look at a full pack or a pass over every board asks the
+    // same (colony, item) and the same (colony, colony) many times over, and neither answer can
+    // change inside a tick in a way that matters here. Server thread only.
+    private record Short(UUID colony, Item item) {
+    }
+
+    private record Pair(UUID from, UUID to) {
+    }
+
+    private static final Map<Short, Integer> DEFICITS = new HashMap<>();
+    private static final Map<Pair, Optional<List<Settlement>>> PATHS = new HashMap<>();
+    private static long memoTick = Long.MIN_VALUE;
+
+    // For the test harness, where what a colony asks for changes inside one tick.
+    public static void clearMemo() {
+        DEFICITS.clear();
+        PATHS.clear();
+    }
+
+    private static void freshMemo(MinecraftServer server) {
+        final long now = server.overworld().getGameTime();
+        if (now != memoTick) {
+            DEFICITS.clear();
+            PATHS.clear();
+            memoTick = now;
+        }
+    }
+
     // {spurs a unit after transit, how many units} for each colony this one can reach that is
     // asking for `item` and can pay for it, best first.
     private static List<double[]> remoteNeeds(MinecraftServer server, SettlementData data, Settlement colony,
             StationLedger ledger, Item item, int most) {
+        freshMemo(server);
         final double transitFee = Math.max(0.0D, MarketData.config().economy().transitFee());
         final List<double[]> out = new ArrayList<>();
         for (Settlement other : TradeNetwork.reachable(server, data, colony)) {
             if (!data.hasStation(other)) {
                 continue;
             }
-            final int need = CaravanService.colonyDeficit(server, other, item);
+            final int need = DEFICITS.computeIfAbsent(new Short(other.id(), item),
+                    key -> CaravanService.colonyDeficit(server, other, item));
             if (need <= 0) {
                 continue;
             }
-            final List<Settlement> path = TradeNetwork.path(server, data, colony, other);
+            final List<Settlement> path = PATHS.computeIfAbsent(new Pair(colony.id(), other.id()),
+                    key -> Optional.ofNullable(TradeNetwork.path(server, data, colony, other))).orElse(null);
             if (path == null) {
                 continue;
             }
@@ -310,7 +477,7 @@ public final class Counter {
                 continue;
             }
             // Priced on as much as could be sold to it now; good for all it is asking for.
-            final double net = (double) (goods - freight - fees) / bid.filled();
+            final double net = (bid.total() - freight - fees) / bid.filled();
             if (net > 0.0D) {
                 out.add(new double[] {net, need});
             }

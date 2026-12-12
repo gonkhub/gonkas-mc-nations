@@ -42,6 +42,13 @@ import xaero.map.gui.GuiMap;
 // server every two seconds which colony it is in and what the counter offers
 // (CounterNetwork.Look); the prices and the sale are the server's (caravan.Counter).
 //
+// THE WANTED BOARD (thee 1.66.0, #114). Every colony's panel has a Wanted tab: the goods its
+// counter is paying for because somebody it can reach is asking for them, each with what it pays
+// a stranger against the normal price (190% is nearly double; under 100% is still wanted, just
+// not at a premium) and how many are asked for. The server sends every colony's board; a player
+// may read the boards of THE COLONIES ON THEIR OWN MAP (the user's ruling, 2026-12-12: walked
+// there or given that piece of map, either counts), which only this side can tell - onMap().
+//
 // Drawn in ordinary screen coordinates after the map (ScreenEvent.Render.Post), not inside Xaero's
 // element pass: there one unit is a map pixel under Xaero's own pose, which is why the first card
 // (1.57.0) came out tiny and could not show an item icon.
@@ -67,6 +74,8 @@ final class XaeroTradePanel {
     private static final int GREEN = 0xFF80E080;
     // The third tab: what this colony's counter gives for what the player carries.
     private static final int SELL = 2;
+    // The fourth: what this colony's counter pays for goods somebody is asking for.
+    private static final int WANTED = 3;
     private static final long LOOK_EVERY_MS = 2000L;
     // A press that moves less than this before release is a click; more is a pan of the map.
     private static final double CLICK_SLOP = 3.0D;
@@ -81,7 +90,7 @@ final class XaeroTradePanel {
     private static double pressX = Double.NaN;
     private static double pressY;
     // 0 for sale, 1 the colony's open orders (its own panel only), SELL the counter (the colony
-    // the player is standing in only).
+    // the player is standing in only), WANTED its board.
     private static int tab;
     // The goods in the box at the foot, null when it is closed, and the amount as typed. `selling`
     // says which box it is: a sale to this colony's counter, or an order.
@@ -150,6 +159,49 @@ final class XaeroTradePanel {
         return tab == SELL && isHere(node);
     }
 
+    // The lines of `node`'s wanted board this player may read: none for a colony that is not on
+    // their map, or whose board has not come yet.
+    private static java.util.List<Counter.Wanted> wanted(TradeMapNetwork.Node node) {
+        final CounterNetwork.Board board = board(node);
+        return board == null || !onMap(node) ? java.util.List.of() : board.wanted();
+    }
+
+    private static CounterNetwork.Board board(TradeMapNetwork.Node node) {
+        for (CounterNetwork.Board board : ClientCounter.boards()) {
+            if (board.x() == node.x() && board.z() == node.z() && board.name().equals(node.name())
+                    && board.dimension().equals(node.dimension())) {
+                return board;
+            }
+        }
+        return null;
+    }
+
+    // Is this colony on the player's own world map? Xaero keeps a record of every 512-block
+    // region it holds map for, whoever explored it, so a region shared by a Map Table counts the
+    // same as one walked. Asked of the surface layer and of the one being looked at.
+    //
+    // TRUE when Xaero cannot be asked. The map is this mod's only way to know, and a board
+    // hidden from everybody by a changed Xaero method would look like a feature that never worked.
+    private static boolean onMap(TradeMapNetwork.Node node) {
+        try {
+            final Minecraft client = Minecraft.getInstance();
+            if (client.level == null || !client.level.dimension().location().toString().equals(node.dimension())) {
+                return false;
+            }
+            final xaero.map.WorldMapSession session = xaero.map.WorldMapSession.getCurrentSession();
+            if (session == null || !session.isUsable()) {
+                return true;
+            }
+            final xaero.map.MapProcessor map = session.getMapProcessor();
+            final int rx = node.x() >> 9;
+            final int rz = node.z() >> 9;
+            return map.regionDetectionExists(Integer.MAX_VALUE, rx, rz)
+                    || map.regionDetectionExists(map.getCurrentCaveLayer(), rx, rz);
+        } catch (RuntimeException | LinkageError e) {
+            return true;
+        }
+    }
+
     // How many plain `item` the server last counted in the pack.
     private static int carried(Item item) {
         for (CounterNetwork.Offer offer : ClientCounter.offers().offers()) {
@@ -214,7 +266,8 @@ final class XaeroTradePanel {
 
     private static int rows(TradeMapNetwork.Node node) {
         return showingOrders(node) ? ClientTradeMap.home().orders().size()
-                : showingSell(node) ? ClientCounter.offers().offers().size() : node.sells().size();
+                : showingSell(node) ? ClientCounter.offers().offers().size()
+                : tab == WANTED ? wanted(node).size() : node.sells().size();
     }
 
     private static int visible(TradeMapNetwork.Node node, int panelHeight) {
@@ -252,9 +305,10 @@ final class XaeroTradePanel {
             close();
             return;
         }
-        if ((isHome(node) || isHere(node)) && my >= y + HEADER - 2 && my < y + HEADER + 10) {
-            // For sale, Orders (the player's own colony), Sell (the colony they stand in).
-            final int next = mx < x + 66 ? 0 : mx < x + 138 ? (isHome(node) ? 1 : tab) : (isHere(node) ? SELL : tab);
+        if (my >= y + HEADER - 2 && my < y + HEADER + 10) {
+            // For sale, Wanted, Orders (the player's own colony), Sell (the colony they stand in).
+            final int next = mx < x + 50 ? 0 : mx < x + 94 ? WANTED
+                    : mx < x + 158 ? (isHome(node) ? 1 : tab) : (isHere(node) ? SELL : tab);
             if (next != tab) {
                 tab = next;
                 scroll = 0;
@@ -304,7 +358,7 @@ final class XaeroTradePanel {
                 selling = true;
                 setAmount(offer.count());
             }
-        } else if (canOrder()) {
+        } else if (tab != WANTED && canOrder()) {
             pending = node.sells().get(scroll + row).item();
             selling = false;
             setAmount(64);
@@ -444,6 +498,8 @@ final class XaeroTradePanel {
         final boolean here = isHere(node);
         final boolean orders = showingOrders(node);
         final boolean sell = showingSell(node);
+        final boolean asking = !orders && !sell && tab == WANTED;
+        final java.util.List<Counter.Wanted> wantedLines = asking ? wanted(node) : java.util.List.of();
         final CounterNetwork.Offers counter = ClientCounter.offers();
         gg.pose().pushPose();
         // Above the map and its labels, below Xaero's own menus.
@@ -457,22 +513,17 @@ final class XaeroTradePanel {
         gg.drawString(font, node.dock() ? "Dock" : "No dock", x + 6, y + 30, node.dock() ? BLUE : GREY, false);
         gg.fill(x + 4, y + HEADER - 4, x + WIDTH - 4, y + HEADER - 3, 0x60FFFFFF);
         final int count = rows(node);
-        if (home || here) {
-            gg.drawString(font, "For sale", x + 6, y + HEADER, orders || sell ? GREY : 0xFFFFFFFF, false);
-            if (home) {
-                gg.drawString(font, "Orders (" + ClientTradeMap.home().orders().size() + ")", x + 70, y + HEADER,
-                        orders ? 0xFFFFFFFF : GREY, false);
-            }
-            if (here) {
-                gg.drawString(font, "Sell", x + 142, y + HEADER, sell ? 0xFFFFFFFF : GREY, false);
-            }
-            final int ux = sell ? x + 142 : orders ? x + 70 : x + 6;
-            gg.fill(ux, y + HEADER + 9, ux + (sell ? 22 : orders ? 56 : 42), y + HEADER + 10, GOLD);
-        } else {
-            gg.drawString(font, !node.station() ? "Needs a caravan station to trade"
-                    : count == 0 ? "Nothing for sale" : "For sale (" + count + ")", x + 6, y + HEADER, 0xFFC0C0C0,
-                    false);
+        gg.drawString(font, "For sale", x + 6, y + HEADER, orders || sell || asking ? GREY : 0xFFFFFFFF, false);
+        gg.drawString(font, "Wanted", x + 54, y + HEADER, asking ? 0xFFFFFFFF : GREY, false);
+        if (home) {
+            gg.drawString(font, "Orders (" + ClientTradeMap.home().orders().size() + ")", x + 98, y + HEADER,
+                    orders ? 0xFFFFFFFF : GREY, false);
         }
+        if (here) {
+            gg.drawString(font, "Sell", x + 164, y + HEADER, sell ? 0xFFFFFFFF : GREY, false);
+        }
+        final int ux = sell ? x + 164 : orders ? x + 98 : asking ? x + 54 : x + 6;
+        gg.fill(ux, y + HEADER + 9, ux + (sell ? 22 : orders ? 56 : asking ? 36 : 42), y + HEADER + 10, GOLD);
         final int listTop = y + HEADER + 12;
         final int rowH = rowHeight(node);
         final int visible = visible(node, h);
@@ -495,6 +546,20 @@ final class XaeroTradePanel {
                 gg.drawString(font, font.plainSubstrByWidth(Component.translatable(
                         "com.thee.trade.order.state." + order.state(), order.arg()).getString(), WIDTH - 36),
                         x + 26, ry + 13, GREY, false);
+                continue;
+            }
+            if (asking) {
+                final Counter.Wanted line = wantedLines.get(scroll + row);
+                final ItemStack stack = new ItemStack(line.item());
+                gg.renderItem(stack, x + 6, ry);
+                final String pays = line.percent() + "%";
+                final String units = "x" + line.units();
+                final int paysAt = x + WIDTH - 10 - font.width(pays);
+                final int unitsAt = paysAt - 8 - font.width(units);
+                gg.drawString(font, font.plainSubstrByWidth(stack.getHoverName().getString(), unitsAt - x - 30),
+                        x + 26, ry + 4, 0xFFFFFFFF, false);
+                gg.drawString(font, units, unitsAt, ry + 4, GREY, false);
+                gg.drawString(font, pays, paysAt, ry + 4, line.percent() >= 100 ? GREEN : GOLD, false);
                 continue;
             }
             if (sell) {
@@ -538,10 +603,15 @@ final class XaeroTradePanel {
             gg.fill(x + WIDTH - 4, listTop, x + WIDTH - 2, listTop + track, 0x40FFFFFF);
             gg.fill(x + WIDTH - 4, listTop + at, x + WIDTH - 2, listTop + at + bar, GOLD);
         }
-        if (sell && count == 0) {
-            gg.drawString(font, font.plainSubstrByWidth(counter.state() != CounterNetwork.OPEN
-                    ? "Nothing to show while it is not buying" : "Nothing plain in your pack it deals in",
-                    WIDTH - 12), x + 6, listTop + 4, GREY, false);
+        if (count == 0) {
+            final String nothing = sell ? (counter.state() != CounterNetwork.OPEN
+                            ? "Nothing to show while it is not buying" : "Nothing plain in your pack it deals in")
+                    : orders ? "No orders placed"
+                    : asking ? (!node.station() ? "Needs a caravan station to trade"
+                            : !onMap(node) ? "Not on your map yet"
+                            : board(node) == null ? "Waiting for its board..." : "Nobody it can reach is asking for anything")
+                    : !node.station() ? "Needs a caravan station to trade" : "Nothing for sale";
+            gg.drawString(font, font.plainSubstrByWidth(nothing, WIDTH - 12), x + 6, listTop + 4, GREY, false);
         }
         gg.fill(x + 4, fy, x + WIDTH - 4, fy + 1, 0x60FFFFFF);
         if (pending != null) {
@@ -549,6 +619,7 @@ final class XaeroTradePanel {
         } else {
             final String hint = System.currentTimeMillis() < noticeUntil ? notice
                     : sell ? counterLine(counter)
+                    : asking ? boardLine(node)
                     : here && !canOrder() ? "Open Sell to sell " + counter.name() + " your goods"
                     : !canOrder() ? "Stand in your colony to order"
                     : orders ? "x cancels an order"
@@ -585,6 +656,20 @@ final class XaeroTradePanel {
         gg.fill(bx, by, bx + width, by + 14, hovered ? GOLD : 0xFF505058);
         gg.fill(bx + 1, by + 1, bx + width - 1, by + 13, hovered ? 0xFF303038 : 0xFF202028);
         gg.drawString(font, label, bx + (width - font.width(label)) / 2, by + 3, 0xFFFFFFFF, false);
+    }
+
+    // The line under the Wanted list: what the figures are, or why this counter is not paying.
+    private static String boardLine(TradeMapNetwork.Node node) {
+        final CounterNetwork.Board board = board(node);
+        if (board == null || !onMap(node)) {
+            return "";
+        }
+        return switch (board.state()) {
+            case CounterNetwork.OPEN -> "What its counter pays, against the usual price";
+            case CounterNetwork.CLOSED -> CounterNetwork.refusal(Counter.Result.CLOSED);
+            case CounterNetwork.SPENT -> CounterNetwork.refusal(Counter.Result.BUDGET_SPENT);
+            default -> CounterNetwork.refusal(Counter.Result.ECONOMY_SHELVED);
+        };
     }
 
     // The line under the Sell list: whether this counter is buying and what it has left today.

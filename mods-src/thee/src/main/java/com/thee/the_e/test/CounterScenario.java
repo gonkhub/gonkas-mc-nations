@@ -41,6 +41,9 @@ import net.minecraft.world.item.Items;
 //   - the owner's margin moves the price
 //   - what A itself asked for is not held back from it, and held stock it comes to need is let go
 //   - what is held never stands above what is on the shelf, and survives a save
+//   - a stranger selling what A itself asked for is paid new money on top, a member is not, and
+//     goods only a far colony asked for mint nothing here (thee 1.66.0, #115)
+//   - the wanted board lists what is asked for and nothing else (#114)
 final class CounterScenario {
 
     private static final int A_COLONY = -950_011;
@@ -102,7 +105,7 @@ final class CounterScenario {
                 "counter=" + junk.total() + " ordinary=" + plain.total());
 
         // ---- B is asking ----
-        ColonyDemand.setTestWants(b.id(), List.of(want(bricks, 100)));
+        asks(b.id(), List.of(want(bricks, 100)));
         final Counter.Quote asked = Counter.quote(server, data, a, bricks, 64, now);
         report.equal("goods a colony down the road asks for are all wanted", 64, asked.wanted());
         report.check("and pay several times as much", asked.total() >= junk.total() * 5L,
@@ -167,14 +170,14 @@ final class CounterScenario {
                 "50%=" + half.total() + " 0%=" + whole.total());
 
         // ---- A itself is asking ----
-        ColonyDemand.setTestWants(a.id(), List.of(want(bricks, 20)));
+        asks(a.id(), List.of(want(bricks, 20)));
         pack.setItem(0, new ItemStack(bricks, 30));
         final Counter.Sale own = Counter.sell(server, data, a, pack, spurs -> 0L, bricks, 30, now);
         report.equal("30 more are sold", 30, own.moved());
         report.equal("the 20 the colony asked for are not held back from it", 74, la.counterHeld(bricks));
         report.equal("and stand ready for the Warehouse", 20, data.stock(a).count(bricks) - la.keep(bricks));
 
-        ColonyDemand.setTestWants(a.id(), List.of(want(bricks, 50)));
+        asks(a.id(), List.of(want(bricks, 50)));
         Counter.releaseForColony(server, data, a, la);
         report.equal("held stock the colony comes to need is let go to it", 44, la.counterHeld(bricks));
 
@@ -191,9 +194,56 @@ final class CounterScenario {
                 saved == null ? "did not load" : "held=" + saved.counterHeld(bricks) + " budget="
                         + saved.counterBudget() + " margin=" + saved.counterMargin());
 
+        // ---- new money (#115) ----
+        la.setCounterBudget(-1L);
+        la.setCounterMargin(-1);
+        asks(a.id(), List.of(want(Items.COBBLESTONE, 40)));
+        final Item cobble = Items.COBBLESTONE;
+        final Counter.Quote member = Counter.quote(server, data, a, cobble, 40, now, false);
+        final Counter.Quote stranger = Counter.quote(server, data, a, cobble, 40, now, true);
+        report.check("a member selling what the colony asked for creates no money",
+                member.ok() && member.mint() == 0L, "quote=" + member);
+        report.equal("a stranger costs the colony exactly the same", member.total(), stranger.total());
+        final long fifth = (long) Math.floor(stranger.total() * MarketData.config().economy().mintFraction());
+        report.check("and is paid about a fifth more, created", stranger.mint() > 0L
+                && stranger.mint() <= fifth + 1L && stranger.mint() >= fifth - 1L,
+                "mint=" + stranger.mint() + " a fifth=" + fifth);
+        pack.setItem(0, new ItemStack(cobble, 40));
+        final long[] got = {0L};
+        final long before = a.treasury();
+        final Counter.Sale minted = Counter.sell(server, data, a, pack, spurs -> {
+            got[0] += spurs;
+            return 0L;
+        }, cobble, 40, now, true);
+        report.equal("the sale mints what was quoted", stranger.mint(), minted.minted());
+        report.equal("the seller gets the price and the new money", minted.spurs() + minted.minted(), got[0]);
+        report.equal("the bank is charged the price alone", before - minted.spurs(), a.treasury());
+        final Counter.Quote far = Counter.quote(server, data, a, bricks, 20, now, true);
+        report.check("goods only a far colony asked for mint nothing here", far.ok() && far.wanted() > 0
+                && far.mint() == 0L, "quote=" + far);
+
+        // ---- the board (#114) ----
+        asks(a.id(), List.of(want(Items.OAK_PLANKS, 12)));
+        final List<Counter.Wanted> board = Counter.board(server, data, a, 24);
+        report.check("the board lists what A asks for and what B asks for",
+                board.stream().anyMatch(line -> line.item() == Items.OAK_PLANKS && line.units() == 12)
+                        && board.stream().anyMatch(line -> line.item() == bricks),
+                "board=" + board);
+        report.check("and nothing nobody asked for", board.stream().noneMatch(line -> line.item() == cobble),
+                "board=" + board);
+        report.check("every line pays something", board.stream().allMatch(line -> line.percent() > 0),
+                "board=" + board);
+
         // ---- money off ----
         Economy.withEconomy(false, () -> report.equal("with money off there is no counter",
                 Counter.Result.ECONOMY_SHELVED, Counter.quote(server, data, a, bricks, 64, now).result()));
+    }
+
+    // What a colony asks for changes between one tick and the next; here it changes inside one,
+    // so the counter is told to look again.
+    private static void asks(java.util.UUID colony, List<ColonyIntegration.Want> wants) {
+        ColonyDemand.setTestWants(colony, wants);
+        Counter.clearMemo();
     }
 
     private static ColonyIntegration.Want want(Item item, int count) {

@@ -20,6 +20,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **The founding grant is once per player.** Your first colony with a Caravan Station gets the 25,000 spurs; colonies you found after that do not. Colonies that already had the grant keep it.
 - **Sell to any colony.** Stand inside a colony that has a Caravan Station, open the world map, click the colony and choose Sell. It lists what the colony will pay for the plain goods in your pack and pays in coins on the spot. Goods some colony is asking for pay well and show in green; goods nobody asked for pay very little. `/sell` sells what is in your hand. Worn, enchanted, named or filled items are not taken.
 - **Colony owners set a daily buying budget.** At the foot of the Caravan Station's Trade Stats tab: how many spurs a day the colony spends buying from visitors (2,500 until you change it, 0 to stop) and its margin (empty for automatic). What it buys is held at the station for sale and goes to the Warehouse only when the colony asks for it.
+- **Wanted boards.** Every colony's panel on the world map has a Wanted tab: the goods its counter is paying for because somebody is asking for them, what it pays against the usual price, and how many are wanted. You can read the board of any colony that is on your map.
+- **Selling a colony what it needs pays extra.** Sell a colony goods it is asking for itself, when you are not one of its own people, and you are paid about a fifth more than the colony spends.
 
 
 ## 0.25.0 - 2026-12-10
