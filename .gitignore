@@ -190,3 +190,8 @@ minecraft/particular_cache/
 /minecraft/config/DistantHorizons.toml
 /minecraft/config/xaero/
 /minecraft/config/xaerohud.txt
+
+# ── Server-only mods (#109) ──
+# Third-party jars the server runs and players never download; see SERVER_ONLY in
+# scripts/build-server-package.py. Like every third-party jar, never tracked.
+/server-mods/

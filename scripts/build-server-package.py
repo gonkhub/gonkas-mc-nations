@@ -63,6 +63,30 @@ CLIENT_ONLY = {
 }
 
 # --------------------------------------------------------------------------------------------
+# Server-only mods (#109): jars the server runs and players never download.
+#
+# THE BAR IS HIGH, because check-parity.py's first rule exists for a reason: a server mod a
+# client lacks normally breaks the handshake for everybody at once. A mod belongs here only if
+# it adds nothing a client has to know about - no blocks, items, entities or network channels
+# a client must answer. A block logger is the case this was made for.
+#
+# They live in ./server-mods, not minecraft/mods, so they can never reach the client zip, and a
+# jar in that folder that no entry below names stops the build: nothing gets onto the server by
+# being dropped in a directory. Matched as a lower-case substring of the jar filename.
+# --------------------------------------------------------------------------------------------
+SERVER_ONLY = {
+    "coreprotect": "block logging and rollback; server-side only (CoreProtectNeo)",
+}
+SERVER_MODS_DIR = "server-mods"
+
+
+def server_only_reason(jar_name):
+    """Why this jar may be on the server and not in the client, or None if it may not."""
+    lowered = jar_name.lower()
+    return next((why for key, why in SERVER_ONLY.items() if key in lowered), None)
+
+
+# --------------------------------------------------------------------------------------------
 # Pack-owned directories the server needs, and what to leave out of each.
 #
 # "Pack-owned" is the important idea: every one of these is wholly derived from this repo, so the
@@ -244,6 +268,18 @@ def gather(pack):
             excluded.append((jar.name, reason))
             continue
         files["mods/" + jar.name] = jar
+    # Server-only mods (#109), from their own folder so the client build never sees them.
+    server_mods = pack / SERVER_MODS_DIR
+    if server_mods.is_dir():
+        for jar in sorted(server_mods.glob("*.jar")):
+            if server_only_reason(jar.name) is None:
+                raise SystemExit(
+                    "%s/%s is not named by any SERVER_ONLY entry in build-server-package.py.\n"
+                    "    A mod only the server runs has to be declared there with its reason,\n"
+                    "    or it does not ship." % (SERVER_MODS_DIR, jar.name))
+            if "mods/" + jar.name in files:
+                raise SystemExit("%s is in both minecraft/mods and %s" % (jar.name, SERVER_MODS_DIR))
+            files["mods/" + jar.name] = jar
     # The checksum manifest for the hand-installed jars travels with them: it is the only guard
     # against a wrong `thee` build reaching the server, which has bitten this pack before.
     hand = mods / "hand-installed.sha1"

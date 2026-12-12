@@ -18,8 +18,9 @@ cause. The reverse - a server mod the client lacks - fails the same way.
 So two rules, and they are not symmetrical:
 
   1. EVERY SERVER JAR MUST BE IN THE CLIENT, at the same version and the same bytes.
-     There is no such thing as a legitimately server-only mod in this pack. If one
-     appears, it is a packaging mistake.
+     The one exception is a jar named by build-server-package.py's SERVER_ONLY list
+     (#109): a mod that adds nothing a client has to know about, such as a block
+     logger. Anything else on the server and not in the client is a packaging mistake.
 
   2. A CLIENT JAR MISSING FROM THE SERVER MUST BE DELIBERATE - it has to appear in
      build-server-package.py's CLIENT_ONLY list, which is imported here rather than
@@ -58,6 +59,18 @@ def client_only_map():
     if not mapping:
         raise packmeta.PackError("build-server-package.py has no CLIENT_ONLY mapping")
     return mapping
+
+
+def server_only_test():
+    """build-server-package.py's test for a declared server-only jar, imported like CLIENT_ONLY."""
+    path = packmeta.SCRIPTS / "build-server-package.py"
+    spec = importlib.util.spec_from_file_location("_build_server_package_so", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    test = getattr(module, "server_only_reason", None)
+    if test is None:
+        raise packmeta.PackError("build-server-package.py has no server_only_reason()")
+    return test
 
 
 def server_jars(package_dir):
@@ -145,10 +158,15 @@ def main():
         return next((reason for key, reason in client_only.items() if key in jar), None)
 
     problems = []
+    server_only = server_only_test()
+    declared_server_only = []
 
-    # Rule 1: the server must not carry anything the client lacks, at all, ever.
+    # Rule 1: the server must not carry anything the client lacks, unless it is a declared
+    # server-only mod (#109).
     for jar, digest in sorted(server.items()):
-        if jar not in client:
+        if jar not in client and server_only(jar) is not None:
+            declared_server_only.append(jar)
+        elif jar not in client:
             problems.append(
                 "SERVER-ONLY  %s\n"
                 "        On the server and not in the client zip. A client missing a\n"
@@ -189,6 +207,8 @@ def main():
     print("client   %d jars  (%s)" % (len(client), client_path.name))
     print("server   %d jars  (%s)" % (len(server), server_path.name))
     print("excluded %d client-only" % len(excluded))
+    for jar in declared_server_only:
+        print("server-only %s  (%s)" % (jar, server_only(jar)))
 
     if stale:
         print()
@@ -203,8 +223,8 @@ def main():
         print("\nparity FAILED: %d problem(s)" % len(problems), file=sys.stderr)
         return 1
 
-    print("\nparity ok: every server jar is in the client at the same bytes, and every "
-          "client extra is declared client-only")
+    print("\nparity ok: every server jar is in the client at the same bytes or declared "
+          "server-only, and every client extra is declared client-only")
     return 0
 
 
