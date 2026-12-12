@@ -114,6 +114,9 @@ public class theE {
         // not there and a township ring is 1089 chunks. A chunk arriving here is already
         // in memory, so claiming it is free. See ClaimService for what that costs.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.settlement.ClaimService::onChunkLoad);
+        // Villages Minecolonies generated asleep are noted as their chunks load, and woken as
+        // colonies with no mayor once a player is near (#121).
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.settlement.StandingColonies::onChunkLoad);
         // The sea survey remembers what it read from an unloaded chunk until that chunk has been
         // loaded and unloaded again (#79). One map removal per unload.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.freight.FreightService::onChunkUnload);
@@ -242,6 +245,8 @@ public class theE {
                 com.thee.the_e.settlement.SettlementData.get(event.getServer())
                         .reconcileColonies(event.getServer());
             }
+            // Wakes a generated village a player has come near, once a second (#121).
+            com.thee.the_e.settlement.StandingColonies.tick(event.getServer());
             CaravanService.tick(event.getServer());
             // Caravan horses whose return leg reached an unloaded Stable walk in once it loads (#7).
             com.thee.the_e.caravan.Mounts.tick(event.getServer());
@@ -322,6 +327,7 @@ public class theE {
         // Road graph and on-view horses belong to this world only (#7).
         com.thee.the_e.caravan.RoadRoute.reset();
         com.thee.the_e.caravan.Mounts.reset();
+        com.thee.the_e.settlement.StandingColonies.clear();
     }
 
     @SubscribeEvent

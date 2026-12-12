@@ -527,6 +527,52 @@ public final class ColonyIntegration {
         return ref != null && isAvailable() && ColonyBridge.takeOver(ref, player);
     }
 
+    // ---- waking a generated village (#121): see VillageBridge ------------------------------
+
+    // What a hut that Minecolonies generated asleep is, once looked at properly.
+    public enum Dormant {
+        // Not a sleeping hut: no hut there, or one that is already some colony's building.
+        NO,
+        TOWN_HALL,
+        HUT
+    }
+
+    // The huts in a chunk that carry Minecolonies' "deactivated" tag. Empty without Minecolonies.
+    public static java.util.List<BlockPos> taggedHuts(net.minecraft.world.level.chunk.LevelChunk chunk) {
+        return isAvailable() ? VillageBridge.taggedHuts(chunk) : java.util.List.of();
+    }
+
+    public static Dormant dormant(net.minecraft.server.level.ServerLevel level, BlockPos pos) {
+        return isAvailable() ? VillageBridge.dormant(level, pos) : Dormant.NO;
+    }
+
+    // Makes the sleeping town hall at `pos` a colony with no mayor. Null when it would not.
+    @Nullable
+    public static ColonyRef wakeVillage(net.minecraft.server.level.ServerLevel level, BlockPos pos, String name,
+            net.minecraft.server.level.ServerPlayer standIn) {
+        return isAvailable() ? VillageBridge.wake(level, pos, name, standIn) : null;
+    }
+
+    // The colony with no mayor that a sleeping hut at `pos` belongs to, or null.
+    @Nullable
+    public static ColonyRef standingColonyFor(net.minecraft.server.level.ServerLevel level, BlockPos pos, int reach) {
+        return isAvailable() ? VillageBridge.standingColonyFor(level, pos, reach) : null;
+    }
+
+    public static boolean joinHut(net.minecraft.server.level.ServerLevel level, BlockPos pos, @Nullable ColonyRef ref) {
+        return ref != null && isAvailable() && VillageBridge.join(level, pos, ref);
+    }
+
+    // The level a hut was generated at, by its schematic name; 0 when it names none.
+    public static int hutSchematicLevel(net.minecraft.server.level.ServerLevel level, BlockPos pos) {
+        return isAvailable() ? VillageBridge.schematicLevel(level, pos) : 0;
+    }
+
+    // The level of the colony's building at `pos`; -1 when it has no building there.
+    public static int buildingLevelAt(@Nullable ColonyRef ref, BlockPos pos) {
+        return ref != null && isAvailable() ? VillageBridge.buildingLevelAt(ref, pos) : -1;
+    }
+
     public record ColonyRef(int id, ResourceKey<Level> dimension) {
     }
 }

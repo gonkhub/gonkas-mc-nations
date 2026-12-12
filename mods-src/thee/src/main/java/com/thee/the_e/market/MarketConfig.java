@@ -246,9 +246,14 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // signposted road is on that road (the user's ruling, 2026-12-12: "being near a road is
     // enough"). Measured on the ground to the line between signs. The number is this pack's own;
     // 96 reaches a road run along the edge of the 5x5-chunk claim, where a stranger can sign.
+    //
+    // STANDING COLONIES (1.72.0, #121; settlement/StandingColonies). wake_villages: a village
+    // Minecolonies generated is made a colony with no mayor when a player comes within
+    // wake_range blocks of its town hall. Off, such a village stays as Minecolonies left it,
+    // asleep until a player claims it the Minecolonies way. Both numbers are this pack's own.
     public record Claims(boolean fireproof, int outpostRadiusChunks, int outpostSpacingBlocks,
-            long outpostPriceStep, int outpostRoadRange) {
-        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L, 96);
+            long outpostPriceStep, int outpostRoadRange, boolean wakeVillages, int wakeRange) {
+        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L, 96, true, 64);
 
         public static final Codec<Claims> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("fireproof", FALLBACK.fireproof).forGetter(Claims::fireproof),
@@ -259,7 +264,10 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Codec.LONG.optionalFieldOf("outpost_price_step", FALLBACK.outpostPriceStep)
                         .forGetter(Claims::outpostPriceStep),
                 Codec.INT.optionalFieldOf("outpost_road_range", FALLBACK.outpostRoadRange)
-                        .forGetter(Claims::outpostRoadRange)
+                        .forGetter(Claims::outpostRoadRange),
+                Codec.BOOL.optionalFieldOf("wake_villages", FALLBACK.wakeVillages)
+                        .forGetter(Claims::wakeVillages),
+                Codec.INT.optionalFieldOf("wake_range", FALLBACK.wakeRange).forGetter(Claims::wakeRange)
         ).apply(instance, Claims::new));
     }
 

@@ -246,6 +246,12 @@ public final class TestFixtures {
         return removed;
     }
 
+    // Lets a scenario that made a colony some other way have teardown delete it.
+    public static void rememberColony(ServerLevel level, int colonyId) {
+        dimension = level.dimension();
+        COLONIES.add(colonyId);
+    }
+
     // Lets a scenario put a block down and have teardown restore the ground.
     public static void rememberBlock(ServerLevel level, BlockPos pos) {
         dimension = level.dimension();

@@ -83,6 +83,7 @@ final class TestScenarios {
         register.accept("sculk-routes", SculkRoutesScenario::run);
         register.accept("outpost", OutpostScenario::run);
         register.accept("standing-colony", StandingColonyScenario::run);
+        register.accept("standing-village", StandingVillageScenario::run);
         register.accept("station-platform", StationPlatformScenario::run);
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
         register.accept("config", TestScenarios::config);
