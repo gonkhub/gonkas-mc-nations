@@ -48,6 +48,7 @@ public final class RoadRoute {
         roads = List.of();
         refreshedAt = Long.MIN_VALUE;
         HARNESS.clear();
+        harnessSigns = null;
     }
 
     // ---- test hook ------------------------------------------------------------------------
@@ -64,9 +65,22 @@ public final class RoadRoute {
 
     public static void clearHarnessRoads() {
         HARNESS.clear();
+        harnessSigns = null;
+    }
+
+    // Sign chains for the length of a scenario, in place of the ones Minecolonies would report.
+    // An outpost's road is found among these, so this is how a scenario lays one.
+    @Nullable
+    private static List<ColonyIntegration.Road> harnessSigns;
+
+    public static void harnessSigns(List<ColonyIntegration.Road> chains) {
+        harnessSigns = List.copyOf(chains);
     }
 
     private static List<ColonyIntegration.Road> roads(MinecraftServer server) {
+        if (harnessSigns != null) {
+            return harnessSigns;
+        }
         final long now = server.overworld().getGameTime();
         if (refreshedAt == Long.MIN_VALUE || now - refreshedAt >= REFRESH_TICKS || now < refreshedAt) {
             roads = ColonyIntegration.roads(server);
@@ -86,15 +100,18 @@ public final class RoadRoute {
         if (harness != null) {
             return harness;
         }
-        if (!ColonyIntegration.isAvailable() || !from.dimension().equals(to.dimension())) {
-            return null;
-        }
-        if (!CaravanService.byRoad(data, from, to)) {
+        if (!from.dimension().equals(to.dimension())) {
             return null;
         }
         final var ledgerA = data.ledgerForSettlement(from.id());
         final var ledgerB = data.ledgerForSettlement(to.id());
         if (ledgerA == null || ledgerB == null) {
+            return null;
+        }
+        if (ledgerA.isOutpost() || ledgerB.isOutpost()) {
+            return outpostRoad(server, from, to, ledgerA, ledgerB);
+        }
+        if (!ColonyIntegration.isAvailable() || !CaravanService.byRoad(data, from, to)) {
             return null;
         }
         final List<BlockPos> signs = signPath(roads(server), from.dimension(), ledgerA.colonyId(), ledgerB.colonyId());
@@ -114,6 +131,136 @@ public final class RoadRoute {
         if (path.isEmpty() || !path.get(path.size() - 1).equals(pos)) {
             path.add(pos);
         }
+    }
+
+    // ---- an outpost's road (thee 1.72.0, gonkhub/gonkas-mc-nations#116) --------------------
+    //
+    // THE USER'S RULING, 2026-12-12: "Being near a road is enough." An outpost has no colony, so
+    // no gatehouse, so Minecolonies can never run a sign chain TO it. Instead an outpost is on a
+    // road when the road passes within `claims.outpost_road_range` blocks of its block, measured
+    // on the ground to the line between one sign and the next. Nothing is built at the outpost.
+    //
+    // WHICH ROADS. Any chain of colony signs, finished or not. A colony's signs go down one at a
+    // time from its gatehouse and the chain exists as far as it has got, so a spur a colony ran
+    // out to an outpost and stopped counts exactly as a road between two colonies that happens
+    // to pass one does.
+    //
+    // WHO IT JOINS. The outpost and every colony that can walk to that chain: the colony whose
+    // gatehouse it starts at, the colony it reaches if it reaches one, and any colony joined to
+    // either by roads of its own - a chain of roads is one network, for an outpost as for a
+    // colony. The crew walks its own roads to the chain, along it to the point nearest the
+    // outpost, and across to the block.
+    //
+    // NEVER TWO OUTPOSTS. A road leg is walked by a colony's crew (CaravanService.hauler) and
+    // between two outposts there is none, so there is no road between them however near one
+    // they both stand. They trade through a colony, or by rail.
+    @Nullable
+    private static List<BlockPos> outpostRoad(MinecraftServer server, Settlement from, Settlement to,
+            com.thee.the_e.stock.StationLedger ledgerFrom, com.thee.the_e.stock.StationLedger ledgerTo) {
+        if (ledgerFrom.isOutpost() && ledgerTo.isOutpost()) {
+            return null;
+        }
+        final boolean outward = ledgerTo.isOutpost();
+        final Settlement colony = outward ? from : to;
+        final Settlement outpost = outward ? to : from;
+        final int colonyId = (outward ? ledgerFrom : ledgerTo).colonyId();
+        final List<BlockPos> walk = outpostWalk(roads(server), colony.dimension(), colonyId, outpost.center(),
+                com.thee.the_e.market.MarketData.config().claims().outpostRoadRange());
+        if (walk == null) {
+            return null;
+        }
+        final List<BlockPos> path = new ArrayList<>(walk.size() + 2);
+        append(path, colony.center());
+        for (BlockPos pos : walk) {
+            append(path, pos);
+        }
+        append(path, outpost.center());
+        if (!outward) {
+            java.util.Collections.reverse(path);
+        }
+        return path.size() >= 2 ? List.copyOf(path) : null;
+    }
+
+    // The signs a crew from `colony` passes on its way to an outpost at `outpost`, ending at the
+    // point of the road nearest it; null when no road the colony can walk comes within `range`.
+    // The shortest way wins. Public for the test harness, which feeds it synthetic chains.
+    @Nullable
+    public static List<BlockPos> outpostWalk(List<ColonyIntegration.Road> roads,
+            net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension, int colony,
+            BlockPos outpost, int range) {
+        List<BlockPos> best = null;
+        double bestLength = Double.MAX_VALUE;
+        for (ColonyIntegration.Road road : roads) {
+            if (!road.dimension().equals(dimension) || road.fromColony() == 0 || road.path().size() < 2) {
+                continue;
+            }
+            final List<BlockPos> chain = road.path();
+            int segment = -1;
+            double nearest = Double.MAX_VALUE;
+            BlockPos point = null;
+            for (int i = 1; i < chain.size(); i++) {
+                final BlockPos foot = footOn(chain.get(i - 1), chain.get(i), outpost);
+                final double away = distance(foot, outpost);
+                if (away < nearest) {
+                    nearest = away;
+                    segment = i;
+                    point = foot;
+                }
+            }
+            if (point == null || nearest > range) {
+                continue;
+            }
+            // Walked from either end: from its builder's gatehouse, or back from the colony it
+            // reaches. An unfinished chain has only the first.
+            for (int end = 0; end < 2; end++) {
+                final int endColony = end == 0 ? road.fromColony() : road.toColony();
+                if (endColony == 0) {
+                    continue;
+                }
+                final List<BlockPos> lead;
+                if (endColony == colony) {
+                    lead = List.of();
+                } else if (ColonyIntegration.areConnected(new ColonyIntegration.ColonyRef(colony, dimension),
+                        new ColonyIntegration.ColonyRef(endColony, dimension))) {
+                    lead = signPath(roads, dimension, colony, endColony);
+                } else {
+                    lead = null;
+                }
+                if (lead == null) {
+                    continue;
+                }
+                final List<BlockPos> walk = new ArrayList<>(lead);
+                if (end == 0) {
+                    for (int i = 0; i < segment; i++) {
+                        append(walk, chain.get(i));
+                    }
+                } else {
+                    for (int i = chain.size() - 1; i >= segment; i--) {
+                        append(walk, chain.get(i));
+                    }
+                }
+                append(walk, point);
+                final double length = length(walk) + nearest;
+                if (length < bestLength) {
+                    bestLength = length;
+                    best = walk;
+                }
+            }
+        }
+        return best == null ? null : List.copyOf(best);
+    }
+
+    // The point of the stretch a - b nearest `from`, on the ground.
+    private static BlockPos footOn(BlockPos a, BlockPos b, BlockPos from) {
+        final double dx = b.getX() - a.getX();
+        final double dz = b.getZ() - a.getZ();
+        final double span = dx * dx + dz * dz;
+        if (span <= 0.0D) {
+            return a;
+        }
+        final double t = Math.max(0.0D, Math.min(1.0D,
+                ((from.getX() - a.getX()) * dx + (from.getZ() - a.getZ()) * dz) / span));
+        return BlockPos.containing(a.getX() + dx * t, a.getY() + (b.getY() - a.getY()) * t, a.getZ() + dz * t);
     }
 
     private record Edge(int to, List<BlockPos> path, double length) {

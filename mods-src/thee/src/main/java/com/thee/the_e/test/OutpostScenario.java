@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.thee.the_e.caravan.Caravan;
 import com.thee.the_e.caravan.CaravanJob;
 import com.thee.the_e.caravan.CaravanService;
 import com.thee.the_e.caravan.Counter;
@@ -18,6 +19,7 @@ import com.thee.the_e.colony.ColonyDemand;
 import com.thee.the_e.colony.ColonyIntegration;
 import com.thee.the_e.market.Economy;
 import com.thee.the_e.market.MarketData;
+import com.thee.the_e.market.PricingEngine;
 import com.thee.the_e.outpost.Outpost;
 import com.thee.the_e.outpost.OutpostData;
 import com.thee.the_e.outpost.Outposts;
@@ -57,13 +59,18 @@ import net.minecraft.world.level.block.state.BlockState;
 //   - an outpost survives a save
 //   - a new colony is held to the same spacing, from colonies and from outposts
 //
-// AND IT TRADES LIKE A COLONY, BY HAND. An outpost P, joined by harness roads to colony B and
-// through it to colony C (bare ledgers, as CounterScenario and TradeNetworkScenario do it):
+// AND IT TRADES LIKE A COLONY, BY HAND. An outpost P beside a road colony B signed out into open
+// country, and colony C beyond B (bare ledgers, as CounterScenario and TradeNetworkScenario do it;
+// B's signs are synthetic chains, RoadRoute.harnessSigns):
 //   - founding one makes a settlement its owner holds, with a station where the block stands
 //   - it is paid no founding grant and does not use up its owner's
 //   - the owner shelves plain goods for sale, and only at an outpost
-//   - a colony down the road buys them: off the shelf at once, paid into the outpost's own bank
-//     when they arrive, less the market fee
+//   - BEING NEAR A ROAD IS ENOUGH: a signposted road passing within range of the block joins it
+//     to the colonies that can walk that road, from either end, and to no other outpost
+//   - THE COLONY'S CREW COMES FOR THEM: goods B buys are fetched by B's crew, out and back, on
+//     B's food; B pays no freight; the crew is home when it arrives; the outpost is paid into
+//     its own bank, less the market fee
+//   - a colony further off buys through B, whose crew fetches the first leg the same way
 //   - it asks for nothing but what its owner orders, and an order is sold to it by the nearest
 //     colony that has the goods, out of its bank
 //   - goods that came for the owner are not for sale, and are collected before anything that is
@@ -75,6 +82,8 @@ final class OutpostScenario {
 
     private static final int B_COLONY = -950_021;
     private static final int C_COLONY = -950_022;
+    // A colony that exists only as an end of a sign chain.
+    private static final int D_COLONY = -950_023;
     // On every name this scenario invents, so TestFixtures.cleanUp finds a settlement that a run
     // which died half way left behind.
     private static final String OWNER_NAME = TestFixtures.TAG + "Tester";
@@ -246,12 +255,64 @@ final class OutpostScenario {
         final StationLedger lc = station(settlements, c, C_COLONY);
         empty(settlements, lb, false);
         empty(settlements, lc, false);
-        RoadRoute.harnessRoad(post, b);
-        RoadRoute.harnessRoad(b, c);
-        TradeNetwork.invalidate();
+        Outpost second = null;
         try {
+            // ---- a road ----
+            final BlockPos at = outpost.pos();
+            final var dim = post.dimension();
+            final int range = MarketData.config().claims().outpostRoadRange();
+            report.check("an outpost with no road near it is on none",
+                    RoadRoute.find(server, settlements, b, post) == null
+                            && TradeNetwork.path(server, settlements, post, b) == null, "");
+            // B's signs run out into open country and stop: a road nobody finished, passing 40
+            // blocks off the outpost's block. B and C are joined by a harness road (the rig has no
+            // Minecolonies to connect two colonies), which is not a sign chain C could follow.
+            final ColonyIntegration.Road spur = new ColonyIntegration.Road(dim, "test spur",
+                    List.of(b.center(), at.offset(-300, 0, 40), at.offset(300, 0, 40)), B_COLONY, 0);
+            RoadRoute.harnessSigns(List.of(spur));
+            RoadRoute.harnessRoad(b, c);
+            TradeNetwork.invalidate();
+            final List<BlockPos> out = RoadRoute.find(server, settlements, b, post);
+            report.check("a signposted road passing 40 blocks off joins it to the colony whose road it is",
+                    out != null && out.equals(List.of(b.center(), at.offset(-300, 0, 40), at.offset(0, 0, 40), at)),
+                    "route=" + out);
+            final List<BlockPos> home = RoadRoute.find(server, settlements, post, b);
+            report.check("and the way back is the same road", out != null && home != null
+                    && home.size() == out.size() && home.get(0).equals(at)
+                    && home.get(home.size() - 1).equals(b.center()), "route=" + home);
+            report.check("inside the range it is on the road and outside it is not",
+                    RoadRoute.outpostWalk(List.of(spur), dim, B_COLONY, at.offset(0, 0, 40 - range + 2), range) != null
+                            && RoadRoute.outpostWalk(List.of(spur), dim, B_COLONY, at.offset(0, 0, 38 - range), range)
+                                    == null, "range=" + range);
+            report.check("a colony with no road to that one is not joined",
+                    RoadRoute.find(server, settlements, c, post) == null, "");
+            final ColonyIntegration.Road through = new ColonyIntegration.Road(dim, "test road", List.of(b.center(),
+                    at.offset(-300, 0, 40), at.offset(300, 0, 40), c.center()), B_COLONY, C_COLONY);
+            final List<BlockPos> fromB = RoadRoute.outpostWalk(List.of(through), dim, B_COLONY, at, range);
+            final List<BlockPos> fromC = RoadRoute.outpostWalk(List.of(through), dim, C_COLONY, at, range);
+            report.check("a finished road is walked from the end the crew lives at",
+                    fromB != null && fromB.get(0).equals(b.center()) && !fromB.contains(c.center())
+                            && fromC != null && fromC.get(0).equals(c.center()) && !fromC.contains(b.center()),
+                    "fromB=" + fromB + " fromC=" + fromC);
+            final BlockPos far = b.center().offset(0, 0, 900);
+            final List<BlockPos> fromD = RoadRoute.outpostWalk(List.of(spur, new ColonyIntegration.Road(dim,
+                    "test road", List.of(far, b.center()), D_COLONY, B_COLONY)), dim, D_COLONY, at, range);
+            report.check("a colony joined to that road by one of its own walks both",
+                    fromD != null && fromD.get(0).equals(far) && fromD.contains(b.center()), "fromD=" + fromD);
+            second = Outposts.found(server, owner, OWNER_NAME, dim, at.offset(200, 0, 0));
+            final Settlement other = settlements.byId(second.id());
+            report.check("two outposts on one road have no road between them",
+                    other != null && RoadRoute.find(server, settlements, b, other) != null
+                            && RoadRoute.find(server, settlements, post, other) == null
+                            && RoadRoute.find(server, settlements, other, post) == null, "");
+            Outposts.lost(server, second.dimension(), second.pos());
+
             trading(server, report, settlements, outpost, post, shelf, b, c, lc, owner);
         } finally {
+            if (second != null) {
+                Outposts.lost(server, second.dimension(), second.pos());
+                OutpostData.get(server).remove(second.id());
+            }
             RoadRoute.clearHarnessRoads();
             TradeNetwork.invalidate();
             ColonyDemand.clearTestWants();
@@ -260,6 +321,11 @@ final class OutpostScenario {
             for (CaravanJob job : List.copyOf(settlements.stagingJobs())) {
                 if (ours.contains(job.originId())) {
                     settlements.removeStagingJob(job);
+                }
+            }
+            for (Caravan caravan : List.copyOf(settlements.caravans())) {
+                if (ours.contains(caravan.originId()) || ours.contains(caravan.destinationId())) {
+                    settlements.removeCaravan(caravan);
                 }
             }
             final TradeNetworkData network = TradeNetworkData.get(server);
@@ -326,32 +392,83 @@ final class OutpostScenario {
             return;
         }
 
-        // ---- a colony buys from it ----
+        // ---- the colony's crew comes for them ----
+        final double feeRate = MarketData.config().economy().marketFee();
+        ColonyDemand.setTestWants(b.id(), List.of(want(bricks, 20)));
+        Counter.clearMemo();
+        final PricingEngine.Quote price = PricingEngine.quote(server, b, bricks, 20,
+                PricingEngine.Direction.SELL_TO_SETTLEMENT);
+        final long bBefore = b.treasury();
+        final long postAtFirst = post.treasury();
+        final CaravanService.Dispatch fetched = CaravanService.stageDirect(server, settlements, b, post, b, bricks,
+                20, now);
+        if (!report.check("the colony on its road buys 20", fetched.ok() && fetched.shipped() == 20 && price != null,
+                "result=" + fetched.result())) {
+            return;
+        }
+        final long first = Math.round(price.total());
+        report.equal("for the price of the goods alone: no freight on a haul it runs itself", first,
+                bBefore - b.treasury());
+        report.equal("the outpost's shelf is asked for no food", 0,
+                CaravanService.provisionShortfall(settlements, post.id()));
+        report.check("the colony's station is", CaravanService.provisionShortfall(settlements, b.id()) > 0, "");
+        settlements.stock(b).deposit(Items.BREAD, 512);
+        final Caravan crew = setOut(server, settlements, post, b, now);
+        if (!report.check("fed, the colony's crew sets out", crew != null,
+                "jobs=" + settlements.stagingJobs().size())) {
+            return;
+        }
+        report.check("for the outpost and home again", crew.returnLeg() && crew.route().size() >= 5
+                && crew.route().get(0).equals(b.center()) && crew.route().contains(post.center())
+                && crew.route().get(crew.route().size() - 1).equals(b.center()), "route=" + crew.route());
+        report.check("on the colony's food", settlements.stock(b).count(Items.BREAD) < 512, "");
+        report.equal("with the outpost not paid yet", postAtFirst, post.treasury());
+        report.check("it comes home with the bricks", CaravanService.harnessArrive(server, crew, now), "");
+        report.equal("onto the colony's shelf", 20, settlements.stock(b).count(bricks));
+        final long firstPaid = post.treasury() - postAtFirst;
+        report.check("and the outpost is paid into its own bank, less the market fee",
+                first > 0L && firstPaid >= first - Math.round(first * feeRate) && firstPaid < first * 2L,
+                "paid=" + firstPaid + " goods=" + first);
+        report.check("the crew is home, and nobody sets out again",
+                settlements.caravansTouching(b.id()).isEmpty() && settlements.caravansTouching(post.id()).isEmpty(),
+                "caravans=" + settlements.caravans().size());
+
+        // ---- a colony further off buys through B ----
         ColonyDemand.setTestWants(c.id(), List.of(want(bricks, 60)));
         Counter.clearMemo();
         final long postBefore = post.treasury();
         final long cBefore = c.treasury();
+        final long bMid = b.treasury();
         final CaravanService.Dispatch sale = TradeNetwork.stageRouted(server, settlements, path, bricks, 60, now);
         final Shipment sold = latest(network, c, bricks);
-        if (!report.check("a colony down the road that wants them buys 60",
+        if (!report.check("a colony beyond that one buys 60 through it",
                 sale.ok() && sale.shipped() == 60 && sold != null, "result=" + sale.result())) {
             return;
         }
         final long goods = sold.payment();
-        report.equal("they come off the shelf at once", 40, settlements.stock(post).count(bricks));
-        report.equal("and off what is for sale", 40, CaravanService.doorstepSurplus(server, post, bricks).amount());
-        report.equal("C pays goods, freight and B's fee", cBefore - (goods + sold.freight() + sold.feeEach()),
-                c.treasury());
+        report.equal("they come off the shelf at once", 20, settlements.stock(post).count(bricks));
+        report.equal("and off what is for sale", 20, CaravanService.doorstepSurplus(server, post, bricks).amount());
+        report.equal("with no freight, the first leg being fetched", 0L, sold.freight());
+        report.equal("C pays the goods and B's fee", cBefore - (goods + sold.feeEach()), c.treasury());
         report.equal("and the outpost is not paid yet", postBefore, post.treasury());
-        if (!carry(server, report, settlements, sold, List.of(post, b, c), bricks, 60, now)) {
+        final Caravan legCrew = setOut(server, settlements, post, b, now);
+        if (!report.check("B's crew fetches the first leg, out and home", legCrew != null && legCrew.returnLeg()
+                && legCrew.shipmentId().isPresent(), "jobs=" + settlements.stagingJobs().size())) {
+            return;
+        }
+        report.check("and brings it in", CaravanService.harnessArrive(server, legCrew, now), "");
+        report.equal("B earns its fee for passing it on", bMid + sold.feeEach(), b.treasury());
+        report.check("with no crew sent back out to the outpost", settlements.caravansTouching(post.id()).isEmpty(),
+                "caravans=" + settlements.caravans().size());
+        if (!carry(server, report, settlements, sold, List.of(b, c), bricks, 60, now)) {
             return;
         }
         report.equal("C's station holds them", 60, settlements.stock(c).count(bricks));
-        final long marketFee = Math.round(goods * MarketData.config().economy().marketFee());
+        final long marketFee = Math.round(goods * feeRate);
         final long paid = post.treasury() - postBefore;
-        report.check("and the outpost is paid into its own bank, less the market fee",
-                goods > 0L && paid >= goods - marketFee + sold.freight() && paid < goods + sold.freight() + goods,
-                "paid=" + paid + " goods=" + goods + " fee=" + marketFee + " freight=" + sold.freight());
+        report.check("and the outpost is paid for those too",
+                goods > 0L && paid >= goods - marketFee && paid < goods * 2L,
+                "paid=" + paid + " goods=" + goods + " fee=" + marketFee);
 
         // ---- its owner orders ----
         lc.setQuota(cobble, 200);
@@ -436,6 +553,21 @@ final class OutpostScenario {
             }
         }
         return true;
+    }
+
+    // Runs the staging pass until a caravan carrying goods from `from` to `to` is on the road,
+    // and returns it; null if none leaves. One ration is gathered a pass, as in play.
+    private static Caravan setOut(MinecraftServer server, SettlementData settlements, Settlement from,
+            Settlement to, long now) {
+        for (int pass = 0; pass < 600; pass++) {
+            CaravanService.harnessStaging(server, now);
+            for (Caravan caravan : settlements.caravans()) {
+                if (caravan.originId().equals(from.id()) && caravan.destinationId().equals(to.id())) {
+                    return caravan;
+                }
+            }
+        }
+        return null;
     }
 
     // What a run that died half way left: outposts this scenario founded, and the settlements

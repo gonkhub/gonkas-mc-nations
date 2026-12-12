@@ -150,6 +150,54 @@ public final class CaravanService {
         return Optional.ofNullable(Mounts.take(horse));
     }
 
+    // ---- who walks it (thee 1.72.0, gonkhub/gonkas-mc-nations#116) ---------------------------
+    //
+    // THE USER'S RULING, 2026-12-12: "The colony's crew comes for them." An outpost has no
+    // colonists, so nobody there can load a cart and walk it. A load leaving an outpost by road
+    // is FETCHED: the colony at the other end of the leg sends its own crew out and back, eating
+    // from its own station and riding a horse from its own Stable. The outpost needs no food and
+    // no Stable, and the colony pays no freight for a haul it ran itself.
+    //
+    // Nothing about this is saved. Whether a load is fetched is read off where it starts, every
+    // time it is asked, so a job staged before a world updated behaves the same as one after.
+
+    // Does this settlement have no colony behind it?
+    public static boolean isOutpost(SettlementData data, Settlement settlement) {
+        final com.thee.the_e.stock.StationLedger ledger = data.ledgerForSettlement(settlement.id());
+        return ledger != null && ledger.isOutpost();
+    }
+
+    // Whose crew walks a road leg from `from` to `to`: `from`'s own, unless `from` is an outpost,
+    // and then `to`'s. (Two outposts have no road between them: RoadRoute.outpostRoad.)
+    public static Settlement hauler(SettlementData data, Settlement from, Settlement to) {
+        return isOutpost(data, from) ? to : from;
+    }
+
+    // The same for a staged job, or null when that settlement is gone.
+    @Nullable
+    private static Settlement hauler(SettlementData data, CaravanJob job) {
+        final Settlement origin = data.byId(job.originId());
+        if (origin == null || !isOutpost(data, origin)) {
+            return origin;
+        }
+        return data.byId(job.destinationId());
+    }
+
+    // What the buyer is charged for the haul on top of the goods: nothing when the goods start
+    // at an outpost, because the haul is then the buyer's own (or a colony's on the way to it),
+    // and an outpost has nobody to pay for walking.
+    static long roadFreight(SettlementData data, Settlement from, long payment, int distance) {
+        return isOutpost(data, from) ? 0L : MarketData.config().caravanStaging().freight(payment, distance);
+    }
+
+    // The road a fetching crew walks: out along `loaded` backwards, and home along it.
+    private static List<BlockPos> outAndBack(List<BlockPos> loaded) {
+        final List<BlockPos> walk = new ArrayList<>(loaded);
+        java.util.Collections.reverse(walk);
+        walk.addAll(loaded.subList(Math.min(1, loaded.size()), loaded.size()));
+        return List.copyOf(walk);
+    }
+
     // Can anything carry goods from `from` to `to` right now: a train or vessel serving the
     // pair, or a road a caravan can walk (#7).
     static boolean canCarry(MinecraftServer server, SettlementData data, Settlement from, Settlement to) {
@@ -397,7 +445,7 @@ public final class CaravanService {
             // Settlement.addTreasury floors at zero rather than going into debt -- so the
             // unpaid freight was simply never collected while the origin was still paid it on
             // arrival. Coin from nowhere, on the one money path that is meant to be closed.
-            long due = payment + MarketData.config().caravanStaging().freight(payment, distanceBetween(from, to));
+            long due = payment + roadFreight(data, from, payment, distanceBetween(from, to));
             if (!to.canPay(due)) {
                 return new Dispatch(DispatchResult.BUYER_CANNOT_AFFORD, 0, 0L, due);
             }
@@ -414,14 +462,19 @@ public final class CaravanService {
         fromStock.markFresh(item, gameTime);
         // The buyer pays the freight charge as well as the goods, and the origin collects both
         // on arrival because the origin ran the caravan. Same rule as the staged path.
-        long freight = imperial ? 0L
-                : MarketData.config().caravanStaging().freight(payment, distanceBetween(from, to));
+        long freight = imperial ? 0L : roadFreight(data, from, payment, distanceBetween(from, to));
         to.addTreasury(-(payment + freight));
         com.thee.the_e.stock.StationStats.spent(data, to.id(), payment + freight);
 
-        final Optional<Mount> riding = mount != null ? mount : takeHorse(server, data, from, Optional.empty());
+        // Goods sent from an outpost by hand (the operator's command) are fetched like any other:
+        // the buyer's crew walks out and back, and is home when it arrives (#116). A crew already
+        // standing at the outpost on its way home (`route` given) just walks home.
+        final boolean fetch = route == null && isOutpost(data, from);
+        final Optional<Mount> riding = mount != null ? mount
+                : takeHorse(server, data, hauler(data, from, to), Optional.empty());
         Caravan caravan = depart(server, data, from.id(), to.id(), from, to,
-                Map.of(item, shipped), payment + freight, Optional.empty(), gameTime, returnLeg, path, riding);
+                Map.of(item, shipped), payment + freight, Optional.empty(), gameTime, returnLeg || fetch,
+                fetch ? outAndBack(path) : path, riding);
         long travel = caravan.arrivesTick() - gameTime;
         data.addCaravan(caravan);
 
@@ -511,6 +564,11 @@ public final class CaravanService {
         final com.thee.the_e.stock.StationLedger ledgerB = data.ledgerForSettlement(b.id());
         if (ledgerA == null || ledgerB == null) {
             return false;
+        }
+        // An outpost has no colony to be connected: its road is one that passes near it (#116).
+        if (ledgerA.isOutpost() || ledgerB.isOutpost()) {
+            final MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+            return server != null && RoadRoute.find(server, data, a, b) != null;
         }
         return com.thee.the_e.colony.ColonyIntegration.areConnected(
                 new com.thee.the_e.colony.ColonyIntegration.ColonyRef(
@@ -745,7 +803,9 @@ public final class CaravanService {
             // Settlement.addTreasury floors at zero rather than going into debt -- so the
             // unpaid freight was simply never collected while the origin was still paid it on
             // arrival. Coin from nowhere, on the one money path that is meant to be closed.
-            long due = payment + MarketData.config().caravanStaging().freight(payment, distanceBetween(from, to));
+            long due = payment + (byFreight
+                    ? MarketData.config().caravanStaging().freight(payment, distanceBetween(from, to))
+                    : roadFreight(data, from, payment, distanceBetween(from, to)));
             if (!to.canPay(due)) {
                 return new Dispatch(DispatchResult.BUYER_CANNOT_AFFORD, 0, 0L, due);
             }
@@ -758,9 +818,11 @@ public final class CaravanService {
         fromStock.markFresh(item, gameTime);
         // Freight is charged to the buyer up front alongside the goods, exactly as the goods
         // payment is, and is held on the job until the origin's caravan completes the haul.
-        // A transfer from buyer to hauler, never a mint.
-        long freight = imperial ? 0L
-                : MarketData.config().caravanStaging().freight(payment, distanceBetween(from, to));
+        // A transfer from buyer to hauler, never a mint. None by road from an outpost (#116):
+        // the buyer's own crew fetches the load. A train is the players' and is paid as ever.
+        long freight = imperial ? 0L : byFreight
+                ? MarketData.config().caravanStaging().freight(payment, distanceBetween(from, to))
+                : roadFreight(data, from, payment, distanceBetween(from, to));
         to.addTreasury(-(payment + freight));
         com.thee.the_e.stock.StationStats.spent(data, to.id(), payment + freight);
 
@@ -777,10 +839,13 @@ public final class CaravanService {
         } else {
             // The Stable horse is set aside now, when the caravan stages (#7). Its storage was
             // already counted into how much this match may carry (bestMove).
+            // From an outpost the horse is the buyer's, and the crew walks out before it walks
+            // back (#116).
+            final boolean fetch = isOutpost(data, from);
             CaravanJob job = CaravanJob.create(from.id(), to.id(), Optional.empty(), item, shipped,
-                    payment, 0L, freight, gameTime, reserveHorse(server, data, from));
+                    payment, 0L, freight, gameTime, reserveHorse(server, data, hauler(data, from, to)));
             data.addStagingJob(job);
-            travel = footTicks(RoadRoute.length(route));
+            travel = footTicks(RoadRoute.length(route) * (fetch ? 2.0D : 1.0D));
         }
 
         TreasuryService.recordTrade(to, payment + freight, gameTime);
@@ -870,7 +935,9 @@ public final class CaravanService {
         for (CaravanJob job : data.stagingJobs()) {
             int required = provisionsRequired(data, job, stagingConfig);
             if (job.provisioned() < required) {
-                Settlement origin = data.byId(job.originId());
+                // The crew that walks it eats from its own station: the origin's, or the
+                // colony's that is fetching the load from an outpost (#116).
+                Settlement origin = hauler(data, job);
                 if (origin != null) {
                     // Capped to ONE provision per staging check, deliberately not "the
                     // whole shortfall at once" — a well-stocked settlement would otherwise
@@ -986,7 +1053,10 @@ public final class CaravanService {
         final MarketConfig.CaravanStaging config = MarketData.config().caravanStaging();
         int shortfall = 0;
         for (CaravanJob job : data.stagingJobs()) {
-            if (job.originId().equals(originId)) {
+            // Asked of whoever's crew will walk the load (#116): a colony fetching from an outpost
+            // has its own station ask for the food, and the outpost's shelf is asked for none.
+            final Settlement feeder = hauler(data, job);
+            if (feeder != null && feeder.id().equals(originId)) {
                 shortfall += Math.max(0, provisionsRequired(data, job, config) - job.provisioned());
             }
         }
@@ -1111,9 +1181,13 @@ public final class CaravanService {
                 TradeNetwork.legStalled(server, job.shipmentId().get(), origin.id(), job.amount(), "no road any more");
                 return;
             }
+            // A leg that starts at an outpost is fetched by the colony it is going to (#116): its
+            // crew walks out and back, and is home when the goods arrive.
+            final boolean fetchLeg = isOutpost(data, origin);
             Caravan leg = depart(server, data, origin.id(), destination.id(), origin, destination,
-                    Map.of(job.item(), job.amount()), 0L, Optional.empty(), gameTime, false, legRoute,
-                    takeHorse(server, data, origin, job.mountId()), job.shipmentId());
+                    Map.of(job.item(), job.amount()), 0L, Optional.empty(), gameTime, fetchLeg,
+                    fetchLeg ? outAndBack(legRoute) : legRoute,
+                    takeHorse(server, data, hauler(data, origin, destination), job.mountId()), job.shipmentId());
             data.addCaravan(leg);
             return;
         }
@@ -1140,9 +1214,13 @@ public final class CaravanService {
 
         // The origin ran the haul, so it collects the freight charge along with the goods
         // payment.
+        // Fetched from an outpost (#116): the destination's crew, out and back, home on arrival.
+        // Not a relay's first leg, which the operator's command alone still makes.
+        final boolean fetch = job.finalDestinationId().isEmpty() && isOutpost(data, origin);
         Caravan caravan = depart(server, data, job.originId(), job.destinationId(), origin, destination,
                 Map.of(job.item(), job.amount()), job.payment() + job.freight(),
-                job.finalDestinationId(), gameTime, false, route, takeHorse(server, data, origin, job.mountId()));
+                job.finalDestinationId(), gameTime, fetch, fetch ? outAndBack(route) : route,
+                takeHorse(server, data, fetch ? destination : origin, job.mountId()));
         long travel = caravan.arrivesTick() - gameTime;
         data.addCaravan(caravan);
 
@@ -1421,7 +1499,8 @@ public final class CaravanService {
         if (loadCap > 0 && mountRoom >= 0) {
             loadCap += mountRoom;
         } else if (loadCap > 0 && !com.thee.the_e.freight.FreightService.shouldFreight(server, routeData, from, to)) {
-            loadCap += mountCapacity(server, routeData, from);
+            // The horse of whoever walks it: the buyer's, for a load fetched from an outpost (#116).
+            loadCap += mountCapacity(server, routeData, hauler(routeData, from, to));
         }
         for (Map.Entry<Item, Integer> entry
                 : SettlementData.get(server).stock(from).contents().entrySet()) {
@@ -2018,7 +2097,12 @@ public final class CaravanService {
             if (hadCargo) {
                 com.thee.the_e.stock.StationStats.caravanArrived(data, destination.id());
             }
-            sendHome(server, data, caravan, destination, data.byId(caravan.originId()), gameTime);
+            if (caravan.returnLeg()) {
+                // A leg this colony's own crew fetched from an outpost (#116): it is home.
+                caravan.mount().ifPresent(mount -> Mounts.stable(server, destination.dimension(), mount));
+            } else {
+                sendHome(server, data, caravan, destination, data.byId(caravan.originId()), gameTime);
+            }
             data.setDirty();
             return true;
         }
@@ -2053,7 +2137,9 @@ public final class CaravanService {
                 // and the sale mints the seller's bonus. A caravan carries goods and freight as ONE
                 // figure, so the freight share is taken back out with the same formula that put
                 // it in (freightShare).
-                final long freightPart = freightShare(caravan.payment(), distanceBetween(origin, destination));
+                // From an outpost there was none to put in (roadFreight), so there is none to take out.
+                final long freightPart = isOutpost(data, origin) ? 0L
+                        : freightShare(caravan.payment(), distanceBetween(origin, destination));
                 final long paid = com.thee.the_e.market.Economy.settleSale(server, data, origin,
                         caravan.payment() - freightPart, freightPart, gameTime);
                 DebugLog.log(server, DebugLog.Channel.CARAVAN, () ->
@@ -2109,8 +2195,10 @@ public final class CaravanService {
         if (data.hasStation(destination) && data.hasStation(origin)) {
             MarketConfig.Caravans config = MarketData.config().caravans();
             // Tier is the DESTINATION's, because on the way home the destination is the one
-            // acting - the same rule scanForTrades uses for its hub.
-            String tier = com.thee.the_e.colony.ColonyLevel.key(server, destination);
+            // acting - the same rule scanForTrades uses for its hub. Unless the crew is leaving an
+            // outpost (#116), which has no town hall to have a level: it is the crew's own colony
+            // that came for the goods, so the load is sized by the colony it is going home to.
+            String tier = com.thee.the_e.colony.ColonyLevel.key(server, hauler(data, destination, origin));
             Match counter = bestMove(server, config, tier, destination, origin, java.util.Set.of(),
                     mount.map(Mount::capacity).orElse(0));
             if (counter != null) {
@@ -2183,6 +2271,22 @@ public final class CaravanService {
         return new Caravan(UUID.randomUUID(), originId, destinationId, cargo, departedTick,
                 arrivesTick, payment, Optional.empty(), mounted, failsAtTick, returnLeg, route, mount,
                 Optional.empty(), 0.0D, Optional.empty());
+    }
+
+    // The staging pass and one caravan's arrival, run NOW, for the test harness: in play both
+    // happen on the tick's own interval, which a scenario cannot wait for.
+    public static void harnessStaging(MinecraftServer server, long gameTime) {
+        tickStaging(server, SettlementData.get(server), gameTime);
+    }
+
+    // True when the caravan is done; it is then taken off the road as the tick would.
+    public static boolean harnessArrive(MinecraftServer server, Caravan caravan, long gameTime) {
+        final SettlementData data = SettlementData.get(server);
+        if (!unload(server, data, caravan, gameTime)) {
+            return false;
+        }
+        data.removeCaravan(caravan);
+        return true;
     }
 
     // The re-timing a dead horse causes, for the test harness.

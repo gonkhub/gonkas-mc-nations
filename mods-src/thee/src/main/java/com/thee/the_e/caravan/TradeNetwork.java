@@ -257,7 +257,11 @@ public final class TradeNetwork {
             if (!OrderBook.priceAllowed(server, data, to, item, quote.averageUnit())) {
                 return refused(CaravanService.DispatchResult.OVER_PRICE_CAP, 0L);
             }
-            freight = MarketData.config().caravanStaging().freight(payment, pathDistance(path));
+            // No freight on goods a colony's crew fetches from an outpost (#116); a train or a
+            // vessel that takes the first leg is paid as ever.
+            freight = CaravanService.isOutpost(data, from)
+                    && !com.thee.the_e.freight.FreightService.shouldFreight(server, data, from, path.get(1))
+                            ? 0L : MarketData.config().caravanStaging().freight(payment, pathDistance(path));
             feeEach = Math.round(payment * Math.max(0.0D, MarketData.config().economy().transitFee()));
         }
         final int waypoints = path.size() - 2;
@@ -302,7 +306,8 @@ public final class TradeNetwork {
                     shipment.id(), gameTime);
         } else if (CaravanService.caravanRoute(server, data, from, next) != null) {
             data.addStagingJob(CaravanJob.leg(from.id(), next.id(), shipment.item(), count, gameTime,
-                    CaravanService.reserveHorseFor(server, data, from), shipment.id()));
+                    CaravanService.reserveHorseFor(server, data, CaravanService.hauler(data, from, next)),
+                    shipment.id()));
         } else {
             return false;
         }
@@ -333,7 +338,10 @@ public final class TradeNetwork {
         }
 
         // A colony on the way. It earns its transit fee the first time this sale reaches it.
-        final long fee = shipment.takeFee(here.id());
+        // An outpost on the way earns none (#116): the user turned down a toll for standing on a
+        // road, and an outpost carries nothing on - the next colony's crew comes for the goods.
+        // The fee stays on the sale and goes back to the buyer when it closes (releaseFees).
+        final long fee = CaravanService.isOutpost(data, here) ? 0L : shipment.takeFee(here.id());
         if (fee > 0L) {
             here.addTreasury(fee);
             com.thee.the_e.stock.StationStats.earned(data, here.id(), fee);

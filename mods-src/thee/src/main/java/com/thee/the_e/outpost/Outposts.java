@@ -47,8 +47,9 @@ import net.neoforged.neoforge.registries.DeferredItem;
 // record owned by the player, and a station ledger whose one frontage is the outpost block. From
 // there the whole trade layer treats it as it treats a colony, because that is all a colony ever
 // was to the trade layer - TradeNetwork links it by whatever reaches its block (a Create station
-// within range, a dock), buyers pull what it has for sale, its orders are filled, it is paid into
-// its own bank and it shows on the trade map. What it lacks is everything colonists did:
+// within range, a signposted road passing near), buyers pull what it has for sale, its orders are
+// filled, it is paid into its own bank and it shows on the trade map. What it lacks is everything
+// colonists did:
 //
 //   - nothing is fetched from a Warehouse and nothing carried in. Its owner's Mechanical Broker
 //     SHELVES goods for sale (shelve) and COLLECTS what has arrived (collect), free: it is their
@@ -61,8 +62,15 @@ import net.neoforged.neoforge.registries.DeferredItem;
 // settlement.Claims for everything written against "claimed ground" - fire today, the Sculk
 // when it is switched on. An outpost is added to Claims.covers and inherits both.
 //
-// NOT HERE YET: a road to an outpost. Minecolonies' signposted roads join colonies to colonies,
-// so today an outpost is reached by rail or by water only.
+// HOW IT IS REACHED (the user's rulings, 2026-12-12):
+//   - BY ROAD, when a signposted road passes within `outpost_road_range` of the block: "being
+//     near a road is enough". Nothing is built at the outpost. caravan.RoadRoute.outpostRoad.
+//   - BY THE COLONY'S CREW. "The colony's crew comes for them": a load leaving an outpost is
+//     fetched by the colony at the other end of the road, on its own food and horses, and that
+//     colony pays no freight for it. So two outposts never trade by road with each other, only
+//     through a colony. caravan.CaravanService.hauler.
+//   - BY RAIL, as a colony is: a Create station within range of the block.
+//   - NOT BY WATER. A dock is a colony's building, and a port needs a colony.
 public final class Outposts {
 
     public static final DeferredBlock<OutpostBlock> BLOCK = theE.BLOCKS.registerBlock("outpost", OutpostBlock::new,

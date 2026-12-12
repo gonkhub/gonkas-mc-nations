@@ -110,7 +110,7 @@ public final class OrderBook {
         final PricingEngine.Quote quote = PricingEngine.quote(server, buyer, item, amount,
                 PricingEngine.Direction.SELL_TO_SETTLEMENT);
         final long goods = quote == null || quote.isEmpty() ? 0L : Math.round(quote.total());
-        final long freight = MarketData.config().caravanStaging().freight(goods, bestDistance);
+        final long freight = CaravanService.roadFreight(data, best, goods, bestDistance);
         final int stops = bestPath.size() - 2;
         final long fees = Math.round(goods * Math.max(0.0D, MarketData.config().economy().transitFee())) * stops;
         return new Estimate(true, best.name(), stops, bestHas, goods, goods + freight + fees, treasury);
@@ -261,9 +261,12 @@ public final class OrderBook {
                 continue;
             }
             final List<Settlement> path = paths.get(seller.id());
+            // Sized by whoever walks the first leg: the seller, or the colony fetching from a
+            // seller that is an outpost (#116).
+            final Settlement hauler = CaravanService.hauler(data, seller, path.get(1));
             final int cap = Math.max(64, MarketData.config().caravans().maxLoadFor(
-                    com.thee.the_e.colony.ColonyLevel.key(server, seller), TradeNetwork.pathDistance(path)))
-                    + CaravanService.mountCapacity(server, data, seller);
+                    com.thee.the_e.colony.ColonyLevel.key(server, hauler), TradeNetwork.pathDistance(path)))
+                    + CaravanService.mountCapacity(server, data, hauler);
             final int amount = Math.min(Math.min(spare, need), cap);
             final CaravanService.Dispatch result = path.size() <= 2
                     ? CaravanService.stageDirect(server, data, buyer, seller, buyer, item, amount, gameTime)

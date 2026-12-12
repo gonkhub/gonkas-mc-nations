@@ -242,9 +242,13 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     //     outpost or to a colony's borders.
     //   - outpost_price_step: what each outpost costs to place, in spurs, for every outpost the
     //     player already holds. The first is free; there is no cap. Nobody receives it.
+    // outpostRoadRange (1.72.0, #116): an outpost whose block stands within this many blocks of a
+    // signposted road is on that road (the user's ruling, 2026-12-12: "being near a road is
+    // enough"). Measured on the ground to the line between signs. The number is this pack's own;
+    // 96 reaches a road run along the edge of the 5x5-chunk claim, where a stranger can sign.
     public record Claims(boolean fireproof, int outpostRadiusChunks, int outpostSpacingBlocks,
-            long outpostPriceStep) {
-        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L);
+            long outpostPriceStep, int outpostRoadRange) {
+        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L, 96);
 
         public static final Codec<Claims> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("fireproof", FALLBACK.fireproof).forGetter(Claims::fireproof),
@@ -253,7 +257,9 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Codec.INT.optionalFieldOf("outpost_spacing_blocks", FALLBACK.outpostSpacingBlocks)
                         .forGetter(Claims::outpostSpacingBlocks),
                 Codec.LONG.optionalFieldOf("outpost_price_step", FALLBACK.outpostPriceStep)
-                        .forGetter(Claims::outpostPriceStep)
+                        .forGetter(Claims::outpostPriceStep),
+                Codec.INT.optionalFieldOf("outpost_road_range", FALLBACK.outpostRoadRange)
+                        .forGetter(Claims::outpostRoadRange)
         ).apply(instance, Claims::new));
     }
 
