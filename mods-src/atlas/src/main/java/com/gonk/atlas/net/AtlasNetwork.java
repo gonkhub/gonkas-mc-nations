@@ -455,6 +455,23 @@ public final class AtlasNetwork {
         PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
 
+    // The ocean a sea cell lies in, renamed from its card by whoever first sailed into it (1.38.0,
+    // #87). That player has been its finder, and told to rename it from the map, since oceans were
+    // named; until now only an operator's /atlas rename ocean could.
+    private static void renameOcean(ServerPlayer player, AtlasGeometry g, AtlasGeometry.Sea sea, String name) {
+        if (WorldgenState.seas() == null) {
+            return;
+        }
+        final AtlasNames.Finder finder = RegionInfoService.oceanFinder(player.server, g, sea);
+        if (finder == null || !finder.id().equals(player.getUUID())) {
+            PacketDistributor.sendToPlayer(player, new Notice(false, "Only the first player to sail there can rename it"));
+            return;
+        }
+        final Renames.Result r = Renames.applySea(player.server, g, sea, name, player.getGameProfile().getName(),
+                true);
+        PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
+    }
+
     private static void stats(ServerPlayer player, StatsRequest p) {
         final AtlasGeometry g = WorldgenState.geometry();
         if (g == null || !g.plate(p.i, p.j).exists()) {
@@ -470,6 +487,10 @@ public final class AtlasNetwork {
         }
         if (!p.continent && p.region == RegionInfo.SEA) {
             renameSea(player, g, new AtlasGeometry.Sea(p.i, p.j), p.name);
+            return;
+        }
+        if (!p.continent && p.region == RegionInfo.OCEAN) {
+            renameOcean(player, g, new AtlasGeometry.Sea(p.i, p.j), p.name);
             return;
         }
         final AtlasGeometry.Plate plate = g.plate(p.i, p.j);

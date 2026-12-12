@@ -46,6 +46,11 @@ public record RegionInfo(int i, int j, int region, String continent, String name
     // most six regions, so 15 never names one.
     public static final int SEA = 15;
 
+    // In a rename only (1.38.0, #87): the OCEAN the sea cell i, j lies in. Never the `region` of an
+    // info. A server from before 1.38.0 takes it for a region its continent does not have and
+    // does nothing, which is the right answer from a server that cannot rename oceans.
+    public static final int OCEAN = 16;
+
     public boolean sea() {
         return region == SEA;
     }

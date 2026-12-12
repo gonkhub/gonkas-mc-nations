@@ -35,7 +35,8 @@ import xaero.map.gui.GuiMap;
 //                (RegionTab) where you clicked: labelled rows of stone and ores, plants, trees
 //                and mobs, every icon named on hover. One tab at a time; clicking another region
 //                moves it there, clicking the sea, its close box or Esc closes it.
-//   click, far   zoomed out to continents, the click pins the continent's card instead
+//   click, far   zoomed out to continents, the click pins the continent's card instead, and at
+//                sea the ocean's (OceanTab, 1.38.0): the names on the map at that zoom
 //                (ContinentTab, #18): its regions in a line each, and its stats.
 //   rename       on either card, the player who discovered the place clicks its name to edit it
 //                (NameEdit); while the field is open every key goes to it, not to the map.
@@ -147,7 +148,16 @@ final class XaeroAtlasLayer {
             // A little in front of the labels: text sits a hair above its own z, so at the same z
             // the region names showed through the tab. Still below Xaero's right-click menu, which
             // has to stay on top.
-            if (pinned.continent) {
+            if (oceanPinned()) {
+                final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, RegionInfo.SEA);
+                if (info != null) {
+                    gg.flush();
+                    gg.pose().pushPose();
+                    gg.pose().translate(0, 0, 310);
+                    tab = OceanTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, mx, my);
+                    gg.pose().popPose();
+                }
+            } else if (pinned.continent) {
                 gg.flush();
                 gg.pose().pushPose();
                 gg.pose().translate(0, 0, 310);
@@ -184,6 +194,11 @@ final class XaeroAtlasLayer {
                 unpin();
             } else if (tab.deaths() != null && tab.deaths().contains(mx, my)) {
                 ContinentTab.toggleDeaths();
+            } else if (tab.title() != null && tab.title().contains(mx, my) && !NameEdit.active() && oceanPinned()) {
+                final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, RegionInfo.SEA);
+                if (info != null) {
+                    NameEdit.start(OceanTab.target(info), info.continent());
+                }
             } else if (tab.title() != null && tab.title().contains(mx, my) && !NameEdit.active()) {
                 final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, pinned.continent ? 0 : pinned.region);
                 if (info != null) {
@@ -260,10 +275,16 @@ final class XaeroAtlasLayer {
         final double wz = v.oz + my / v.k;
         final AtlasGeometry.Sample s = g.sample(wx, wz);
         if (!s.land()) {
-            // A sea's card at any zoom (#58); the shelf between beach and sea closes the tab.
+            // A sea's card (#58); the shelf between beach and sea closes the tab. Zoomed out to
+            // continents it is the OCEAN's card (1.38.0, #87), as on land it is the continent's:
+            // that is the name written on the map at that zoom, and up to 1.37.0 a click on it
+            // opened whichever sea region lay under the mouse. A sea on its own is no ocean's and
+            // keeps its own card at every zoom; so does one whose info has not arrived yet.
             final AtlasGeometry.Sea sea = g.sea(wx, wz, s);
             NameEdit.cancel();
-            pinned = sea == null ? null : new Pin(sea.i(), sea.j(), RegionInfo.SEA, false, (int) mx, (int) my);
+            final RegionInfo at = sea == null ? null : ClientAtlas.info(sea.i(), sea.j(), RegionInfo.SEA);
+            final boolean ocean = v.k < CONTINENT_ZOOM && at != null && !at.continent().isEmpty();
+            pinned = sea == null ? null : new Pin(sea.i(), sea.j(), RegionInfo.SEA, ocean, (int) mx, (int) my);
             tab = null;
             return;
         }
@@ -273,6 +294,11 @@ final class XaeroAtlasLayer {
         if (continent) {
             ClientAtlas.requestStats(s.plate().i(), s.plate().j());
         }
+    }
+
+    // An ocean's card is pinned: a sea cell, with the flag that on land means the continent.
+    private static boolean oceanPinned() {
+        return pinned != null && pinned.continent && pinned.region == RegionInfo.SEA;
     }
 
     private static void unpin() {
