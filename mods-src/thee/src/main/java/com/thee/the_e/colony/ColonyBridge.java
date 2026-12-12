@@ -70,12 +70,54 @@ final class ColonyBridge {
             return null;
         }
         try {
+            // A colony nobody owns still has an owner as far as Minecolonies is concerned: a
+            // made-up one called "[abandoned]" (isUnowned). That is nobody, and has to read as
+            // nobody here, or the founding grant would be paid to it.
+            if (ABANDONED.equals(colony.getPermissions().getOwnerName())) {
+                return null;
+            }
             return colony.getPermissions().getOwner();
         } catch (Throwable ignored) {
             // Permissions shape has moved between Minecolonies versions and an owner is
             // not worth a crash; the record simply stays unowned.
             return null;
         }
+    }
+
+    // ---- colonies nobody owns (thee 1.72.0, gonkhub/gonkas-mc-nations#121) -----------------
+    //
+    // A STANDING COLONY is one with no mayor: it is there, it works, and anybody may take it
+    // over (settlement.StandingColonies). Minecolonies already has the state. It calls it
+    // abandoned: Permissions.setOwnerAbandoned() gives the colony a made-up owner named
+    // "[abandoned]", and Permissions.setOwner(Player) gives it a real one again. The colony
+    // ticks exactly as before either way, which is whenever a player is inside it.
+    private static final String ABANDONED = "[abandoned]";
+
+    static boolean isUnowned(ColonyIntegration.ColonyRef ref) {
+        final IColony colony = byId(ref);
+        return colony != null && colony.getPermissions() != null
+                && ABANDONED.equals(colony.getPermissions().getOwnerName());
+    }
+
+    static boolean setUnowned(ColonyIntegration.ColonyRef ref) {
+        final IColony colony = byId(ref);
+        if (colony == null || colony.getPermissions() == null) {
+            return false;
+        }
+        colony.getPermissions().setOwnerAbandoned();
+        colony.markDirty();
+        return true;
+    }
+
+    // Makes `player` the owner of a colony that has none. False for one that has.
+    static boolean takeOver(ColonyIntegration.ColonyRef ref, net.minecraft.world.entity.player.Player player) {
+        final IColony colony = byId(ref);
+        if (colony == null || !isUnowned(ref)) {
+            return false;
+        }
+        final boolean taken = colony.getPermissions().setOwner(player);
+        colony.markDirty();
+        return taken;
     }
 
     // Resolved by id rather than position, so this works for a colony whose chunks are not

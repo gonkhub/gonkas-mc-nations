@@ -157,6 +157,10 @@ public class SettlementData extends SavedData {
             final UUID owner = com.thee.the_e.colony.ColonyIntegration.ownerOf(ref);
             if (owner != null) {
                 settlement.setOwner(owner);
+            } else if (com.thee.the_e.colony.ColonyIntegration.isUnowned(ref)) {
+                // A colony whose mayor is gone (#121) is nobody's on the record too, until
+                // somebody volunteers.
+                settlement.setOwner(null);
             }
             final com.thee.the_e.stock.StationLedger ledger =
                     ledgerForColonyOrCreate(ref.id(), ref.dimension());

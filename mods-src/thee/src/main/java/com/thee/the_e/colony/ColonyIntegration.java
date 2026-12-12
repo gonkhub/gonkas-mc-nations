@@ -514,6 +514,19 @@ public final class ColonyIntegration {
         return ColonyBridge.ownerOf(ref);
     }
 
+    // Colonies nobody owns (#121): see ColonyBridge. All false without Minecolonies.
+    public static boolean isUnowned(@Nullable ColonyRef ref) {
+        return ref != null && isAvailable() && ColonyBridge.isUnowned(ref);
+    }
+
+    public static boolean setUnowned(@Nullable ColonyRef ref) {
+        return ref != null && isAvailable() && ColonyBridge.setUnowned(ref);
+    }
+
+    public static boolean takeOver(@Nullable ColonyRef ref, net.minecraft.world.entity.player.Player player) {
+        return ref != null && isAvailable() && ColonyBridge.takeOver(ref, player);
+    }
+
     public record ColonyRef(int id, ResourceKey<Level> dimension) {
     }
 }
