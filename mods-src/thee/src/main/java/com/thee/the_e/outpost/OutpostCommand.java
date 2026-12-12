@@ -20,6 +20,9 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 //   /outpost here              whose ground you are standing on
 //   /outpost trust <player>    let somebody build at the outpost you are standing in
 //   /outpost untrust <player>  and take it back
+//   /outpost deposit <spurs>   put your coins in the bank of the outpost you are standing in,
+//                              which is what its orders are paid from
+//   /outpost withdraw <spurs>  take what it has earned out as coins
 public final class OutpostCommand {
 
     private OutpostCommand() {
@@ -34,7 +37,45 @@ public final class OutpostCommand {
                                 .executes(context -> trust(context, true))))
                 .then(Commands.literal("untrust")
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(context -> trust(context, false)))));
+                                .executes(context -> trust(context, false))))
+                .then(Commands.literal("deposit")
+                        .then(Commands.argument("spurs", com.mojang.brigadier.arguments.LongArgumentType.longArg(1L))
+                                .executes(context -> bank(context, true))))
+                .then(Commands.literal("withdraw")
+                        .then(Commands.argument("spurs", com.mojang.brigadier.arguments.LongArgumentType.longArg(1L))
+                                .executes(context -> bank(context, false)))));
+    }
+
+    // The owner's own money, in or out. Trusted players build; they do not bank.
+    private static int bank(CommandContext<CommandSourceStack> context, boolean deposit) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final ServerPlayer player = source.getPlayerOrException();
+        final long spurs = com.mojang.brigadier.arguments.LongArgumentType.getLong(context, "spurs");
+        final Outpost outpost = OutpostData.get(source.getServer()).covering(player.serverLevel().dimension(),
+                player.blockPosition());
+        final com.thee.the_e.settlement.Settlement record = outpost == null ? null
+                : com.thee.the_e.settlement.SettlementData.get(source.getServer()).byId(outpost.id());
+        if (record == null || !outpost.owner().equals(player.getUUID())) {
+            source.sendFailure(Component.literal("Stand in an outpost of your own"));
+            return 0;
+        }
+        if (deposit) {
+            if (!com.thee.the_e.market.NumismaticsIntegration.charge(player, spurs)) {
+                source.sendFailure(Component.literal("You are not carrying " + spurs + " spurs"));
+                return 0;
+            }
+            record.addTreasury(spurs);
+        } else {
+            final long paying = Math.min(spurs, record.treasury());
+            if (paying <= 0L || !com.thee.the_e.market.NumismaticsIntegration.isAvailable()) {
+                source.sendFailure(Component.literal("This outpost has no money to draw"));
+                return 0;
+            }
+            record.addTreasury(-paying);
+            com.thee.the_e.market.NumismaticsIntegration.payPlayer(player, paying);
+        }
+        source.sendSuccess(() -> Component.literal("This outpost now holds " + record.treasury() + " spurs"), false);
+        return 1;
     }
 
     private static int list(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {

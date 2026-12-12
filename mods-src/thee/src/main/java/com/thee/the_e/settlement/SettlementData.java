@@ -168,6 +168,11 @@ public class SettlementData extends SavedData {
             if (live.contains(stale.id())) {
                 continue;
             }
+            // An outpost (#116) is a record with no colony behind it BY DESIGN. It goes when its
+            // block does (Outposts.lost), not here.
+            if (com.thee.the_e.outpost.Outposts.isOutpost(server, stale.id())) {
+                continue;
+            }
             theE.LOGGER.info("[{}] settlement retired (no colony behind it): {}",
                     theE.MODID, stale.name());
             remove(stale.id());

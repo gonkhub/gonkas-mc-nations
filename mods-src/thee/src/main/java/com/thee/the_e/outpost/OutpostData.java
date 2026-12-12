@@ -43,6 +43,10 @@ public final class OutpostData extends SavedData {
     private final Map<UUID, Outpost> byId = new LinkedHashMap<>();
     private final Map<ResourceKey<Level>, Map<Long, UUID>> byChunk = new HashMap<>();
     private int indexedRadius = -1;
+    // The next made-up colony id for an outpost's station ledger (StationLedger.OUTPOST_IDS_FROM).
+    // Counts down and is never reused, so a ledger left behind by a broken outpost is never
+    // picked up by the next one.
+    private int nextLedgerId = com.thee.the_e.stock.StationLedger.OUTPOST_IDS_FROM;
 
     public static OutpostData get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(
@@ -103,6 +107,11 @@ public final class OutpostData extends SavedData {
         return held;
     }
 
+    public int takeLedgerId() {
+        setDirty();
+        return nextLedgerId--;
+    }
+
     public void put(Outpost outpost) {
         byId.put(outpost.id(), outpost);
         indexedRadius = -1;
@@ -141,6 +150,7 @@ public final class OutpostData extends SavedData {
         LIST.encodeStart(NbtOps.INSTANCE, new ArrayList<>(byId.values()))
                 .resultOrPartial(error -> theE.LOGGER.error("[{}] could not save outposts: {}", theE.MODID, error))
                 .ifPresent(encoded -> tag.put("outposts", encoded));
+        tag.putInt("next_ledger_id", nextLedgerId);
         return tag;
     }
 
@@ -151,6 +161,10 @@ public final class OutpostData extends SavedData {
                     .resultOrPartial(error -> theE.LOGGER.error("[{}] outposts partially unreadable: {}",
                             theE.MODID, error))
                     .ifPresent(list -> list.forEach(outpost -> data.byId.put(outpost.id(), outpost)));
+        }
+        if (tag.contains("next_ledger_id")) {
+            data.nextLedgerId = Math.min(com.thee.the_e.stock.StationLedger.OUTPOST_IDS_FROM,
+                    tag.getInt("next_ledger_id"));
         }
         return data;
     }

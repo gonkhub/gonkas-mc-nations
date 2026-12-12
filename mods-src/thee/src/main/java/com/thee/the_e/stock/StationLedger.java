@@ -233,6 +233,18 @@ public final class StationLedger {
         this.settlementId = settlementId;
     }
 
+    // AN OUTPOST'S LEDGER (thee 1.72.0, #116). An outpost trades like a colony and has no colony,
+    // so its ledger is keyed by a made-up colony id from this number DOWN (OutpostData hands them
+    // out). Minecolonies only ever issues positive ids and the test harness uses a band far above
+    // this one, so the range itself says what the ledger is, with nothing to save or migrate.
+    public static final int OUTPOST_IDS_FROM = -2_000_000;
+
+    // No colony behind this ledger: no citizens to feed or please, no Warehouse, no Station Hands.
+    // Everything on it was put there by its owner or bought for them.
+    public boolean isOutpost() {
+        return colonyId <= OUTPOST_IDS_FROM;
+    }
+
     public static StationLedger forColony(int colonyId, ResourceKey<Level> dimension) {
         return new StationLedger(colonyId, dimension, Map.of(), Map.of(), List.of(), Map.of(),
                 Optional.empty());
@@ -426,8 +438,9 @@ public final class StationLedger {
         if (neverExport.contains(item)) {
             return held;
         }
-        // A luxury (#104): everything above what the colony keeps for its own citizens.
-        if (Luxuries.is(item)) {
+        // A luxury (#104): everything above what the colony keeps for its own citizens. An
+        // outpost has none, and sells a luxury like anything else it has shelved.
+        if (Luxuries.is(item) && !isOutpost()) {
             return Math.max(0, count(item) - Luxuries.KEEP);
         }
         return autoExport(item) + held;
@@ -680,7 +693,7 @@ public final class StationLedger {
     // is fetching for sisters. Everything above this is handed back to the colony.
     public int keep(Item item) {
         // Luxuries are used at the station (#104): none of them goes on to the Warehouse.
-        if (Luxuries.is(item)) {
+        if (Luxuries.is(item) && !isOutpost()) {
             return Math.max(count(item), fetching(item));
         }
         return exportTarget(item) + fetching(item);

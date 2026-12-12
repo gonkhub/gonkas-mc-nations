@@ -178,11 +178,70 @@ public final class BrokerTradeService {
         Settlement settlement = serving.get();
         broker.setServingName(settlement.name());
 
+        // AT AN OUTPOST THE BROKER IS THE OWNER'S HANDS (thee 1.72.0, #116). An outpost trades
+        // like a colony and has no colonists, so what a colony's workers do at its station - put
+        // goods up for sale, carry deliveries away - its owner's Brokers do here. Nothing is
+        // bought or sold in this step: it is one person moving their own goods on and off their
+        // own shelf. The sale happens later, between the outpost and whoever buys.
+        if (com.thee.the_e.outpost.Outposts.isOutpost(server, settlement.id())) {
+            atOutpost(server, broker, settlement);
+            return;
+        }
+
         if (broker.mode() == BrokerMode.SELL) {
             sell(server, broker, settlement);
         } else {
             buy(server, broker, settlement);
         }
+    }
+
+    // SELL shelves the Broker's goods for sale at the outpost; BUY keeps the Broker topped up to
+    // its target with the filtered good from what has arrived there. Only for a Broker placed by
+    // somebody the outpost welcomes - anyone else's could not have been placed inside the claim,
+    // and one that was there before the claim does nothing.
+    private static void atOutpost(MinecraftServer server, MechanicalBrokerBlockEntity broker, Settlement outpost) {
+        final com.thee.the_e.outpost.Outpost record =
+                com.thee.the_e.outpost.OutpostData.get(server).byId(outpost.id());
+        final UUID owner = broker.owner();
+        if (record == null || owner == null || !record.welcomes(owner)) {
+            finish(broker, BrokerStatus.NO_SETTLEMENT, "");
+            return;
+        }
+        if (broker.mode() == BrokerMode.SELL) {
+            final Item good = broker.vault().storedGood();
+            if (good == Items.AIR) {
+                finish(broker, broker.filteredItem() == Items.AIR ? BrokerStatus.NO_FILTER : BrokerStatus.EMPTY, "");
+                return;
+            }
+            final int moved = com.thee.the_e.outpost.Outposts.shelve(server, outpost, broker.vault(), good,
+                    broker.vault().countOf(good));
+            if (moved <= 0) {
+                finish(broker, BrokerStatus.SETTLEMENT_FULL, "");
+                return;
+            }
+            final String detail = "put " + moved + " " + name(good) + " up for sale at " + outpost.name();
+            finish(broker, BrokerStatus.TRADED, detail);
+            log(server, broker, detail);
+            return;
+        }
+        final Item good = broker.filteredItem();
+        if (good == Items.AIR) {
+            finish(broker, BrokerStatus.NO_FILTER, "");
+            return;
+        }
+        final int shortfall = broker.buyTarget() - broker.vault().countOf(good);
+        if (shortfall <= 0) {
+            finish(broker, BrokerStatus.STOCKED, "");
+            return;
+        }
+        final int moved = com.thee.the_e.outpost.Outposts.collect(server, outpost, broker.vault(), good, shortfall);
+        if (moved <= 0) {
+            finish(broker, BrokerStatus.NOT_NEEDED, "");
+            return;
+        }
+        final String detail = "collected " + moved + " " + name(good) + " from " + outpost.name();
+        finish(broker, BrokerStatus.TRADED, detail);
+        log(server, broker, detail);
     }
 
     // ------------------------------------------------------------------------------------

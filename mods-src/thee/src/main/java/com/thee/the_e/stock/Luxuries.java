@@ -106,7 +106,8 @@ public final class Luxuries {
     // (ColonyDemand.wants), so the ordinary trade scan buys them from whoever has spare.
     public static List<ColonyIntegration.Want> wants(StationLedger ledger) {
         final List<ColonyIntegration.Want> out = new ArrayList<>();
-        if (!ledger.hasStation()) {
+        // An outpost (#116) has no citizens to keep happy, so it asks for none.
+        if (!ledger.hasStation() || ledger.isOutpost()) {
             return out;
         }
         for (Item item : all()) {

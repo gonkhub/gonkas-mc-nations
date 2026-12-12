@@ -40,7 +40,8 @@ import net.neoforged.neoforge.event.level.PistonEvent;
 //   fire, Sculk  settlement.Claims, which counts an outpost's ground as claimed
 //
 // WHO MAY: the owner, the players the owner has named (`/outpost trust`), and operators. The
-// block itself only its owner or an operator may break.
+// block itself only its owner or an operator may break, and its owner only once its shelf and its
+// bank are empty.
 //
 // A MACHINE IS JUDGED BY WHERE IT STANDS. Create's deployers act as a made-up player with no
 // name on any list. Refusing them all would stop an owner's own machinery; allowing them all
@@ -169,6 +170,14 @@ public final class OutpostProtection {
         if (!may) {
             event.setCanceled(true);
             tell(player, here);
+            return;
+        }
+        // Its owner may take it down, but not with goods on its shelf or spurs in its bank: both
+        // would go with the block. An operator may, and is assumed to mean it.
+        if (itself && !player.hasPermissions(2) && !Outposts.empty(level.getServer(), here)) {
+            event.setCanceled(true);
+            player.displayClientMessage(Component.literal(
+                    "Empty this outpost first: collect what is on its shelf and withdraw its money"), false);
         }
     }
 

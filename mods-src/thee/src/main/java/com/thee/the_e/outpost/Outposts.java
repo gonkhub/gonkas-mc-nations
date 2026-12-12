@@ -10,6 +10,7 @@ import com.thee.the_e.market.MarketData;
 import com.thee.the_e.settlement.ClaimService;
 import com.thee.the_e.settlement.Settlement;
 import com.thee.the_e.settlement.SettlementData;
+import com.thee.the_e.stock.StationLedger;
 import com.thee.the_e.theE;
 
 import net.minecraft.core.BlockPos;
@@ -35,15 +36,33 @@ import net.neoforged.neoforge.registries.DeferredItem;
 //   - 512 BLOCKS FROM ANY OTHER OUTPOST AND FROM ANY COLONY'S BORDERS (`outpost_spacing_blocks`).
 //     The cap that stops a trade road being lined with them is the ground itself.
 //   - THE CLAIM IS 5x5 CHUNKS about the chunk the block stands in (`outpost_radius_chunks`).
-//   - RELAY AND CLAIM ONLY. It has no store and sells nothing. Its owner sells at a colony's
-//     counter like anybody.
+//   - IT TRADES LIKE A COLONY, BY HAND. First ruled "relay and claim only"; the user took that
+//     back the same day: "why is anybody building a road to an outpost if it doesn't buy or sell
+//     goods? ... we should just treat them like a colony. It's just the way that their inventory
+//     and market behaviours function is different. It's a lot more manual because they're not
+//     using colonists to do it." And the Mechanical Broker is how: "that's supposed to be our
+//     thing that non-colony players are interfacing with."
+//
+// SO AN OUTPOST IS A SETTLEMENT WITH A STATION AND NO COLONY. found() makes it one: a Settlement
+// record owned by the player, and a station ledger whose one frontage is the outpost block. From
+// there the whole trade layer treats it as it treats a colony, because that is all a colony ever
+// was to the trade layer - TradeNetwork links it by whatever reaches its block (a Create station
+// within range, a dock), buyers pull what it has for sale, its orders are filled, it is paid into
+// its own bank and it shows on the trade map. What it lacks is everything colonists did:
+//
+//   - nothing is fetched from a Warehouse and nothing carried in. Its owner's Mechanical Broker
+//     SHELVES goods for sale (shelve) and COLLECTS what has arrived (collect), free: it is their
+//     own shelf.
+//   - it asks for nothing on its own. No citizens means no requests, no luxuries and no food need;
+//     what it buys is what its owner orders, from the world map, standing in it.
+//   - its money is its owner's: `/outpost deposit` and `/outpost withdraw`.
 //
 // WHAT THE CLAIM STOPS is OutpostProtection for hands, pistons and explosions, and
 // settlement.Claims for everything written against "claimed ground" - fire today, the Sculk
 // when it is switched on. An outpost is added to Claims.covers and inherits both.
 //
-// NOT HERE YET: the outpost as a stop on the trade network. This is the claim and the place on
-// the map.
+// NOT HERE YET: a road to an outpost. Minecolonies' signposted roads join colonies to colonies,
+// so today an outpost is reached by rail or by water only.
 public final class Outposts {
 
     public static final DeferredBlock<OutpostBlock> BLOCK = theE.BLOCKS.registerBlock("outpost", OutpostBlock::new,
@@ -189,25 +208,170 @@ public final class Outposts {
         return null;
     }
 
-    // Records a new outpost. The caller has checked it and taken the money.
+    // Records a new outpost, and makes it a place that trades: a settlement record its owner
+    // holds, with a station ledger whose one frontage is the outpost's block. The caller has
+    // checked it and taken the money.
+    //
+    // The outpost and its settlement share one id, so either finds the other with no table
+    // between them.
     public static Outpost found(MinecraftServer server, UUID owner, String ownerName, ResourceKey<Level> dimension,
             BlockPos pos) {
-        final Outpost outpost = new Outpost(UUID.randomUUID(), owner, ownerName, dimension, pos.immutable(),
+        final SettlementData settlements = SettlementData.get(server);
+        final OutpostData outposts = OutpostData.get(server);
+        final Settlement settlement = settlements.create(freeName(settlements, ownerName), dimension, pos.immutable());
+        settlement.setOwner(owner);
+        final StationLedger ledger = settlements.ledgerForColonyOrCreate(outposts.takeLedgerId(), dimension);
+        ledger.addStation(pos.immutable());
+        ledger.bindSettlement(settlement.id());
+
+        final Outpost outpost = new Outpost(settlement.id(), owner, ownerName, dimension, pos.immutable(),
                 server.overworld().getGameTime(), List.of());
-        OutpostData.get(server).put(outpost);
-        theE.LOGGER.info("[{}] outpost founded by {} at {} in {}", theE.MODID, ownerName, pos.toShortString(),
-                dimension.location());
+        outposts.put(outpost);
+        com.thee.the_e.caravan.TradeNetwork.invalidate();
+        theE.LOGGER.info("[{}] outpost founded by {} at {} in {}: \"{}\"", theE.MODID, ownerName,
+                pos.toShortString(), dimension.location(), settlement.name());
         return outpost;
     }
 
-    // The block is gone, so the outpost is.
-    public static void lost(MinecraftServer server, ResourceKey<Level> dimension, BlockPos pos) {
-        final OutpostData data = OutpostData.get(server);
-        final Outpost outpost = data.at(dimension, pos);
-        if (outpost != null && data.remove(outpost.id())) {
-            theE.LOGGER.info("[{}] outpost of {} at {} in {} is gone", theE.MODID, outpost.ownerName(),
-                    pos.toShortString(), dimension.location());
+    // Settlement names are the handle commands use, so each outpost gets one nobody else has.
+    private static String freeName(SettlementData settlements, String ownerName) {
+        final String base = ownerName + "'s outpost";
+        String name = base;
+        for (int n = 2; settlements.byName(name) != null; n++) {
+            name = base + " " + n;
         }
+        return name;
+    }
+
+    // The block is gone, so the outpost is: its claim, its place on the network and its record.
+    // Whatever was still on its shelf or in its bank goes with it, which is why its owner is not
+    // allowed to break the block until both are empty (OutpostProtection.onBreak); this is what
+    // an operator's /setblock does.
+    public static void lost(MinecraftServer server, ResourceKey<Level> dimension, BlockPos pos) {
+        final OutpostData outposts = OutpostData.get(server);
+        final Outpost outpost = outposts.at(dimension, pos);
+        if (outpost == null || !outposts.remove(outpost.id())) {
+            return;
+        }
+        final SettlementData settlements = SettlementData.get(server);
+        final StationLedger ledger = settlements.ledgerForSettlement(outpost.id());
+        if (ledger != null) {
+            ledger.removeStation(pos);
+            ledger.bindSettlement(null);
+        }
+        settlements.remove(outpost.id());
+        com.thee.the_e.caravan.TradeNetwork.invalidate();
+        theE.LOGGER.info("[{}] outpost of {} at {} in {} is gone", theE.MODID, outpost.ownerName(),
+                pos.toShortString(), dimension.location());
+    }
+
+    // Is this settlement an outpost's?
+    public static boolean isOutpost(MinecraftServer server, UUID settlement) {
+        return OutpostData.get(server).byId(settlement) != null;
+    }
+
+    // What an outpost is holding that its owner would lose with the block: goods on its shelf
+    // and spurs in its bank. Zero and zero means it may be taken down.
+    public static boolean empty(MinecraftServer server, Outpost outpost) {
+        final SettlementData settlements = SettlementData.get(server);
+        final Settlement settlement = settlements.byId(outpost.id());
+        final StationLedger ledger = settlements.ledgerForSettlement(outpost.id());
+        return (settlement == null || settlement.treasury() <= 0L) && (ledger == null || ledger.totalStored() <= 0);
+    }
+
+    // ---- the owner's hands on the shelf ---------------------------------------------------
+    //
+    // What colonists do at a colony's station, done here by whoever owns the outpost, through a
+    // Mechanical Broker standing in it (broker.BrokerTradeService) or any other container handed
+    // in. Both are free: it is the owner's own shelf, and no money has changed hands until
+    // somebody else buys.
+
+    // Puts up to `count` of `item` from `from` on the outpost's shelf, FOR SALE. Returns how many
+    // went. They are marked held (StationLedger.holdAtCounter), which is what makes them
+    // something the network may buy and keeps them apart from goods that arrived for the owner.
+    public static int shelve(MinecraftServer server, Settlement outpost, net.minecraft.world.Container from,
+            net.minecraft.world.item.Item item, int count) {
+        final SettlementData settlements = SettlementData.get(server);
+        final StationLedger ledger = settlements.ledgerForSettlement(outpost.id());
+        if (ledger == null || !ledger.isOutpost() || count <= 0) {
+            return 0;
+        }
+        final com.thee.the_e.stock.SettlementStock stock = settlements.stock(outpost);
+        int moving = Math.min(count, stock.remainingCapacity());
+        int have = 0;
+        for (int slot = 0; slot < from.getContainerSize(); slot++) {
+            final net.minecraft.world.item.ItemStack stack = from.getItem(slot);
+            if (stack.is(item) && stack.isComponentsPatchEmpty()) {
+                have += stack.getCount();
+            }
+        }
+        moving = Math.min(moving, have);
+        if (moving <= 0) {
+            return 0;
+        }
+        int remaining = moving;
+        for (int slot = 0; slot < from.getContainerSize() && remaining > 0; slot++) {
+            final net.minecraft.world.item.ItemStack stack = from.getItem(slot);
+            // Plain goods only, as at a colony's counter: the shelf is a count, and a count
+            // forgets wear, enchantments and what was inside.
+            if (!stack.is(item) || !stack.isComponentsPatchEmpty()) {
+                continue;
+            }
+            final int taken = Math.min(remaining, stack.getCount());
+            stack.shrink(taken);
+            from.setItem(slot, stack.isEmpty() ? net.minecraft.world.item.ItemStack.EMPTY : stack);
+            remaining -= taken;
+        }
+        from.setChanged();
+        stock.markFreshIfEmpty(item, server.overworld().getGameTime());
+        stock.deposit(item, moving);
+        ledger.holdAtCounter(item, moving);
+        return moving;
+    }
+
+    // Takes up to `count` of `item` off the outpost's shelf into `into`. Returns how many went.
+    // Goods that arrived for the owner go first; what was shelved for sale only after them, so
+    // collecting a delivery does not quietly take stock off the market.
+    public static int collect(MinecraftServer server, Settlement outpost, net.minecraft.world.Container into,
+            net.minecraft.world.item.Item item, int count) {
+        final SettlementData settlements = SettlementData.get(server);
+        final StationLedger ledger = settlements.ledgerForSettlement(outpost.id());
+        if (ledger == null || !ledger.isOutpost() || count <= 0) {
+            return 0;
+        }
+        final net.minecraft.world.item.ItemStack prototype = new net.minecraft.world.item.ItemStack(item);
+        int room = 0;
+        for (int slot = 0; slot < into.getContainerSize(); slot++) {
+            if (!into.canPlaceItem(slot, prototype)) {
+                continue;
+            }
+            final net.minecraft.world.item.ItemStack stack = into.getItem(slot);
+            if (stack.isEmpty()) {
+                room += prototype.getMaxStackSize();
+            } else if (stack.is(item) && stack.isComponentsPatchEmpty()) {
+                room += Math.max(0, stack.getMaxStackSize() - stack.getCount());
+            }
+        }
+        final int moving = settlements.stock(outpost).withdraw(item, Math.min(Math.min(count, room), ledger.count(item)));
+        int remaining = moving;
+        for (int slot = 0; slot < into.getContainerSize() && remaining > 0; slot++) {
+            if (!into.canPlaceItem(slot, prototype)) {
+                continue;
+            }
+            final net.minecraft.world.item.ItemStack stack = into.getItem(slot);
+            if (stack.isEmpty()) {
+                final int put = Math.min(remaining, prototype.getMaxStackSize());
+                into.setItem(slot, new net.minecraft.world.item.ItemStack(item, put));
+                remaining -= put;
+            } else if (stack.is(item) && stack.isComponentsPatchEmpty() && stack.getCount() < stack.getMaxStackSize()) {
+                final int put = Math.min(remaining, stack.getMaxStackSize() - stack.getCount());
+                stack.grow(put);
+                into.setItem(slot, stack);
+                remaining -= put;
+            }
+        }
+        into.setChanged();
+        return moving;
     }
 
     // What to tell a player whose outpost was refused.
@@ -252,7 +416,10 @@ public final class Outposts {
             return out;
         }
         for (Settlement settlement : SettlementData.get(server).all()) {
-            out.add(new ColonySquare(settlement.name(), settlement.dimension(), settlement.center(), 48));
+            // An outpost's own record is not a colony; the outposts are counted on their own.
+            if (!isOutpost(server, settlement.id())) {
+                out.add(new ColonySquare(settlement.name(), settlement.dimension(), settlement.center(), 48));
+            }
         }
         return out;
     }

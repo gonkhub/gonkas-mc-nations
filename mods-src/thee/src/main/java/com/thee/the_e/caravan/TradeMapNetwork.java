@@ -329,6 +329,17 @@ public final class TradeMapNetwork {
     // and it has a caravan station; else null.
     @org.jetbrains.annotations.Nullable
     static StationLedger homeLedger(MinecraftServer server, SettlementData data, ServerPlayer player) {
+        // An outpost (thee 1.72.0, #116): its owner and the players they trust order to it from
+        // inside its claim, the way a colony's people order to theirs from inside its borders.
+        final com.thee.the_e.outpost.Outpost outpost = com.thee.the_e.outpost.OutpostData.get(server)
+                .covering(player.serverLevel().dimension(), player.blockPosition());
+        if (outpost != null) {
+            if (!outpost.welcomes(player.getUUID()) || data.byId(outpost.id()) == null) {
+                return null;
+            }
+            final StationLedger shelf = data.ledgerForSettlement(outpost.id());
+            return shelf != null && shelf.hasStation() ? shelf : null;
+        }
         final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(),
                 player.blockPosition());
         if (ref == null || !ColonyIntegration.canManageHuts(ref, player)) {

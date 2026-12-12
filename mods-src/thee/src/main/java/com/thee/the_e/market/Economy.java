@@ -129,6 +129,12 @@ public final class Economy {
             if (!data.hasStation(settlement) || network.isGranted(settlement.id())) {
                 continue;
             }
+            // NOT AN OUTPOST (1.72.0, #116). A player's first outpost is free and its owner can
+            // draw its money out as coin, so a grant paid to one would be 25,000 spurs in the
+            // hand of every new account that placed a block. The grant is for founding a colony.
+            if (com.thee.the_e.outpost.Outposts.isOutpost(server, settlement.id())) {
+                continue;
+            }
             final UUID owner = settlement.owner().orElse(null);
             if (owner == null || !network.markPlayerGranted(owner)) {
                 continue;
