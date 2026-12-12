@@ -94,6 +94,33 @@ public final class NumismaticsIntegration {
         }
     }
 
+    // Takes `spurs` from a player: loose coins first and a bank card for the rest, the way
+    // MarketTransaction.buy takes a purchase (thee 1.72.0, #116). False, and nothing taken, when
+    // they cannot cover it or there is no Numismatics to hold coin in.
+    public static boolean charge(net.minecraft.server.level.ServerPlayer player, long spurs) {
+        if (spurs <= 0L) {
+            return true;
+        }
+        if (!isAvailable()) {
+            return false;
+        }
+        final long fromCard = Math.max(0L, spurs - CoinPurse.totalSpurs(player.getInventory()));
+        final java.util.UUID account = fromCard <= 0L ? null : payingAccount(player, fromCard);
+        if (fromCard > 0L && (account == null || !chargeAccount(account, fromCard))) {
+            return false;
+        }
+        if (!CoinPurse.withdraw(player.getInventory(), spurs - fromCard)) {
+            refundAccount(account, fromCard);
+            return false;
+        }
+        return true;
+    }
+
+    // The loose coin a player is carrying, in spurs. Zero without Numismatics.
+    public static long carried(net.minecraft.server.level.ServerPlayer player) {
+        return isAvailable() ? CoinPurse.totalSpurs(player.getInventory()) : 0L;
+    }
+
     // Pays a player in coins (thee 1.65.0, #113): into their inventory, made up into the fewest
     // coins with whatever they already carry, and anything that does not fit dropped at their
     // feet. False without Numismatics - there is no coin to pay in - and then nothing is paid.

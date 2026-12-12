@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PCP",
+    "SSS",
+    "SSS"
+  ],
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "C": { "item": "minecraft:compass" },
+    "S": { "item": "minecraft:stone_bricks" }
+  },
+  "result": {
+    "id": "thee:outpost",
+    "count": 1
+  }
+}

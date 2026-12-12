@@ -24,6 +24,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Selling a colony what it needs pays extra.** Sell a colony goods it is asking for itself, when you are not one of its own people, and you are paid about a fifth more than the colony spends.
 - **Fire cannot burn a colony.** Inside a colony's borders a fire goes out within a couple of seconds and burns nothing, wherever it was lit and whatever lit it. A fire on netherrack stays lit and does not spread.
 - **Boss arenas are far from spawn.** In newly explored land, Cataclysm's boss arenas no longer appear within 30,000 blocks of the middle of the world (3,750 in the Nether). Arenas already found stay where they are, and Cataclysm's small ruins still turn up anywhere.
+- **New colonies stand apart.** A Town Hall can no longer be founded within 512 blocks of another colony.
 
 
 ## 0.25.0 - 2026-12-10

@@ -234,11 +234,26 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // on claimed ground (settlement/Claims, mixin/FireBlockClaimMixin). True by default - it is one
     // of the things a claim is for - and here so it can be turned off with a /reload if it ever
     // gets in the way.
-    public record Claims(boolean fireproof) {
-        public static final Claims FALLBACK = new Claims(true);
+    //
+    // THE OUTPOST (thee 1.72.0, #116; outpost/Outposts), the user's rulings of 2026-12-12:
+    //   - outpost_radius_chunks: how far an outpost's claim reaches from the chunk its block is
+    //     in. 2 is a square of 5x5 chunks, 80 blocks across.
+    //   - outpost_spacing_blocks: an outpost may not be placed nearer than this to another
+    //     outpost or to a colony's borders.
+    //   - outpost_price_step: what each outpost costs to place, in spurs, for every outpost the
+    //     player already holds. The first is free; there is no cap. Nobody receives it.
+    public record Claims(boolean fireproof, int outpostRadiusChunks, int outpostSpacingBlocks,
+            long outpostPriceStep) {
+        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L);
 
         public static final Codec<Claims> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-                Codec.BOOL.optionalFieldOf("fireproof", FALLBACK.fireproof).forGetter(Claims::fireproof)
+                Codec.BOOL.optionalFieldOf("fireproof", FALLBACK.fireproof).forGetter(Claims::fireproof),
+                Codec.INT.optionalFieldOf("outpost_radius_chunks", FALLBACK.outpostRadiusChunks)
+                        .forGetter(Claims::outpostRadiusChunks),
+                Codec.INT.optionalFieldOf("outpost_spacing_blocks", FALLBACK.outpostSpacingBlocks)
+                        .forGetter(Claims::outpostSpacingBlocks),
+                Codec.LONG.optionalFieldOf("outpost_price_step", FALLBACK.outpostPriceStep)
+                        .forGetter(Claims::outpostPriceStep)
         ).apply(instance, Claims::new));
     }
 

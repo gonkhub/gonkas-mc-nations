@@ -5,6 +5,7 @@
   "thee.configuration.section.thee.common.toml": "the E Configs",
   "thee.configuration.section.thee.common.toml.title": "the E Configs",
   "block.thee.mechanical_broker": "Mechanical Broker",
+  "block.thee.outpost": "Outpost",
   "thee.broker.mode.sell": "Sell",
   "thee.broker.mode.buy": "Buy",
   "thee.broker.no_filter": "no filter set",

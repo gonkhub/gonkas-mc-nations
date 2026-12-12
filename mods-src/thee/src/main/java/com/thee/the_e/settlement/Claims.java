@@ -13,8 +13,8 @@ import net.minecraft.world.level.Level;
 
 // "Is this block on claimed ground?" (thee 1.67.0, gonkhub/gonkas-mc-nations#110)
 //
-// ONE PLACE TO ASK, because the answer is about to have more than one source. Today a claim is a
-// Minecolonies colony's chunks. Anything else that ever claims ground has to be added HERE, so
+// ONE PLACE TO ASK, because the answer has more than one source: a Minecolonies colony's chunks,
+// and since 1.72.0 an outpost's. Anything else that ever claims ground has to be added HERE, so
 // that whatever a claim stops, it stops for every kind of claim at once - a protection written
 // against colonies alone would guard a build from hands and not from fire the day a second kind
 // of claim exists.
@@ -44,6 +44,11 @@ public final class Claims {
         }
         final Predicate<BlockPos> forced = testCover;
         if (forced != null && forced.test(pos)) {
+            return true;
+        }
+        // An outpost's claim (1.72.0, #116) is save data, so it answers for any chunk; a colony's
+        // is asked of Minecolonies and only of a loaded one.
+        if (com.thee.the_e.outpost.OutpostData.get(server.getServer()).covering(server.dimension(), pos) != null) {
             return true;
         }
         return ColonyIntegration.colonyAt(server.getServer(), server.dimension(), pos) != null;

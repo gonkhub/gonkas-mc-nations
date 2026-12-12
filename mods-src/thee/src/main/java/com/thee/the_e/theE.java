@@ -185,6 +185,11 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.caravan.presence.CaravanPorters::registerAttributes);
 
         MechanicalBrokers.init();
+        // The outpost: a block that claims the ground round it (#116).
+        com.thee.the_e.outpost.Outposts.init();
+        modEventBus.addListener(com.thee.the_e.outpost.Outposts::addToCreativeTab);
+        com.thee.the_e.outpost.OutpostProtection.register();
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.outpost.OutpostCommand::register);
         BrokerMenus.init();
         BrokerMenus.MENUS.register(modEventBus);
         modEventBus.addListener(MechanicalBrokers::registerStressValues);

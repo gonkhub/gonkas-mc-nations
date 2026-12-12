@@ -3,6 +3,7 @@
   "values": [
     "thee:inert_cobblestone",
     "thee:inert_stone",
-    "thee:mechanical_broker"
+    "thee:mechanical_broker",
+    "thee:outpost"
   ]
 }

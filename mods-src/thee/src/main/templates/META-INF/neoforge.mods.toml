@@ -28,9 +28,11 @@ brain between them.
 # village_production/profiles.json) so it can be /reload-ed on a running server. The
 # NeoForge config spec in com.thee.the_e.Config is deliberately empty.
 
-# TWO mixin configs. The second, thee.mixins.json, patches vanilla's fire so it cannot burn
-# claimed ground (FireBlockClaimMixin, #110) and is REQUIRED: the class is always there, and a
-# failed injection should stop the game rather than leave claims that burn.
+# THREE mixin configs. thee.mixins.json patches vanilla's fire so it cannot burn claimed ground
+# (FireBlockClaimMixin, #110) and is REQUIRED: the class is always there, and a failed injection
+# should stop the game rather than leave claims that burn. thee.colony.mixins.json asks the
+# spacing rule of a colony being founded (ColonySpacingMixin, #116) and is optional, since it
+# patches Minecolonies.
 #
 # The first is deliberately optional: required=false with
 # defaultRequire=0, so a pack without Structurize (every pack before the nations one, and
@@ -46,6 +48,9 @@ config="thee.structurize.mixins.json"
 
 [[mixins]]
 config="thee.mixins.json"
+
+[[mixins]]
+config="thee.colony.mixins.json"
 
 [[dependencies.${mod_id}]]
     modId="neoforge"
