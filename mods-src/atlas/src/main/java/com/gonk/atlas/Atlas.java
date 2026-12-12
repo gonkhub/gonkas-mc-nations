@@ -101,6 +101,9 @@ public final class Atlas {
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onPlayerTick);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onPortalLit);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Discovery::onChangedDimension);
+        // Names and discoverers on the web map (#120); does nothing without BlueMap.
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.WebMap::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.WebMap::onServerTick);
         // Discovery advancements (#106).
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Explorer::onLogin);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Explorer::onLogout);

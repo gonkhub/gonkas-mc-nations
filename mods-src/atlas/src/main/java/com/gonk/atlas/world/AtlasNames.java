@@ -164,6 +164,24 @@ public final class AtlasNames extends SavedData {
 
     // ---- finders -------------------------------------------------------------------------
 
+    // Every finder, by the same keys the names use: for the web map (#120), which labels exactly
+    // the places somebody has found.
+    public Map<String, Finder> continentFinders() {
+        return Collections.unmodifiableMap(continentFinders);
+    }
+
+    public Map<String, Finder> regionFinders() {
+        return Collections.unmodifiableMap(regionFinders);
+    }
+
+    public Map<String, Finder> seaFinders() {
+        return Collections.unmodifiableMap(seaFinders);
+    }
+
+    public Map<String, Finder> seaRegionFinders() {
+        return Collections.unmodifiableMap(seaRegionFinders);
+    }
+
     public Finder continentFinder(int i, int j) {
         return continentFinders.get(continentKey(i, j));
     }

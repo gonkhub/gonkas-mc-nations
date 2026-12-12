@@ -85,6 +85,11 @@ tasks.register("unpackPackLibs", Sync) {
         include "META-INF/jarjar/Registrate-MC1.21-1.3.0+67.jar"
         eachFile { it.path = it.name }
     }
+    // BlueMap's marker API takes flow-math vectors, which it ships as a nested jar (#120).
+    from(zipTree("${nations_mods_dir}/bluemap-5.7-neoforge.jar")) {
+        include "META-INF/jarjar/flow-math-1.0.4-SNAPSHOT.jar"
+        eachFile { it.path = it.name }
+    }
     // Sable's pose and sub-level interfaces live in its nested companion jar (#59, trawl net).
     from(zipTree("${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar")) {
         include "META-INF/jarjar/sable-companion-common-1.21.1-1.6.0.jar"
@@ -125,6 +130,12 @@ var plantMods = files(
 
 dependencies {
     compileOnly xaero
+    // The web map's names and discoverers (#120). BlueMap carries its public API inside the mod
+    // jar. Guarded by ModList.isLoaded and kept in one class (server/AtlasBlueMap), so a server
+    // with no web map loads Atlas as before.
+    compileOnly files("${nations_mods_dir}/bluemap-5.7-neoforge.jar")
+    compileOnly files(layout.buildDirectory.file("packlibs/flow-math-1.0.4-SNAPSHOT.jar"))
+            .builtBy("unpackPackLibs")
     // The biome layout lock compiles against TerraBlender's API; at runtime it only engages when
     // TerraBlender is installed (see ClimateParameterListMixin).
     compileOnly files(packJar(nations_mods_dir, "TerraBlender-neoforge-1.21.1-*.jar"))

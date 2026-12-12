@@ -126,6 +126,7 @@ public final class Renames {
             }
         }
         AtlasNetwork.pushToAll(changed);
+        WebMap.changed();
         return info;
     }
 
@@ -187,6 +188,7 @@ public final class Renames {
             }
         }
         AtlasNetwork.pushToAll(changed);
+        WebMap.changed();
         return changed.get(0);
     }
 
