@@ -220,6 +220,14 @@ final class MayorScenario {
                     + record.mayor().spentOn(com.thee.the_e.mayor.MayorBudget.day(server)));
             report.check("the owner's own orders are never held to it (Q5)", !com.thee.the_e.mayor.MayorBudget.ownerOrders(
                     () -> com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 5000L)), "");
+            // Selling (Q7): a puppet colony keeps two stacks, and sells its fisherman's catch too.
+            report.check("a puppet colony keeps less back, and sells fish",
+                    com.thee.the_e.colony.station.StationService.autoReserve(true) == 128
+                            && com.thee.the_e.colony.station.StationService.autoReserve(false) == 256
+                            && com.thee.the_e.colony.station.StationService.autoExportable(net.minecraft.world.item.Items.COD, true)
+                            && !com.thee.the_e.colony.station.StationService.autoExportable(net.minecraft.world.item.Items.COD, false)
+                            && com.thee.the_e.colony.station.StationService.autoExportable(net.minecraft.world.item.Items.COBBLESTONE, false),
+                    "");
             Mayor.setPuppet(server, mayor, ref, false);
             report.check("switched off, nothing is capped", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 5000L), "");
             Mayor.setPuppet(server, mayor, ref, true);

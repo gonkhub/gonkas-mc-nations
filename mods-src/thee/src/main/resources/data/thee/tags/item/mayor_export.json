@@ -1,0 +1,14 @@
+{
+  "_comment": "What a colony the puppet mayor runs (#121) offers for export on its own, beside thee:auto_export: its fisherman's catch. See StationService.MAYOR_EXPORT.",
+  "replace": false,
+  "values": [
+    {
+      "id": "#c:foods/raw_fish",
+      "required": false
+    },
+    "minecraft:cod",
+    "minecraft:salmon",
+    "minecraft:tropical_fish",
+    "minecraft:pufferfish"
+  ]
+}

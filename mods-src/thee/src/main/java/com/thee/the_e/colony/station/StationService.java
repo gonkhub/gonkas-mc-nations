@@ -98,6 +98,24 @@ public final class StationService {
             net.minecraft.core.registries.Registries.ITEM,
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(theE.MODID, "auto_export"));
 
+    // A COLONY THE PUPPET MAYOR RUNS (#121, ruled Q7: "yes" to export quotas so an unclaimed colony
+    // earns) sells harder: it keeps two stacks of each rather than AUTO_RESERVE, and its
+    // fisherman's catch (`thee:mayor_export`) is on offer too. Its bank is fed only by what it sells.
+    private static final int MAYOR_RESERVE = 128;
+    private static final net.minecraft.tags.TagKey<Item> MAYOR_EXPORT = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ITEM,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(theE.MODID, "mayor_export"));
+
+    // What a station keeps back of an item before it offers the rest.
+    public static int autoReserve(boolean mayor) {
+        return mayor ? MAYOR_RESERVE : AUTO_RESERVE;
+    }
+
+    // Is `item` offered for export on its own?
+    public static boolean autoExportable(Item item, boolean mayor) {
+        return item.builtInRegistryHolder().is(AUTO_EXPORT) || (mayor && item.builtInRegistryHolder().is(MAYOR_EXPORT));
+    }
+
     private StationService() {
     }
 
@@ -301,13 +319,16 @@ public final class StationService {
         final Settlement settlement = ledger.settlementId().map(data::byId).orElse(null);
         final List<com.thee.the_e.colony.ColonyIntegration.Want> wants = settlement == null || server == null
                 ? List.of() : com.thee.the_e.colony.ColonyDemand.wants(server, settlement);
+        final boolean mayor = settlement != null && com.thee.the_e.mayor.Mayor.runs(
+                new com.thee.the_e.colony.ColonyIntegration.ColonyRef(ledger.colonyId(), ledger.dimension()), settlement);
+        final int reserve = autoReserve(mayor);
 
         // Biggest surplus first, so when the station's share of room runs out it is the goods the
         // colony has most of that are on offer.
         final List<Map.Entry<Item, Integer>> candidates = new ArrayList<>();
         for (Map.Entry<Item, Integer> entry : held.entrySet()) {
             final Item item = entry.getKey();
-            if (entry.getValue() <= AUTO_RESERVE || !item.builtInRegistryHolder().is(AUTO_EXPORT)) {
+            if (entry.getValue() <= reserve || !autoExportable(item, mayor)) {
                 continue;
             }
             boolean wanted = false;
@@ -318,7 +339,7 @@ public final class StationService {
                 }
             }
             if (!wanted) {
-                candidates.add(Map.entry(item, entry.getValue() - AUTO_RESERVE));
+                candidates.add(Map.entry(item, entry.getValue() - reserve));
             }
         }
         candidates.sort(Map.Entry.<Item, Integer>comparingByValue().reversed());
