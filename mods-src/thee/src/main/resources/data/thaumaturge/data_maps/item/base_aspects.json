@@ -1,0 +1,13 @@
+{
+  "neoforge:conditions": [
+    { "type": "neoforge:mod_loaded", "modid": "thaumaturge" }
+  ],
+  "values": {
+    "thee:sculk_crystal": [
+      { "aspect": "thaumaturge:sensus", "amount": 20 },
+      { "aspect": "thaumaturge:alienis", "amount": 10 },
+      { "aspect": "thaumaturge:tenebrae", "amount": 10 },
+      { "aspect": "thaumaturge:praecantatio", "amount": 10 }
+    ]
+  }
+}
