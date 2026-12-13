@@ -167,7 +167,12 @@ final class StandingVillageScenario {
 
     // Puts a village down with the vanilla command and returns its sleeping huts, or null when
     // none of the sites tried gave one with a town hall.
-    private static Map<BlockPos, ColonyIntegration.Dormant> place(CommandSourceStack source, ServerLevel level) {
+    static Map<BlockPos, ColonyIntegration.Dormant> place(CommandSourceStack source, ServerLevel level) {
+        return place(source, level, SITES);
+    }
+
+    // The same, trying `sites` (block offsets from spawn), so two scenarios do not build on one spot.
+    static Map<BlockPos, ColonyIntegration.Dormant> place(CommandSourceStack source, ServerLevel level, int[][] sites) {
         final var structure = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE)
                 .getHolder(net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.STRUCTURE,
                         net.minecraft.resources.ResourceLocation.parse(STRUCTURE))).orElse(null);
@@ -176,7 +181,7 @@ final class StandingVillageScenario {
         }
         final BlockPos spawn = level.getSharedSpawnPos();
         int tries = 0;
-        for (int[] site : SITES) {
+        for (int[] site : sites) {
             final ChunkPos middle = new ChunkPos(new BlockPos(spawn.getX() + site[0], 0, spawn.getZ() + site[1]));
             if (!land(level, middle)) {
                 continue;

@@ -1,0 +1,267 @@
+package com.thee.the_e.mayor;
+
+import java.util.function.Predicate;
+
+import org.jetbrains.annotations.Nullable;
+
+import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.thee.the_e.colony.ColonyIntegration;
+import com.thee.the_e.settlement.Settlement;
+import com.thee.the_e.settlement.SettlementData;
+import com.thee.the_e.theE;
+
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+// THE PUPPET MAYOR (thee 1.72.0, gonkhub/gonkas-mc-nations#121). A colony that runs itself: a
+// colony nobody owns always, an owned one when its owner switches it on. Designed in
+// docs/PUPPET-MAYOR.md; the rulings it rests on are in its section 0.
+//
+// It never does Minecolonies' job. Builders, couriers, crafters and the request system do the
+// work, exactly as for a player. The mayor only does what a player does with their hands: click
+// "build/upgrade", place a hut, teach a recipe, start a research. And only ONE project at a
+// time, counted from the colony's own work orders, the owner's included.
+//
+// WHEN IT THINKS: every THINK_TICKS (half a pass after the colony reconcile), for each colony it runs, and only while a real player has
+// the colony loaded (ColonyIntegration.mayorPresent). Each think does at most one thing.
+//
+// NAMES NO MINECOLONIES TYPE; everything goes through ColonyIntegration.
+public final class Mayor {
+
+    public static final long THINK_TICKS = 200L;
+    // A building that failed (the work order vanished without the level rising, or Minecolonies
+    // refused the request) is left for a game day.
+    public static final long COOL_DOWN_TICKS = 24000L;
+    public static final long DEFAULT_BUDGET = 2500L;
+
+    // The rig has no players; a scenario stands in for one here. Null in play.
+    @Nullable
+    private static Predicate<ColonyIntegration.ColonyRef> presenceOverride;
+
+    private Mayor() {
+    }
+
+    public static void setPresenceOverride(@Nullable Predicate<ColonyIntegration.ColonyRef> override) {
+        presenceOverride = override;
+    }
+
+    // Does the mayor run this colony? Always for one nobody owns; for an owned one, when the
+    // owner switched it on.
+    public static boolean runs(ColonyIntegration.ColonyRef ref, Settlement record) {
+        return ColonyIntegration.isUnowned(ref) || (ColonyIntegration.ownerOf(ref) != null && record.mayor().enabled());
+    }
+
+    public static long budget(Settlement record) {
+        final long set = record.mayor().budgetSetting();
+        return set >= 0L ? set : DEFAULT_BUDGET;
+    }
+
+    public static void tick(MinecraftServer server) {
+        if (!ColonyIntegration.isAvailable() || server.overworld().getGameTime() % THINK_TICKS != THINK_TICKS / 2L) {
+            return;
+        }
+        final SettlementData data = SettlementData.get(server);
+        for (ColonyIntegration.ColonyRef ref : ColonyIntegration.allColonies()) {
+            final Settlement record = data.byId(SettlementData.idForColony(ref));
+            if (record == null || !runs(ref, record) || !present(ref)) {
+                continue;
+            }
+            try {
+                think(server, ref, record);
+            } catch (RuntimeException failed) {
+                // One colony's surprise must not stop the others, or the server tick.
+                theE.LOGGER.warn("[{}] the mayor of colony {} failed to think", theE.MODID, ref.id(), failed);
+            }
+        }
+    }
+
+    private static boolean present(ColonyIntegration.ColonyRef ref) {
+        return presenceOverride != null ? presenceOverride.test(ref) : ColonyIntegration.mayorPresent(ref);
+    }
+
+    // One think: at most one world-changing action. Returns what it decided, for the log and tests.
+    public static MayorPlan.Step think(MinecraftServer server, ColonyIntegration.ColonyRef ref, Settlement record) {
+        final MayorState state = record.mayor();
+        final long now = server.overworld().getGameTime();
+        final MayorPlan.Census census = ColonyIntegration.mayorCensus(ref);
+        if (census == null) {
+            return new MayorPlan.Waiting("no town hall");
+        }
+        state.expire(now);
+        settleStarted(ref, record, census, now);
+
+        final MayorPlan.Step step = MayorPlan.next(census, key -> state.isBlocked(key, now));
+        if (step instanceof MayorPlan.Upgrade upgrade) {
+            if (ColonyIntegration.mayorRequestUpgrade(ref, upgrade.hut().pos())) {
+                state.setStarted(new MayorState.Project(upgrade.hut().type(), upgrade.hut().pos(), upgrade.target(), now));
+                theE.LOGGER.info("[{}] the mayor of colony {}: {}", theE.MODID, ref.id(), upgrade.describe());
+            } else {
+                state.block(MayorPlan.hutKey(upgrade.hut()), now + COOL_DOWN_TICKS);
+                theE.LOGGER.info("[{}] the mayor of colony {} could not {}; trying it again in a day", theE.MODID,
+                        ref.id(), upgrade.describe());
+            }
+            record.markMayorDirty();
+        } else if (step instanceof MayorPlan.Build build) {
+            // Placing a new hut is the next slice (site search, hut item, placement). Until it
+            // lands the type cools down so the rest of the list goes ahead.
+            state.block(MayorPlan.buildKey(build.type()), now + COOL_DOWN_TICKS);
+            record.markMayorDirty();
+        }
+        return step;
+    }
+
+    // The last project the mayor asked for: finished, still going, or gone without finishing.
+    private static void settleStarted(ColonyIntegration.ColonyRef ref, Settlement record, MayorPlan.Census census,
+            long now) {
+        final MayorState state = record.mayor();
+        final MayorState.Project started = state.started();
+        if (started == null || census.project() != null) {
+            return;
+        }
+        final int level = ColonyIntegration.buildingLevelAt(ref, started.pos());
+        if (level < started.target()) {
+            // Cancelled by the owner, or the building is gone: leave it for a day.
+            state.block(started.type() + "@" + started.pos().toShortString(), now + COOL_DOWN_TICKS);
+            theE.LOGGER.info("[{}] the mayor of colony {}: {} at {} stopped short of level {}", theE.MODID, ref.id(),
+                    started.type(), started.pos().toShortString(), started.target());
+        }
+        state.setStarted(null);
+        record.markMayorDirty();
+    }
+
+    // ---- commands -----------------------------------------------------------------------------
+    //
+    // /mayor puppet on|off, /mayor budget <spurs>, /mayor status. Standing in the colony. Switching
+    // and the budget are the OWNER's alone: officers could otherwise spend the bank.
+
+    public static void register(final RegisterCommandsEvent event) {
+        event.getDispatcher().register(Commands.literal("mayor")
+                .then(Commands.literal("puppet")
+                        .then(Commands.literal("on").executes(context -> puppet(context, true)))
+                        .then(Commands.literal("off").executes(context -> puppet(context, false))))
+                .then(Commands.literal("budget")
+                        .then(Commands.argument("spurs", LongArgumentType.longArg(0L))
+                                .executes(context -> budget(context, LongArgumentType.getLong(context, "spurs")))))
+                .then(Commands.literal("status").executes(Mayor::status)));
+    }
+
+    public enum Change {
+        OK,
+        NOT_IN_A_COLONY,
+        // A colony nobody owns always runs itself; there is nobody to switch it.
+        NO_OWNER,
+        NOT_THE_OWNER
+    }
+
+    public static Change setPuppet(MinecraftServer server, ServerPlayer player,
+            @Nullable ColonyIntegration.ColonyRef ref, boolean on) {
+        final Settlement record = ownersRecord(server, player, ref);
+        final Change refused = refusal(player, ref, record);
+        if (refused != null) {
+            return refused;
+        }
+        record.mayor().setEnabled(on);
+        record.markMayorDirty();
+        return Change.OK;
+    }
+
+    public static Change setBudget(MinecraftServer server, ServerPlayer player,
+            @Nullable ColonyIntegration.ColonyRef ref, long spurs) {
+        final Settlement record = ownersRecord(server, player, ref);
+        final Change refused = refusal(player, ref, record);
+        if (refused != null) {
+            return refused;
+        }
+        record.mayor().setBudget(spurs);
+        record.markMayorDirty();
+        return Change.OK;
+    }
+
+    @Nullable
+    private static Settlement ownersRecord(MinecraftServer server, ServerPlayer player,
+            @Nullable ColonyIntegration.ColonyRef ref) {
+        return ref == null ? null : SettlementData.get(server).byId(SettlementData.idForColony(ref));
+    }
+
+    @Nullable
+    private static Change refusal(ServerPlayer player, @Nullable ColonyIntegration.ColonyRef ref,
+            @Nullable Settlement record) {
+        if (ref == null || record == null) {
+            return Change.NOT_IN_A_COLONY;
+        }
+        if (ColonyIntegration.isUnowned(ref)) {
+            return Change.NO_OWNER;
+        }
+        if (!player.getUUID().equals(ColonyIntegration.ownerOf(ref))) {
+            return Change.NOT_THE_OWNER;
+        }
+        return null;
+    }
+
+    @Nullable
+    private static ColonyIntegration.ColonyRef here(CommandSourceStack source, ServerPlayer player) {
+        return ColonyIntegration.colonyAt(source.getServer(), player.serverLevel().dimension(), player.blockPosition());
+    }
+
+    private static int puppet(CommandContext<CommandSourceStack> context, boolean on) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final ServerPlayer player = source.getPlayerOrException();
+        final Change change = setPuppet(source.getServer(), player, here(source, player), on);
+        if (change == Change.OK) {
+            source.sendSuccess(() -> Component.literal(on
+                    ? "The colony runs itself now, one project at a time, within its daily budget"
+                    : "You run the colony yourself again"), false);
+            return 1;
+        }
+        source.sendFailure(Component.literal(explain(change)));
+        return 0;
+    }
+
+    private static int budget(CommandContext<CommandSourceStack> context, long spurs) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final ServerPlayer player = source.getPlayerOrException();
+        final Change change = setBudget(source.getServer(), player, here(source, player), spurs);
+        if (change == Change.OK) {
+            source.sendSuccess(() -> Component.literal("The mayor may spend " + spurs + " spurs a day"), false);
+            return 1;
+        }
+        source.sendFailure(Component.literal(explain(change)));
+        return 0;
+    }
+
+    private static int status(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final ServerPlayer player = source.getPlayerOrException();
+        final ColonyIntegration.ColonyRef ref = here(source, player);
+        final Settlement record = ownersRecord(source.getServer(), player, ref);
+        if (ref == null || record == null) {
+            source.sendFailure(Component.literal(explain(Change.NOT_IN_A_COLONY)));
+            return 0;
+        }
+        final boolean runs = runs(ref, record);
+        final long day = source.getServer().overworld().getGameTime() / 24000L;
+        final MayorPlan.Census census = ColonyIntegration.mayorCensus(ref);
+        final String next = census == null ? "no town hall"
+                : MayorPlan.next(census, key -> record.mayor().isBlocked(key, source.getServer().overworld().getGameTime()))
+                        .describe();
+        source.sendSuccess(() -> Component.literal((runs ? "Puppet mayor: on" : "Puppet mayor: off")
+                + ". Budget " + budget(record) + " spurs a day, " + record.mayor().spentOn(day) + " spent today. "
+                + (runs ? "Next: " + next : "")), false);
+        return 1;
+    }
+
+    private static String explain(Change change) {
+        return switch (change) {
+            case NOT_IN_A_COLONY -> "Stand inside your colony";
+            case NO_OWNER -> "This colony has no mayor, so it runs itself. Volunteer to run it";
+            case NOT_THE_OWNER -> "Only the colony's owner can change its mayor";
+            default -> "";
+        };
+    }
+}

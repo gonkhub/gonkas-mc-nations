@@ -575,4 +575,33 @@ public final class ColonyIntegration {
 
     public record ColonyRef(int id, ResourceKey<Level> dimension) {
     }
+
+    // ---- the puppet mayor (#121); see colony/MayorBridge -----------------------------------
+
+    // Is a real player in this colony now? False without Minecolonies.
+    public static boolean mayorPresent(@Nullable ColonyRef ref) {
+        return ref != null && isAvailable() && MayorBridge.present(ref);
+    }
+
+    // What the mayor reads before it decides, or null (no colony, no town hall).
+    @Nullable
+    public static com.thee.the_e.mayor.MayorPlan.Census mayorCensus(@Nullable ColonyRef ref) {
+        return ref == null || !isAvailable() ? null : MayorBridge.census(ref);
+    }
+
+    // The build or upgrade under way in the colony, described, or null.
+    @Nullable
+    public static String mayorProject(@Nullable ColonyRef ref) {
+        return ref == null || !isAvailable() ? null : MayorBridge.project(ref);
+    }
+
+    // Asks for the building at `pos` to go up a level. True when a work order for it exists.
+    public static boolean mayorRequestUpgrade(@Nullable ColonyRef ref, BlockPos pos) {
+        return ref != null && isAvailable() && MayorBridge.requestUpgrade(ref, pos);
+    }
+
+    // RIG ONLY: a work order with no checks, standing in for an owner's (see MayorBridge).
+    public static boolean addWorkOrderForTest(@Nullable ColonyRef ref, BlockPos pos) {
+        return ref != null && isAvailable() && MayorBridge.addWorkOrderForTest(ref, pos);
+    }
 }

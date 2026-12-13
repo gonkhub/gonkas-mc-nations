@@ -205,6 +205,7 @@ public class theE {
         com.thee.the_e.settlement.ClaimBorders.register();
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.outpost.OutpostCommand::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.settlement.StandingColonies::register);
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.mayor.Mayor::register);
         BrokerMenus.init();
         BrokerMenus.MENUS.register(modEventBus);
         modEventBus.addListener(MechanicalBrokers::registerStressValues);
@@ -258,6 +259,8 @@ public class theE {
             }
             // Wakes a generated village a player has come near, once a second (#121).
             com.thee.the_e.settlement.StandingColonies.tick(event.getServer());
+            // The puppet mayor thinks, every ten seconds, in colonies a player is in (#121).
+            com.thee.the_e.mayor.Mayor.tick(event.getServer());
             CaravanService.tick(event.getServer());
             // Caravan horses whose return leg reached an unloaded Stable walk in once it loads (#7).
             com.thee.the_e.caravan.Mounts.tick(event.getServer());

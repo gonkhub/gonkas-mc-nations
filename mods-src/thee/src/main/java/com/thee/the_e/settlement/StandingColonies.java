@@ -95,6 +95,9 @@ public final class StandingColonies {
                 : ledger.settlementId().map(data::byId).orElse(data.byId(SettlementData.idForColony(ref)));
         if (record != null) {
             record.setOwner(player.getUUID());
+            // The puppet mayor goes off and the volunteer is the mayor (ruled 2026-12-13, Q10).
+            // They may switch it back on from the Town Hall.
+            record.mayor().handOver();
             data.setDirty();
         }
         theE.LOGGER.info("[{}] {} volunteered as mayor of {} (colony {})", theE.MODID,

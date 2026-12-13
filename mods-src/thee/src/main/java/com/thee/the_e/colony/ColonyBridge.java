@@ -1316,7 +1316,7 @@ final class ColonyBridge {
     }
 
     @Nullable
-    private static IColony byId(ColonyIntegration.ColonyRef ref) {
+    static IColony byId(ColonyIntegration.ColonyRef ref) {
         return IMinecoloniesAPI.getInstance().getColonyManager()
                 .getColonyByDimension(ref.id(), ref.dimension());
     }

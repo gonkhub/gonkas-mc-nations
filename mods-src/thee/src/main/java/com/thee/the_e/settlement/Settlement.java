@@ -70,7 +70,10 @@ public class Settlement {
             BlockPos.CODEC.optionalFieldOf("tradingHall").forGetter(Settlement::tradingHall),
             Codec.LONG.optionalFieldOf("treasury", 0L).forGetter(Settlement::treasury),
             Vitality.CODEC.optionalFieldOf("vitality", Vitality.FRESH).forGetter(Settlement::vitality),
-            Extras.CODEC.optionalFieldOf("extras", Extras.EMPTY).forGetter(Settlement::extras)
+            Extras.CODEC.optionalFieldOf("extras", Extras.EMPTY).forGetter(Settlement::extras),
+            // The puppet mayor's state (#121). Flat rather than in Extras: there is room (15 of 16).
+            com.thee.the_e.mayor.MayorState.CODEC.optionalFieldOf("mayor")
+                    .forGetter(settlement -> Optional.of(settlement.mayor))
     ).apply(instance, Settlement::new));
 
     // The decaying measures of how a settlement is DOING, as opposed to what it holds.
@@ -310,6 +313,9 @@ public class Settlement {
     // Denominator for the board's share-of-contribution figure. See the Extras codec note.
     private long contributionTotal;
 
+    // The puppet mayor's own state (#121). Never null.
+    private final com.thee.the_e.mayor.MayorState mayor;
+
     // Set when this settlement is added to (or loaded into) a store; null while detached.
     @Nullable
     private SettlementData parent;
@@ -320,6 +326,17 @@ public class Settlement {
             Map<Item, Double> tradePressure, long pressureUpdatedTick, Optional<BlockPos> tradingHall,
             long treasury, Vitality vitality,
             Extras extras) {
+        this(id, name, dimension, center, owner, legacyInventory, legacyFreshness, lastMaintainedTick,
+                tradePressure, pressureUpdatedTick, tradingHall, treasury, vitality, extras, Optional.empty());
+    }
+
+    private Settlement(UUID id, String name, ResourceKey<Level> dimension, BlockPos center,
+            Optional<UUID> owner, Map<Item, Integer> legacyInventory, Map<Item, Long> legacyFreshness,
+            long lastMaintainedTick,
+            Map<Item, Double> tradePressure, long pressureUpdatedTick, Optional<BlockPos> tradingHall,
+            long treasury, Vitality vitality,
+            Extras extras, Optional<com.thee.the_e.mayor.MayorState> mayor) {
+        this.mayor = mayor.orElseGet(com.thee.the_e.mayor.MayorState::new);
         this.legacyFreshness.putAll(legacyFreshness);
         this.tradeActivity = vitality.tradeActivity();
         this.activityUpdatedTick = vitality.activityUpdatedTick();
@@ -349,6 +366,15 @@ public class Settlement {
                 this.tradePressure.put(item, deviation);
             }
         });
+    }
+
+    // The puppet mayor's state. Changes to it are saved by calling markMayorDirty.
+    public com.thee.the_e.mayor.MayorState mayor() {
+        return mayor;
+    }
+
+    public void markMayorDirty() {
+        markDirty();
     }
 
     void attach(SettlementData parent) {
