@@ -191,6 +191,9 @@ public class theE {
         // The outpost: a block that claims the ground round it (#116).
         com.thee.the_e.outpost.Outposts.init();
         modEventBus.addListener(com.thee.the_e.outpost.Outposts::addToCreativeTab);
+        // What a dead city leaves in the ground when its sculk goes back (#118).
+        com.thee.the_e.sculk.SculkDeposits.init();
+        modEventBus.addListener(com.thee.the_e.sculk.SculkDeposits::addToCreativeTab);
         com.thee.the_e.outpost.OutpostProtection.register();
         // What reaches into either kind of claim from outside it (#110).
         com.thee.the_e.settlement.ClaimBorders.register();

@@ -53,6 +53,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 // stone otherwise. Veins, catalysts, sensors and shriekers go. A hillside comes back looking like
 // a hillside; it does not come back block for block, and a sculk farm built in the open inside a
 // dead city's old reach is taken with the rest - build those on claimed ground.
+//
+// AND IT LEAVES DEPOSITS (thee 1.72.0): about one sculk block in `sculk_terrain.deposit_one_in`
+// comes back as a Sculk Deposit, the Sculk's reward material. See SculkDeposits.
 public final class SculkRecession {
 
     // How far below the top of a column sculk counts as the Sculk's doing.
@@ -177,7 +180,11 @@ public final class SculkRecession {
                     if (!sculk(state) || Claims.covers(level, at)) {
                         continue;
                     }
-                    level.setBlock(at, restored(level, at, state), Block.UPDATE_CLIENTS);
+                    // What a dead city leaves to dig up (#118): the same sculk always leaves the
+                    // same deposits, so putting a chunk right twice cannot leave twice as many.
+                    final BlockState back = state.is(Blocks.SCULK) && SculkDeposits.at(level.getSeed(), at)
+                            ? SculkDeposits.BLOCK.get().defaultBlockState() : restored(level, at, state);
+                    level.setBlock(at, back, Block.UPDATE_CLIENTS);
                     changed++;
                 }
             }
@@ -207,7 +214,11 @@ public final class SculkRecession {
         }
         if (below.is(BlockTags.DIRT) || below.is(Blocks.SCULK)) {
             final BlockState above = level.getBlockState(at.above());
-            final boolean open = level.canSeeSky(at.above()) && (above.isAir() || sculk(above) || above.canBeReplaced());
+            // Open to the sky read off the heightmap, never the light: sky light lags a block
+            // change, so a vein taken off this block a moment ago still shades it, and sculk that
+            // had one came back as dirt. The heightmap moves with the block.
+            final boolean open = at.getY() + 1 >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at.getX(), at.getZ())
+                    && (above.isAir() || sculk(above) || above.canBeReplaced());
             return open ? Blocks.GRASS_BLOCK.defaultBlockState() : Blocks.DIRT.defaultBlockState();
         }
         return at.getY() < 0 ? Blocks.DEEPSLATE.defaultBlockState() : Blocks.STONE.defaultBlockState();

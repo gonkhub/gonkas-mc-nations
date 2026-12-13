@@ -6,6 +6,8 @@
   "thee.configuration.section.thee.common.toml.title": "the E Configs",
   "block.thee.mechanical_broker": "Mechanical Broker",
   "block.thee.outpost": "Outpost",
+  "block.thee.sculk_deposit": "Sculk Deposit",
+  "item.thee.sculk_crystal": "Sculk Crystal",
   "thee.broker.mode.sell": "Sell",
   "thee.broker.mode.buy": "Buy",
   "thee.broker.no_filter": "no filter set",

@@ -361,6 +361,9 @@
     "minecraft:diamond": {
       "base": 900
     },
+    "thee:sculk_crystal": {
+      "base": 1500
+    },
     "minecraft:emerald": {
       "base": 140
     },

@@ -236,9 +236,38 @@ final class SculkRoutesScenario {
         // Twenty blocks under the real ground of its own column, where the band does not reach.
         final BlockPos deep = new BlockPos(x + 4, level.getHeight(
                 net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x + 4, z) - 20, z);
+        // Sculk the deposit rule (#118) picks out, and sculk it passes over, at the same height in
+        // the same chunk, away from the row above. Found by asking the rule, so the test does not
+        // depend on the world's seed.
+        final List<BlockPos> picked = new java.util.ArrayList<>();
+        final List<BlockPos> passed = new java.util.ArrayList<>();
+        for (int dx = chunk.getMinBlockX(); dx <= chunk.getMaxBlockX(); dx++) {
+            for (int dz = chunk.getMinBlockZ(); dz <= chunk.getMaxBlockZ(); dz++) {
+                if (Math.abs(dz - z) <= 1 || picked.size() == 2 && passed.size() == 3) {
+                    continue;
+                }
+                final BlockPos at = new BlockPos(dx, y + 1, dz);
+                final boolean leaves = com.thee.the_e.sculk.SculkDeposits.at(level.getSeed(), at);
+                if (leaves && picked.size() < 2) {
+                    picked.add(at);
+                } else if (!leaves && passed.size() < 3) {
+                    passed.add(at);
+                }
+            }
+        }
         final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> before = new java.util.LinkedHashMap<>();
-        for (BlockPos pos : List.of(dirt, turned, vein, catalyst.below(), catalyst, deep)) {
-            before.put(pos, level.getBlockState(pos));
+        final List<BlockPos> touched = new java.util.ArrayList<>(List.of(dirt, turned, vein, catalyst.below(), catalyst, deep));
+        for (BlockPos pos : picked) {
+            touched.add(pos);
+            touched.add(pos.below());
+        }
+        for (BlockPos pos : passed) {
+            touched.add(pos);
+            touched.add(pos.below());
+            touched.add(pos.above());
+        }
+        for (BlockPos pos : touched) {
+            before.putIfAbsent(pos, level.getBlockState(pos));
         }
         final BlockPos city = chunk.getMiddleBlockPosition(-40);
         try {
@@ -248,6 +277,17 @@ final class SculkRoutesScenario {
             level.setBlock(catalyst.below(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 3);
             level.setBlock(catalyst, net.minecraft.world.level.block.Blocks.SCULK_CATALYST.defaultBlockState(), 3);
             level.setBlock(deep, net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState(), 3);
+            for (BlockPos pos : picked) {
+                level.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 3);
+                level.setBlock(pos, net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState(), 3);
+            }
+            for (BlockPos pos : passed) {
+                level.setBlock(pos.below(), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 3);
+                level.setBlock(pos, net.minecraft.world.level.block.Blocks.SCULK.defaultBlockState(), 3);
+            }
+            // The first two open to the sky, with a vein on one; the third under a roof.
+            level.setBlock(passed.get(0).above(), net.minecraft.world.level.block.Blocks.SCULK_VEIN.defaultBlockState(), 3);
+            level.setBlock(passed.get(2).above(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3);
 
             final var node = sculk.force(level.dimension(), city, MarketData.config().sculk().massFor(1),
                     level.getGameTime());
@@ -263,8 +303,27 @@ final class SculkRoutesScenario {
             final int changed = com.thee.the_e.sculk.SculkRecession.recede(level, chunk);
             report.check("off a claim it does", changed >= 3, "changed=" + changed);
             report.check("sculk open to the sky over dirt comes back as grass",
-                    level.getBlockState(turned).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK),
+                    level.getBlockState(turned).is(com.thee.the_e.sculk.SculkDeposits.at(level.getSeed(), turned)
+                            ? com.thee.the_e.sculk.SculkDeposits.BLOCK.get()
+                            : net.minecraft.world.level.block.Blocks.GRASS_BLOCK),
                     "now=" + level.getBlockState(turned));
+            report.check("the sculk the deposit rule picks comes back as a deposit", picked.size() == 2
+                    && picked.stream().allMatch(pos -> level.getBlockState(pos).is(com.thee.the_e.sculk.SculkDeposits.BLOCK.get())),
+                    "picked=" + picked.stream().map(level::getBlockState).toList());
+            report.check("the sculk it passes over does not, and comes back as grass where open", passed.size() == 3
+                    && passed.subList(0, 2).stream().allMatch(pos -> level.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)),
+                    "passed=" + passed.stream().map(level::getBlockState).toList());
+            report.check("and as dirt under a roof", passed.size() == 3
+                    && level.getBlockState(passed.get(2)).is(net.minecraft.world.level.block.Blocks.DIRT),
+                    "now=" + (passed.size() == 3 ? level.getBlockState(passed.get(2)) : "none"));
+            if (!picked.isEmpty()) {
+                final var pickaxe = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_PICKAXE);
+                final var drops = net.minecraft.world.level.block.Block.getDrops(level.getBlockState(picked.get(0)), level,
+                        picked.get(0), null, null, pickaxe);
+                report.check("a deposit mined with an iron pickaxe gives Sculk Crystals", !drops.isEmpty()
+                        && drops.stream().allMatch(stack -> stack.is(com.thee.the_e.sculk.SculkDeposits.CRYSTAL.get())),
+                        "drops=" + drops);
+            }
             report.check("the vein and the catalyst are gone", level.getBlockState(vein).isAir()
                     && level.getBlockState(catalyst).isAir(), "vein=" + level.getBlockState(vein) + " catalyst="
                     + level.getBlockState(catalyst));

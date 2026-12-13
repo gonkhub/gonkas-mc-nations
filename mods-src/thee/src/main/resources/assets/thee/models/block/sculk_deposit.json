@@ -1,0 +1,35 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "minecraft:block/deepslate",
+    "base": "minecraft:block/deepslate",
+    "vein": "minecraft:block/sculk_vein"
+  },
+  "elements": [
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": { "texture": "#base", "cullface": "down" },
+        "up": { "texture": "#base", "cullface": "up" },
+        "north": { "texture": "#base", "cullface": "north" },
+        "south": { "texture": "#base", "cullface": "south" },
+        "west": { "texture": "#base", "cullface": "west" },
+        "east": { "texture": "#base", "cullface": "east" }
+      }
+    },
+    {
+      "from": [0, 0, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "down": { "texture": "#vein", "cullface": "down" },
+        "up": { "texture": "#vein", "cullface": "up" },
+        "north": { "texture": "#vein", "cullface": "north" },
+        "south": { "texture": "#vein", "cullface": "south" },
+        "west": { "texture": "#vein", "cullface": "west" },
+        "east": { "texture": "#vein", "cullface": "east" }
+      }
+    }
+  ]
+}

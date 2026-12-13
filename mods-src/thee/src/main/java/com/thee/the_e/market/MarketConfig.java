@@ -1155,8 +1155,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // at stage 2. Both are gone - see SculkTerrain for why - and `starting_stage` now
     // defaults to 0, which is what SCULK.md always said a found city should be.
     public record SculkTerrain(int startingStage, int chunksPerCatalyst, int catalystsPerTick,
-            int sweepIntervalTicks, int sweepRadiusChunks) {
-        public static final SculkTerrain FALLBACK = new SculkTerrain(0, 6, 2, 1200, 8);
+            int sweepIntervalTicks, int sweepRadiusChunks, int depositOneIn) {
+        public static final SculkTerrain FALLBACK = new SculkTerrain(0, 6, 2, 1200, 8, 32);
 
         public static final Codec<SculkTerrain> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 // The stage a newly discovered Ancient City starts at. **0, meaning vanilla.**
@@ -1193,7 +1193,11 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 // O(players x radius^2) with a small radius, and it covers exactly the
                 // chunks where a catalyst could be seen being planted.
                 Codec.INT.optionalFieldOf("sweep_radius_chunks", FALLBACK.sweepRadiusChunks)
-                        .forGetter(SculkTerrain::sweepRadiusChunks)
+                        .forGetter(SculkTerrain::sweepRadiusChunks),
+                // When a dead city's sculk goes back, about one sculk block in this many is put
+                // back as a Sculk Deposit instead (#118, sculk/SculkDeposits). 0 leaves none.
+                Codec.INT.optionalFieldOf("deposit_one_in", FALLBACK.depositOneIn)
+                        .forGetter(SculkTerrain::depositOneIn)
         // NO SEPARATE KILL->GROWTH KNOB HERE, deliberately. SculkService.onDeath already
         // feeds a node when something dies inside its reach, scaled by what died (mob,
         // then colony citizen, then player) through sculk.mass_per_*_death. Adding a
