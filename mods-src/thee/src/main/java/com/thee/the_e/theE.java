@@ -195,8 +195,7 @@ public class theE {
         com.thee.the_e.sculk.SculkDeposits.init();
         com.thee.the_e.sculk.SculkAnchors.init();
         modEventBus.addListener(com.thee.the_e.sculk.SculkDeposits::addToCreativeTab);
-        // What Sculk Crystals make (#118): the tier above netherite, and the Hush Draught.
-        com.thee.the_e.sculk.SculkAlloy.init(modEventBus);
+        // What Sculk Crystals make (#118): the Hush Draught.
         com.thee.the_e.sculk.Hush.init(modEventBus);
         // Regional specialties at the brewing stand.
         com.thee.the_e.brewing.SpecialtyBrewing.init(modEventBus);
