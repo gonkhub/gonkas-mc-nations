@@ -4,7 +4,17 @@
   "package": "com.thee.the_e.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "FireBlockClaimMixin"
+    "FireBlockClaimMixin",
+    "FluidClaimMixin",
+    "DispenserClaimMixin",
+    "SchematicannonClaimMixin",
+    "ContraptionClaimMixin",
+    "BreakerClaimMixin",
+    "RollerClaimMixin",
+    "HarvesterClaimMixin",
+    "StationaryBreakerClaimMixin",
+    "TreeCutterClaimMixin",
+    "TreeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

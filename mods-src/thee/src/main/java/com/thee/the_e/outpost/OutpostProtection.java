@@ -49,9 +49,9 @@ import net.neoforged.neoforge.event.level.PistonEvent;
 // it is itself standing inside that same claim - which only the claim's own people could have
 // arranged.
 //
-// NOT STOPPED, and to be found out in game before anyone is promised otherwise: a Create
-// contraption moving through, cannon shells and factory charges (#110), and a bucket emptied
-// across the border from outside.
+// WHAT REACHES IN FROM OUTSIDE - buckets, fluids, dispensers, Create's machines, Big Cannons
+// shells, Alex's Caves' nuke - is settlement/ClaimBorders, for both kinds of claim (#110). What
+// it leaves open, by the user's ruling to close the worst and accept the rest, is listed there.
 public final class OutpostProtection {
 
     private OutpostProtection() {

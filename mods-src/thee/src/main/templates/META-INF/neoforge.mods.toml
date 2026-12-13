@@ -28,11 +28,13 @@ brain between them.
 # village_production/profiles.json) so it can be /reload-ed on a running server. The
 # NeoForge config spec in com.thee.the_e.Config is deliberately empty.
 
-# THREE mixin configs. thee.mixins.json patches vanilla's fire so it cannot burn claimed ground
-# (FireBlockClaimMixin, #110) and is REQUIRED: the class is always there, and a failed injection
-# should stop the game rather than leave claims that burn. thee.colony.mixins.json asks the
-# spacing rule of a colony being founded (ColonySpacingMixin, #116) and is optional, since it
-# patches Minecolonies.
+# FOUR mixin configs. thee.mixins.json patches vanilla's fire so it cannot burn claimed ground
+# (FireBlockClaimMixin, #110), and vanilla's fluids and dispensers and Create's machines so they
+# cannot reach into a claim from outside it (the other *ClaimMixin classes, #110). It is REQUIRED:
+# vanilla and Create are always there, and a failed injection should stop the game rather than
+# leave claims open. thee.colony.mixins.json asks the spacing rule of a colony being founded
+# (ColonySpacingMixin, #116) and thee.alexscaves.mixins.json keeps Alex's Caves' nuke off claimed
+# ground (#110); both are optional, since they patch mods a pack may not have.
 #
 # The first is deliberately optional: required=false with
 # defaultRequire=0, so a pack without Structurize (every pack before the nations one, and
@@ -51,6 +53,9 @@ config="thee.mixins.json"
 
 [[mixins]]
 config="thee.colony.mixins.json"
+
+[[mixins]]
+config="thee.alexscaves.mixins.json"
 
 [[dependencies.${mod_id}]]
     modId="neoforge"

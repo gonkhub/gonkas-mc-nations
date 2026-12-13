@@ -80,6 +80,7 @@ final class TestScenarios {
         register.accept("trade-tabs", TradeTabsScenario::run);
         register.accept("counter", CounterScenario::run);
         register.accept("claim-fire", ClaimFireScenario::run);
+        register.accept("claim-borders", ClaimBordersScenario::run);
         register.accept("sculk-routes", SculkRoutesScenario::run);
         register.accept("outpost", OutpostScenario::run);
         register.accept("standing-colony", StandingColonyScenario::run);

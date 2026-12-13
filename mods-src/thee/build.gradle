@@ -239,7 +239,11 @@ var nationsMods = files(
         // Icy's Better Horses: caravan mounts count its chest gear and cart chest toward a
         // trade's capacity (caravan/IcyHorses, #7). compileOnly, guarded behind
         // ModList.isLoaded("icys_better_horses").
-        "${nations_mods_dir}/icys-better-horses-2.1.8-neo-1.21.1.jar")
+        "${nations_mods_dir}/icys-better-horses-2.1.8-neo-1.21.1.jar",
+        // Claim borders (#110): Big Cannons' ProjectileDamageEvent (settlement/CannonClaims,
+        // guarded behind ModList.isLoaded) and Alex's Caves' nuke (an optional mixin config).
+        "${nations_mods_dir}/createbigcannons-5.11.7+mc.1.21.1.jar",
+        "${nations_mods_dir}/alexscaves-2.0.4.jar")
 
 // Libraries the pack's mods ship only as jar-in-jar. Unpacked from those mods at build time
 // rather than committed: compileOnly, since at runtime the mods load their own copies.
