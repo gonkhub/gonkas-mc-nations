@@ -129,6 +129,45 @@ final class MayorScenario {
         final MayorPlan.Census after = ColonyIntegration.mayorCensus(ref);
         report.check("the next think would ask for it to be built", after != null && MayorPlan.next(after, key -> false)
                 instanceof MayorPlan.Waiting, after == null ? "" : MayorPlan.next(after, key -> false).describe());
+
+        // TEACHING (slice 8): a Blacksmith and a Sawmill, placed the same way, are taught as a
+        // player teaches. Minecolonies' Blacksmith does not know iron tools of its own, nor its
+        // Sawmill wooden ones.
+        final BlockPos smith = placeFor(server, level, ref, working, "minecolonies:blacksmith");
+        final BlockPos mill = placeFor(server, level, ref, working, "minecolonies:sawmill");
+        if (!report.check("a blacksmith and a sawmill placed for teaching", smith != null && mill != null,
+                "smith=" + smith + " mill=" + mill)) {
+            return;
+        }
+        final net.minecraft.world.item.Item pick = net.minecraft.world.item.Items.IRON_PICKAXE;
+        report.check("the blacksmith does not know iron pickaxes of its own", !ColonyIntegration.mayorKnows(ref, smith, pick), "");
+        report.equal("it is taught them", "TAUGHT", ColonyIntegration.mayorTeach(ref, smith, pick));
+        report.check("and then knows them", ColonyIntegration.mayorKnows(ref, smith, pick), "");
+        report.equal("taught again: it knows already", "KNOWN", ColonyIntegration.mayorTeach(ref, smith, pick));
+        report.equal("iron armour too", "TAUGHT",
+                ColonyIntegration.mayorTeach(ref, smith, net.minecraft.world.item.Items.IRON_CHESTPLATE));
+        report.equal("the sawmill is taught wooden pickaxes", "TAUGHT",
+                ColonyIntegration.mayorTeach(ref, mill, net.minecraft.world.item.Items.WOODEN_PICKAXE));
+        report.equal("but not iron ones: not its trade", "CANNOT", ColonyIntegration.mayorTeach(ref, mill, pick));
+    }
+
+    // Places a new `type` hut for the test, as the mayor would, and returns where. Null if it could not.
+    @org.jetbrains.annotations.Nullable
+    private static BlockPos placeFor(MinecraftServer server, ServerLevel level, ColonyIntegration.ColonyRef ref,
+            MayorPlan.Census working, String type) {
+        final MayorPlan.Census now = ColonyIntegration.mayorCensus(ref);
+        final java.util.List<MayorSites.Footprint> prints = ColonyIntegration.mayorFootprints(ref, type);
+        final net.minecraft.world.item.Item item = ColonyIntegration.hutItemForTest(type);
+        if (now == null || prints == null || item == null) {
+            return null;
+        }
+        final MayorPlan.Census census = new MayorPlan.Census(working.huts(), 0, 0, null, java.util.Map.of(),
+                now.townHall(), now.occupied());
+        final MayorSites.Site site = MayorSites.find(level, census, prints, Mayor.land(server, ref), false);
+        if (site == null || !ColonyIntegration.stockTownHallForTest(ref, new net.minecraft.world.item.ItemStack(item))) {
+            return null;
+        }
+        return ColonyIntegration.mayorPlace(ref, type, site.hut(), site.rotation()) == null ? site.hut() : null;
     }
 
     static void run(CommandSourceStack source, TheeTest.Report report) {

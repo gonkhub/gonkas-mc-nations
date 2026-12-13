@@ -262,6 +262,109 @@ final class MayorBridge {
         return null;
     }
 
+    // ---- teaching a crafter (docs/PUPPET-MAYOR.md 7) -----------------------------------------
+    //
+    // Read off AddRemoveRecipeMessage (minecolonies 1.1.1420), what a player's "teach" runs on the
+    // server: RecipeStorage.builder().withInputs(one ItemStorage per grid slot, empty ones too)
+    // .withPrimaryOutput(result).withSecondaryOutputs(leftovers).withGridSize(2 or 3)
+    // .withIntermediate(AIR).build(); IColonyManager.getRecipeManager().checkOrAddRecipe(storage)
+    // gives the token; AbstractCraftingBuildingModule.addRecipe(token) is false when the hut will
+    // not take it (incompatible, or full). No player is needed by either. The grid is built here
+    // from the server's own crafting recipe, the first item of each ingredient standing in for
+    // what a player would have put in the slot.
+
+    public enum Taught {
+        TAUGHT,
+        // The hut knows a recipe for it already (taught or built in).
+        KNOWN,
+        // No crafting recipe makes it, the hut will not take it, or it is full.
+        CANNOT
+    }
+
+    static Taught teach(ColonyIntegration.ColonyRef ref, BlockPos pos, net.minecraft.world.item.Item output) {
+        final IColony colony = ColonyBridge.byId(ref);
+        if (colony == null || !(colony.getWorld() instanceof ServerLevel level)
+                || !(colony.getServerBuildingManager().getBuilding(pos) instanceof IBuilding building)) {
+            return Taught.CANNOT;
+        }
+        final var small = com.minecolonies.api.crafting.ModCraftingTypes.SMALL_CRAFTING.get();
+        final var large = com.minecolonies.api.crafting.ModCraftingTypes.LARGE_CRAFTING.get();
+        for (var module : building.getModulesByType(com.minecolonies.api.colony.buildings.modules.ICraftingBuildingModule.class)) {
+            if (!module.canLearn(small) && !module.canLearn(large)) {
+                continue;
+            }
+            if (module.getFirstRecipe(stack -> stack.is(output)) != null) {
+                return Taught.KNOWN;
+            }
+            for (var holder : level.getRecipeManager().getAllRecipesFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING)) {
+                final var recipe = holder.value();
+                final net.minecraft.world.item.ItemStack result = recipe.getResultItem(level.registryAccess());
+                if (result.isEmpty() || !result.is(output) || recipe.isSpecial()) {
+                    continue;
+                }
+                final boolean fitsSmall = recipe.canCraftInDimensions(2, 2);
+                final int grid = fitsSmall && module.canLearn(small) ? 2 : module.canLearn(large) ? 3 : 0;
+                if (grid == 0) {
+                    continue;
+                }
+                final var generic = com.minecolonies.api.crafting.GenericRecipe.of(holder, level);
+                if (generic == null || !module.isRecipeCompatible(generic)) {
+                    continue;
+                }
+                final var storage = com.minecolonies.api.crafting.RecipeStorage.builder()
+                        .withInputs(grid(recipe, grid))
+                        .withPrimaryOutput(result.copy())
+                        .withSecondaryOutputs(List.of())
+                        .withGridSize(grid)
+                        .withIntermediate(net.minecraft.world.level.block.Blocks.AIR)
+                        .build();
+                final var token = com.minecolonies.api.colony.IColonyManager.getInstance().getRecipeManager()
+                        .checkOrAddRecipe(storage);
+                if (module.addRecipe(token)) {
+                    building.markDirty();
+                    return Taught.TAUGHT;
+                }
+            }
+        }
+        return Taught.CANNOT;
+    }
+
+    // The recipe laid out on a grid x grid crafting grid, as a player would place it: a shaped
+    // recipe from the top left, a shapeless one slot by slot. One entry per slot, empty or not.
+    private static List<com.minecolonies.api.crafting.ItemStorage> grid(
+            net.minecraft.world.item.crafting.CraftingRecipe recipe, int grid) {
+        final net.minecraft.world.item.ItemStack[] slots = new net.minecraft.world.item.ItemStack[grid * grid];
+        java.util.Arrays.fill(slots, net.minecraft.world.item.ItemStack.EMPTY);
+        final var ingredients = recipe.getIngredients();
+        final int width = recipe instanceof net.minecraft.world.item.crafting.ShapedRecipe shaped ? shaped.getWidth() : grid;
+        for (int i = 0; i < ingredients.size(); i++) {
+            final var choices = ingredients.get(i).getItems();
+            final int slot = (i / width) * grid + (i % width);
+            if (choices.length > 0 && slot < slots.length) {
+                slots[slot] = choices[0].copyWithCount(1);
+            }
+        }
+        final List<com.minecolonies.api.crafting.ItemStorage> out = new ArrayList<>();
+        for (net.minecraft.world.item.ItemStack stack : slots) {
+            out.add(new com.minecolonies.api.crafting.ItemStorage(stack));
+        }
+        return out;
+    }
+
+    // Does the crafter at `pos` hold a recipe for `output` now (taught or built in)?
+    static boolean knows(ColonyIntegration.ColonyRef ref, BlockPos pos, net.minecraft.world.item.Item output) {
+        final IColony colony = ColonyBridge.byId(ref);
+        if (colony == null || !(colony.getServerBuildingManager().getBuilding(pos) instanceof IBuilding building)) {
+            return false;
+        }
+        for (var module : building.getModulesByType(com.minecolonies.api.colony.buildings.modules.ICraftingBuildingModule.class)) {
+            if (module.getFirstRecipe(stack -> stack.is(output)) != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // RIG ONLY: the blueprint path the mayor would store for `type`, and the one a building of
     // the village stores, to check they are the same shape.
     @Nullable

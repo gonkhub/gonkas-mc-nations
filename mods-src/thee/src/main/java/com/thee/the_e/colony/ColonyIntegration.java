@@ -619,6 +619,17 @@ public final class ColonyIntegration {
         return ref == null || !isAvailable() ? "no colony" : MayorBridge.place(ref, type, hut, rotation);
     }
 
+    // Teaches the crafter at `pos` to make `output` from its crafting recipe, as a player's teach
+    // does. TAUGHT, KNOWN (it can already) or CANNOT (no recipe, the hut will not take it, full).
+    public static String mayorTeach(@Nullable ColonyRef ref, BlockPos pos, net.minecraft.world.item.Item output) {
+        return ref == null || !isAvailable() ? "CANNOT" : MayorBridge.teach(ref, pos, output).name();
+    }
+
+    // Does the crafter at `pos` hold a recipe for `output` now?
+    public static boolean mayorKnows(@Nullable ColonyRef ref, BlockPos pos, net.minecraft.world.item.Item output) {
+        return ref != null && isAvailable() && MayorBridge.knows(ref, pos, output);
+    }
+
     // RIG ONLY, the four below: see MayorBridge.
     @Nullable
     public static String blueprintPathForTest(ColonyRef ref, String type) {

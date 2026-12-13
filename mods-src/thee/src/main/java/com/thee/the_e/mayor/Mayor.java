@@ -99,6 +99,14 @@ public final class Mayor {
         settleStarted(ref, record, census, now);
 
         final MayorPlan.Step step = MayorPlan.next(census, key -> state.isBlocked(key, now));
+        if (step instanceof MayorPlan.Busy || step instanceof MayorPlan.Waiting || step instanceof MayorPlan.Finished) {
+            // Nothing to start: the think's one action, if any, is teaching a crafter.
+            final String taught = teach(ref, record, census, now);
+            if (taught != null) {
+                theE.LOGGER.info("[{}] the mayor of colony {} {}", theE.MODID, ref.id(), taught);
+            }
+            return step;
+        }
         if (step instanceof MayorPlan.Upgrade upgrade) {
             if (ColonyIntegration.mayorRequestUpgrade(ref, upgrade.hut().pos())) {
                 state.setStarted(new MayorState.Project(upgrade.hut().type(), upgrade.hut().pos(), upgrade.target(), now));
@@ -152,6 +160,98 @@ public final class Mayor {
         theE.LOGGER.info("[{}] the mayor of colony {} placed a new {} at {}", theE.MODID, ref.id(), build.type(),
                 site.hut().toShortString());
         return build;
+    }
+
+    // ---- teaching crafters (docs/PUPPET-MAYOR.md 7) -------------------------------------------
+    //
+    // The user, 2026-12-13: "an automatic colony, if it makes a sawmill, should automatically be
+    // able to make wooden tools there and iron at a blacksmith and such." Minecolonies' Sawmill
+    // knows no recipes of its own and its Blacksmith does not know iron tools, so the mayor
+    // teaches them, as a player would: first each crafter's seed list (what its citizens and
+    // guards keep asking for), then whatever the colony's open requests are waiting on that one
+    // of its crafters could learn. One recipe a think. Never one the owner took away.
+
+    public static final java.util.Map<String, java.util.List<String>> SEEDS = java.util.Map.of(
+            "minecolonies:sawmill", java.util.List.of("minecraft:wooden_pickaxe", "minecraft:wooden_axe",
+                    "minecraft:wooden_shovel", "minecraft:wooden_hoe", "minecraft:wooden_sword", "minecraft:stick",
+                    "minecraft:chest", "minecraft:crafting_table"),
+            "minecolonies:blacksmith", java.util.List.of("minecraft:iron_pickaxe", "minecraft:iron_axe",
+                    "minecraft:iron_shovel", "minecraft:iron_hoe", "minecraft:iron_sword", "minecraft:shears",
+                    "minecraft:iron_helmet", "minecraft:iron_chestplate", "minecraft:iron_leggings",
+                    "minecraft:iron_boots"),
+            "minecolonies:stonemason", java.util.List.of("minecraft:stone_bricks", "minecraft:furnace"));
+
+    // Crafters the colony's open requests may be taught to.
+    private static final java.util.List<String> CRAFTERS = java.util.List.of("minecolonies:sawmill",
+            "minecolonies:blacksmith", "minecolonies:stonemason", "minecolonies:fletcher", "minecolonies:mechanic");
+    // Open requests looked at per think.
+    private static final int WANTS_PER_THINK = 8;
+
+    // hut|item pairs a crafter would not take, and when to ask again. Not saved: a restart only
+    // means asking once more.
+    private static final java.util.Map<String, Long> REFUSED = new java.util.HashMap<>();
+
+    // Teaches one recipe, or none. Says what it did, or null.
+    @Nullable
+    static String teach(ColonyIntegration.ColonyRef ref, Settlement record, MayorPlan.Census census, long now) {
+        final java.util.List<MayorPlan.Hut> crafters = census.huts().stream()
+                .filter(hut -> hut.level() >= 1 && CRAFTERS.contains(hut.type())).toList();
+        if (crafters.isEmpty()) {
+            return null;
+        }
+        for (MayorPlan.Hut hut : crafters) {
+            for (String id : SEEDS.getOrDefault(hut.type(), java.util.List.of())) {
+                final String done = teachOne(ref, record, hut, id, now);
+                if (done != null) {
+                    return done;
+                }
+            }
+        }
+        int looked = 0;
+        for (ColonyIntegration.Want want : ColonyIntegration.openWants(ref, java.util.Set.of())) {
+            if (looked++ >= WANTS_PER_THINK) {
+                break;
+            }
+            final String id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(want.item()).toString();
+            if (crafters.stream().anyMatch(hut -> ColonyIntegration.mayorKnows(ref, hut.pos(), want.item()))) {
+                continue;
+            }
+            for (MayorPlan.Hut hut : crafters) {
+                final String done = teachOne(ref, record, hut, id, now);
+                if (done != null) {
+                    return done;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static String teachOne(ColonyIntegration.ColonyRef ref, Settlement record, MayorPlan.Hut hut, String id,
+            long now) {
+        final MayorState state = record.mayor();
+        final String key = MayorPlan.hutKey(hut);
+        final net.minecraft.world.item.Item item = net.minecraft.core.registries.BuiltInRegistries.ITEM
+                .getOptional(net.minecraft.resources.ResourceLocation.tryParse(id)).orElse(null);
+        // Taught before: still held, or the owner took it away. Either way, not again.
+        if (item == null || state.hasTaught(key, id)) {
+            return null;
+        }
+        final String refusedKey = key + "|" + id;
+        final Long until = REFUSED.get(refusedKey);
+        if (until != null && until > now) {
+            return null;
+        }
+        final String result = ColonyIntegration.mayorTeach(ref, hut.pos(), item);
+        if ("TAUGHT".equals(result)) {
+            state.recordTaught(key, id);
+            record.markMayorDirty();
+            return "taught the " + hut.type() + " at " + hut.pos().toShortString() + " to make " + id;
+        }
+        if ("CANNOT".equals(result)) {
+            REFUSED.put(refusedKey, now + COOL_DOWN_TICKS);
+        }
+        return null;
     }
 
     // The colony's own claimed chunks, and the outposts it keeps its distance from.

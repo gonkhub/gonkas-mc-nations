@@ -43,7 +43,9 @@ public final class MayorState {
             Codec.LONG.optionalFieldOf("spent", 0L).forGetter(MayorState::spentRaw),
             Project.CODEC.optionalFieldOf("started").forGetter(state -> Optional.ofNullable(state.started)),
             Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("blocked", Map.of())
-                    .forGetter(MayorState::blocked)
+                    .forGetter(MayorState::blocked),
+            Codec.unboundedMap(Codec.STRING, Codec.STRING.listOf()).optionalFieldOf("taught", Map.of())
+                    .forGetter(MayorState::taught)
     ).apply(instance, MayorState::new));
 
     private boolean enabled;
@@ -53,19 +55,23 @@ public final class MayorState {
     @Nullable
     private Project started;
     private final Map<String, Long> blocked = new HashMap<>();
+    // What the mayor taught each crafter (hut key to item ids). A recipe on this list the hut no
+    // longer holds was removed by the owner, and is never taught again.
+    private final Map<String, java.util.List<String>> taught = new HashMap<>();
 
     public MayorState() {
-        this(false, -1L, 0L, 0L, Optional.empty(), Map.of());
+        this(false, -1L, 0L, 0L, Optional.empty(), Map.of(), Map.of());
     }
 
     private MayorState(boolean enabled, long budget, long spentDay, long spent, Optional<Project> started,
-            Map<String, Long> blocked) {
+            Map<String, Long> blocked, Map<String, java.util.List<String>> taught) {
         this.enabled = enabled;
         this.budget = budget;
         this.spentDay = spentDay;
         this.spent = spent;
         this.started = started.orElse(null);
         this.blocked.putAll(blocked);
+        taught.forEach((hut, items) -> this.taught.put(hut, new java.util.ArrayList<>(items)));
     }
 
     public boolean enabled() {
@@ -126,6 +132,21 @@ public final class MayorState {
 
     public void block(String key, long until) {
         blocked.put(key, until);
+    }
+
+    public Map<String, java.util.List<String>> taught() {
+        return taught;
+    }
+
+    public boolean hasTaught(String hut, String item) {
+        return taught.getOrDefault(hut, java.util.List.of()).contains(item);
+    }
+
+    public void recordTaught(String hut, String item) {
+        final java.util.List<String> items = taught.computeIfAbsent(hut, key -> new java.util.ArrayList<>());
+        if (!items.contains(item)) {
+            items.add(item);
+        }
     }
 
     // Drops cool-downs that have run out, so the list does not grow for ever.
