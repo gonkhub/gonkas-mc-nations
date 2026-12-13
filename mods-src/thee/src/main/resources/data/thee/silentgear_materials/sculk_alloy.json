@@ -1,0 +1,90 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "silentgear"
+    }
+  ],
+  "type": "silentgear:simple",
+  "parent": "silentgear:empty",
+  "crafting": {
+    "can_salvage": true,
+    "categories": [
+      "metal",
+      "endgame"
+    ],
+    "gear_type_blacklist": [],
+    "ingredient": {
+      "tag": "c:ingots/sculk_alloy"
+    },
+    "part_substitutes": {}
+  },
+  "display": {
+    "color": "#FF6FE3EA",
+    "main_texture_type": "HIGH_CONTRAST",
+    "name": {
+      "translate": "material.thee.sculk_alloy"
+    },
+    "name_prefix": {
+      "translate": "material.thee.sculk_alloy"
+    }
+  },
+  "properties": {
+    "silentgear:coating": {
+      "armor_durability": {
+        "operation": "MULTIPLY_TOTAL",
+        "value": 0.16
+      },
+      "armor_toughness": {
+        "operation": "ADD",
+        "value": 5.0
+      },
+      "attack_damage": {
+        "operation": "MULTIPLY_TOTAL",
+        "value": 0.4
+      },
+      "durability": [
+        {
+          "operation": "MULTIPLY_TOTAL",
+          "value": 0.4
+        },
+        {
+          "operation": "ADD",
+          "value": 2.0
+        }
+      ],
+      "enchantment_value": {
+        "operation": "ADD",
+        "value": 8.0
+      },
+      "harvest_speed": {
+        "operation": "MULTIPLY_TOTAL",
+        "value": 0.16
+      },
+      "harvest_tier": {
+        "incorrect_blocks_for_tool": "minecraft:incorrect_for_netherite_tool",
+        "level_hint": "5",
+        "name": "sculk_alloy"
+      },
+      "knockback_resistance": {
+        "operation": "ADD",
+        "value": 1.5
+      },
+      "magic_damage": {
+        "operation": "MULTIPLY_TOTAL",
+        "value": 0.4
+      },
+      "ranged_damage": {
+        "operation": "MULTIPLY_TOTAL",
+        "value": 0.4
+      },
+      "traits": [
+        {
+          "conditions": [],
+          "level": 1,
+          "trait": "silentgear:fireproof"
+        }
+      ]
+    }
+  }
+}

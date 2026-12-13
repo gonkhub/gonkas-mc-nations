@@ -1,0 +1,37 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:netherite_ingot"
+    },
+    {
+      "item": "thee:sculk_crystal"
+    },
+    {
+      "item": "thee:sculk_crystal"
+    },
+    {
+      "item": "thee:sculk_crystal"
+    },
+    {
+      "item": "thee:sculk_crystal"
+    },
+    {
+      "item": "minecraft:echo_shard"
+    },
+    {
+      "item": "minecraft:echo_shard"
+    },
+    {
+      "item": "minecraft:echo_shard"
+    },
+    {
+      "item": "minecraft:echo_shard"
+    }
+  ],
+  "result": {
+    "id": "thee:sculk_alloy_ingot",
+    "count": 1
+  }
+}
