@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "thee:block/sculk_anchor"
+    }
+  }
+}

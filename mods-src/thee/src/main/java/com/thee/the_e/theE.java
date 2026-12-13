@@ -193,6 +193,7 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.outpost.Outposts::addToCreativeTab);
         // What a dead city leaves in the ground when its sculk goes back (#118).
         com.thee.the_e.sculk.SculkDeposits.init();
+        com.thee.the_e.sculk.SculkAnchors.init();
         modEventBus.addListener(com.thee.the_e.sculk.SculkDeposits::addToCreativeTab);
         // What Sculk Crystals make (#118): the tier above netherite, and the Hush Draught.
         com.thee.the_e.sculk.SculkAlloy.init(modEventBus);
@@ -271,6 +272,8 @@ public class theE {
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
             // Ground a dead city held goes back, a couple of chunks a tick (#118).
             com.thee.the_e.sculk.SculkRecession.tick(event.getServer());
+            // A Heart's fallen Anchors regrow (#118).
+            com.thee.the_e.sculk.SculkAnchors.tick(event.getServer());
             // Makes the world agree with the caravan records: spawns a porter where a
             // player can see one, removes it again when nobody can. Reads the records
             // and never writes them, so it runs AFTER the service that owns them and

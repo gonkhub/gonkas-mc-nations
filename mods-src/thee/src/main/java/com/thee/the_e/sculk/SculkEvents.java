@@ -102,6 +102,13 @@ public final class SculkEvents {
             return;
         }
         event.setCanceled(true);
+        // Shielded while any of its Anchors stands (SculkAnchors, 1.72.0).
+        final SculkNode node = SculkData.get(level.getServer()).at(level.dimension(), event.getPos());
+        if (node != null && !node.dormant() && SculkAnchors.shielded(level, node)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("The Heart is shielded. "
+                    + SculkAnchors.standing(level, node) + " Anchors stand; they must all fall together."), true);
+            return;
+        }
         final long removed = SculkService.strike(level, event.getPos(), player);
         if (removed <= 0L) {
             // A Heart with no live node behind it: stale decoration from a node that was

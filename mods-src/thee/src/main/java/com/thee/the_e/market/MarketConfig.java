@@ -1155,8 +1155,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // at stage 2. Both are gone - see SculkTerrain for why - and `starting_stage` now
     // defaults to 0, which is what SCULK.md always said a found city should be.
     public record SculkTerrain(int startingStage, int chunksPerCatalyst, int catalystsPerTick,
-            int sweepIntervalTicks, int sweepRadiusChunks, int depositOneIn) {
-        public static final SculkTerrain FALLBACK = new SculkTerrain(0, 6, 2, 1200, 8, 32);
+            int sweepIntervalTicks, int sweepRadiusChunks, int depositOneIn, int anchorWindowTicks, int shieldDownTicks) {
+        public static final SculkTerrain FALLBACK = new SculkTerrain(0, 6, 2, 1200, 8, 32, 40, 6000);
 
         public static final Codec<SculkTerrain> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 // The stage a newly discovered Ancient City starts at. **0, meaning vanilla.**
@@ -1197,7 +1197,15 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 // When a dead city's sculk goes back, about one sculk block in this many is put
                 // back as a Sculk Deposit instead (#118, sculk/SculkDeposits). 0 leaves none.
                 Codec.INT.optionalFieldOf("deposit_one_in", FALLBACK.depositOneIn)
-                        .forGetter(SculkTerrain::depositOneIn)
+                        .forGetter(SculkTerrain::depositOneIn),
+                // THE HEART'S ANCHORS (sculk/SculkAnchors). Every Anchor must fall within this
+                // many ticks of the first for the shield to drop: two seconds. The user's words:
+                // "a good second or so of window maybe more".
+                Codec.INT.optionalFieldOf("anchor_window_ticks", FALLBACK.anchorWindowTicks)
+                        .forGetter(SculkTerrain::anchorWindowTicks),
+                // And how long it then stays down before the Anchors regrow: five minutes.
+                Codec.INT.optionalFieldOf("shield_down_ticks", FALLBACK.shieldDownTicks)
+                        .forGetter(SculkTerrain::shieldDownTicks)
         // NO SEPARATE KILL->GROWTH KNOB HERE, deliberately. SculkService.onDeath already
         // feeds a node when something dies inside its reach, scaled by what died (mob,
         // then colony citizen, then player) through sculk.mass_per_*_death. Adding a
