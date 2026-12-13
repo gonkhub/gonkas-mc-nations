@@ -82,6 +82,7 @@ final class TestScenarios {
         register.accept("claim-fire", ClaimFireScenario::run);
         register.accept("claim-borders", ClaimBordersScenario::run);
         register.accept("hush", HushScenario::run);
+        register.accept("resonant-heart", ResonantHeartScenario::run);
         register.accept("specialty-brewing", SpecialtyBrewingScenario::run);
         register.accept("heart-anchors", HeartAnchorsScenario::run);
         register.accept("sculk-routes", SculkRoutesScenario::run);

@@ -197,6 +197,7 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.sculk.SculkDeposits::addToCreativeTab);
         // What Sculk Crystals make (#118): the Hush Draught.
         com.thee.the_e.sculk.Hush.init(modEventBus);
+        com.thee.the_e.sculk.ResonantHeart.init(modEventBus);
         // Regional specialties at the brewing stand.
         com.thee.the_e.brewing.SpecialtyBrewing.init(modEventBus);
         com.thee.the_e.outpost.OutpostProtection.register();

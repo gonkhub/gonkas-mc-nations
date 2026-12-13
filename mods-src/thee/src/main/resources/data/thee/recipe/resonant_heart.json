@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CCC",
+    "C C",
+    "CCC"
+  ],
+  "key": {
+    "C": {
+      "item": "thee:sculk_crystal"
+    }
+  },
+  "result": {
+    "id": "thee:resonant_heart",
+    "count": 1
+  }
+}
