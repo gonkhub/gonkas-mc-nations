@@ -7,6 +7,7 @@ import com.mojang.authlib.GameProfile;
 import com.thee.the_e.colony.ColonyIntegration;
 import com.thee.the_e.mayor.Mayor;
 import com.thee.the_e.mayor.MayorPlan;
+import com.thee.the_e.mayor.MayorSites;
 import com.thee.the_e.settlement.Settlement;
 import com.thee.the_e.settlement.SettlementData;
 import com.thee.the_e.settlement.StandingColonies;
@@ -37,6 +38,97 @@ final class MayorScenario {
     private static final int[][] SITES = {{2400, 0}, {0, 2400}, {-2400, 0}, {0, -2400}, {2400, 2400}, {-2400, -2400}};
 
     private MayorScenario() {
+    }
+
+    // A NEW HUT (slices 5, 5b and 6): its blueprint, a site, the refusals, and placing it.
+    private static void sites(MinecraftServer server, ServerLevel level, ColonyIntegration.ColonyRef ref,
+            MayorPlan.Census census, TheeTest.Report report) {
+        final String type = "minecolonies:lumberjack";
+        final BlockPos villageBuilder = census.huts().stream().filter(h -> MayorPlan.BUILDER.equals(h.type()))
+                .map(MayorPlan.Hut::pos).findFirst().orElseThrow();
+        final String ours = ColonyIntegration.blueprintPathForTest(ref, MayorPlan.BUILDER);
+        final String theirs = ColonyIntegration.buildingPathForTest(ref, villageBuilder);
+        report.check("the mayor names a blueprint as a village hut stores it", ours != null && ours.equals(theirs),
+                "mayor=" + ours + " village=" + theirs);
+        report.check("the caravan station's blueprint is found too",
+                ColonyIntegration.blueprintPathForTest(ref, MayorPlan.STATION) != null,
+                "" + ColonyIntegration.blueprintPathForTest(ref, MayorPlan.STATION));
+
+        final java.util.List<MayorSites.Footprint> prints = ColonyIntegration.mayorFootprints(ref, type);
+        if (!report.check("a hut's footprint in four rotations", prints != null && prints.size() == 4
+                && prints.get(0).sizeX() > 0, "prints=" + prints)) {
+            return;
+        }
+        // The rig's builder has nobody in it; a staffed one stands in for the site search.
+        final java.util.List<MayorPlan.Hut> staffed = new java.util.ArrayList<>();
+        for (MayorPlan.Hut hut : census.huts()) {
+            staffed.add(MayorPlan.BUILDER.equals(hut.type())
+                    ? new MayorPlan.Hut(hut.type(), hut.pos(), hut.level(), hut.max(), true) : hut);
+        }
+        final MayorPlan.Census working = new MayorPlan.Census(staffed, census.citizens(), census.housing(), null,
+                census.unlockedTo(), census.townHall(), census.occupied());
+        final MayorSites.Land land = Mayor.land(server, ref);
+        final MayorSites.Site site = MayorSites.find(level, working, prints, land, false);
+        if (!report.check("a site in the village's own land", site != null, "")) {
+            return;
+        }
+        report.check("clear of every building", census.occupied().stream().noneMatch(box -> box.intersects(site.box())), "");
+        report.check("inside the colony's claim", land.ours(site.hut().getX() >> 4, site.hut().getZ() >> 4), "");
+        final MayorSites.Footprint print = prints.get(site.rotation());
+
+        // A player's block on that ground: the same site is refused.
+        final BlockPos top = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                site.hut()).below();
+        final var before = level.getBlockState(top);
+        level.setBlockAndUpdate(top, net.minecraft.world.level.block.Blocks.COBBLESTONE.defaultBlockState());
+        report.check("a player's block on the ground: refused", MayorSites.test(level, site.hut().getX(),
+                site.hut().getZ(), print, java.util.List.of(), land, false) == null, "");
+        level.setBlockAndUpdate(top, before);
+
+        // A pond for the fisherman's rod is not a harbour (4.4).
+        final BlockPos pond = top.offset(0, 0, 0);
+        final int already = MayorSites.openWater(level, pond, MayorSites.OPEN_WATER_REACH);
+        final java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> dug = new java.util.HashMap<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                for (int dy = 0; dy >= -1; dy--) {
+                    final BlockPos at = pond.offset(dx, dy, dz);
+                    dug.put(at, level.getBlockState(at));
+                    level.setBlock(at, net.minecraft.world.level.block.Blocks.WATER.defaultBlockState(), 2);
+                }
+            }
+        }
+        try {
+            report.check("a dug pond is one the fisherman can fish", MayorSites.pondNear(level, pond), "");
+            final int added = MayorSites.openWater(level, pond, MayorSites.OPEN_WATER_REACH) - already;
+            report.check("but it is not open water", added < MayorSites.OPEN_WATER_MIN, "added=" + added);
+            // Whether the fisherman is sited then depends on the water the village already has.
+            final java.util.List<MayorSites.Footprint> fisher = ColonyIntegration.mayorFootprints(ref, MayorPlan.FISHERMAN);
+            final MayorSites.Site shore = fisher == null ? null : MayorSites.find(level, working, fisher, land, true);
+            if (already < MayorSites.OPEN_WATER_MIN) {
+                report.check("so no fisherman's hut is sited by it", fisher != null && shore == null, "");
+            } else {
+                report.check("the village is by open water: the fisherman's hut faces it", shore != null
+                        && MayorSites.openWater(level, shore.hut(), MayorSites.OPEN_WATER_REACH) >= MayorSites.OPEN_WATER_MIN,
+                        "already=" + already + " site=" + (shore == null ? null : shore.hut().toShortString()));
+            }
+        } finally {
+            dug.forEach((at, state) -> level.setBlock(at, state, 2));
+        }
+
+        // Placing it: its item in the Town Hall, then the hut goes down and the colony takes it.
+        final net.minecraft.world.item.Item item = ColonyIntegration.hutItemForTest(type);
+        report.check("no hut item in the Town Hall: asked for, not placed", !ColonyIntegration.mayorHutItemReady(ref, type), "");
+        report.check("one put there, as a courier would",
+                item != null && ColonyIntegration.stockTownHallForTest(ref, new net.minecraft.world.item.ItemStack(item)), "");
+        report.check("then it is ready", ColonyIntegration.mayorHutItemReady(ref, type), "");
+        final String refused = ColonyIntegration.mayorPlace(ref, type, site.hut(), site.rotation());
+        report.check("the hut is placed", refused == null, "refused=" + refused);
+        report.equal("the colony has it, at level 0", 0, ColonyIntegration.buildingLevelAt(ref, site.hut()));
+        report.check("and its item was used", !ColonyIntegration.mayorHutItemReady(ref, type), "");
+        final MayorPlan.Census after = ColonyIntegration.mayorCensus(ref);
+        report.check("the next think would ask for it to be built", after != null && MayorPlan.next(after, key -> false)
+                instanceof MayorPlan.Waiting, after == null ? "" : MayorPlan.next(after, key -> false).describe());
     }
 
     static void run(CommandSourceStack source, TheeTest.Report report) {
@@ -86,6 +178,8 @@ final class MayorScenario {
             report.equal("its town hall", hall, census.townHall());
             report.check("and the builder's hut", census.huts().stream().anyMatch(h -> MayorPlan.BUILDER.equals(h.type())),
                     "types=" + census.huts().stream().map(MayorPlan.Hut::type).toList());
+
+            sites(server, level, ref, census, report);
 
             report.check("nobody real is in it", !ColonyIntegration.mayorPresent(ref), "");
             final MayorPlan.Step first = Mayor.think(server, ref, record);

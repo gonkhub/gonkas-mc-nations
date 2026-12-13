@@ -600,6 +600,45 @@ public final class ColonyIntegration {
         return ref != null && isAvailable() && MayorBridge.requestUpgrade(ref, pos);
     }
 
+    // The hut's footprint in each of four rotations, or null when no style has its blueprint.
+    @Nullable
+    public static java.util.List<com.thee.the_e.mayor.MayorSites.Footprint> mayorFootprints(@Nullable ColonyRef ref,
+            String type) {
+        return ref == null || !isAvailable() ? null : MayorBridge.footprints(ref, type);
+    }
+
+    // Is the hut item for `type` in the Town Hall? If not, asks for one there (once). True when
+    // it is there now.
+    public static boolean mayorHutItemReady(@Nullable ColonyRef ref, String type) {
+        return ref != null && isAvailable() && MayorBridge.hutItem(ref, type) == MayorBridge.HutItem.HAVE;
+    }
+
+    // Places a new hut and asks for it to be built. Null when done, else why not.
+    @Nullable
+    public static String mayorPlace(@Nullable ColonyRef ref, String type, BlockPos hut, int rotation) {
+        return ref == null || !isAvailable() ? "no colony" : MayorBridge.place(ref, type, hut, rotation);
+    }
+
+    // RIG ONLY, the four below: see MayorBridge.
+    @Nullable
+    public static String blueprintPathForTest(ColonyRef ref, String type) {
+        return isAvailable() ? MayorBridge.blueprintPathForTest(ref, type) : null;
+    }
+
+    @Nullable
+    public static String buildingPathForTest(ColonyRef ref, BlockPos pos) {
+        return isAvailable() ? MayorBridge.buildingPathForTest(ref, pos) : null;
+    }
+
+    public static boolean stockTownHallForTest(ColonyRef ref, net.minecraft.world.item.ItemStack stack) {
+        return isAvailable() && MayorBridge.stockTownHallForTest(ref, stack);
+    }
+
+    @Nullable
+    public static net.minecraft.world.item.Item hutItemForTest(String type) {
+        return isAvailable() ? MayorBridge.hutItemForTest(type) : null;
+    }
+
     // RIG ONLY: a work order with no checks, standing in for an owner's (see MayorBridge).
     public static boolean addWorkOrderForTest(@Nullable ColonyRef ref, BlockPos pos) {
         return ref != null && isAvailable() && MayorBridge.addWorkOrderForTest(ref, pos);

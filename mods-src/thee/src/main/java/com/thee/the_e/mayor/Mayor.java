@@ -39,6 +39,8 @@ public final class Mayor {
     // refused the request) is left for a game day.
     public static final long COOL_DOWN_TICKS = 24000L;
     public static final long DEFAULT_BUDGET = 2500L;
+    // A hut item asked for: the type steps aside this long so the rest of the list goes ahead.
+    public static final long ITEM_WAIT_TICKS = 2400L;
 
     // The rig has no players; a scenario stands in for one here. Null in play.
     @Nullable
@@ -108,12 +110,66 @@ public final class Mayor {
             }
             record.markMayorDirty();
         } else if (step instanceof MayorPlan.Build build) {
-            // Placing a new hut is the next slice (site search, hut item, placement). Until it
-            // lands the type cools down so the rest of the list goes ahead.
-            state.block(MayorPlan.buildKey(build.type()), now + COOL_DOWN_TICKS);
-            record.markMayorDirty();
+            return place(server, ref, record, census, build, now);
         }
         return step;
+    }
+
+    // A new hut: a site (MayorSites), its item in the Town Hall, then placed and asked to be built.
+    // A site found but no item yet: the item is asked for and the type waits a little, so the next
+    // lines go ahead meanwhile; it comes back to the top of the list when the item is there.
+    private static MayorPlan.Step place(MinecraftServer server, ColonyIntegration.ColonyRef ref, Settlement record,
+            MayorPlan.Census census, MayorPlan.Build build, long now) {
+        final MayorState state = record.mayor();
+        final String key = MayorPlan.buildKey(build.type());
+        record.markMayorDirty();
+        final java.util.List<MayorSites.Footprint> prints = ColonyIntegration.mayorFootprints(ref, build.type());
+        if (prints == null) {
+            state.block(key, now + COOL_DOWN_TICKS);
+            return new MayorPlan.Waiting("no style has a blueprint for " + build.type());
+        }
+        final net.minecraft.server.level.ServerLevel level = server.getLevel(ref.dimension());
+        final MayorSites.Site site = level == null ? null
+                : MayorSites.find(level, census, prints, land(server, ref), MayorPlan.FISHERMAN.equals(build.type()));
+        if (site == null) {
+            state.block(key, now + COOL_DOWN_TICKS);
+            theE.LOGGER.info("[{}] the mayor of colony {} found no site for a new {}; trying again in a day", theE.MODID,
+                    ref.id(), build.type());
+            return new MayorPlan.Waiting("no site for a new " + build.type());
+        }
+        if (!ColonyIntegration.mayorHutItemReady(ref, build.type())) {
+            state.block(key, now + ITEM_WAIT_TICKS);
+            return new MayorPlan.Waiting("the hut item for a new " + build.type() + " is asked for");
+        }
+        final String refused = ColonyIntegration.mayorPlace(ref, build.type(), site.hut(), site.rotation());
+        if (refused != null) {
+            state.block(key, now + COOL_DOWN_TICKS);
+            theE.LOGGER.info("[{}] the mayor of colony {} could not place a new {}: {}", theE.MODID, ref.id(),
+                    build.type(), refused);
+            return new MayorPlan.Waiting(refused);
+        }
+        state.setStarted(new MayorState.Project(build.type(), site.hut(), 1, now));
+        theE.LOGGER.info("[{}] the mayor of colony {} placed a new {} at {}", theE.MODID, ref.id(), build.type(),
+                site.hut().toShortString());
+        return build;
+    }
+
+    // The colony's own claimed chunks, and the outposts it keeps its distance from.
+    public static MayorSites.Land land(MinecraftServer server, ColonyIntegration.ColonyRef ref) {
+        final int spacing = Math.max(0, com.thee.the_e.market.MarketData.config().claims().outpostSpacingBlocks());
+        return new MayorSites.Land() {
+            @Override
+            public boolean ours(int chunkX, int chunkZ) {
+                return ColonyIntegration.owningColony(ref.dimension(),
+                        new net.minecraft.world.level.ChunkPos(chunkX, chunkZ)) == ref.id();
+            }
+
+            @Override
+            public boolean outpostNear(net.minecraft.core.BlockPos pos) {
+                // The hut claims a chunk round itself, so a chunk's width more.
+                return com.thee.the_e.outpost.Outposts.within(server, ref.dimension(), pos, spacing + 32) != null;
+            }
+        };
     }
 
     // The last project the mayor asked for: finished, still going, or gone without finishing.

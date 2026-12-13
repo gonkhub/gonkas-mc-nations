@@ -82,9 +82,14 @@ public final class MayorPlan {
 
     // What the mayor reads before it decides. `unlockedTo` is, per hut type with a research
     // gate, the highest level research lets it be built to (0 = locked); a type with no gate is
-    // absent. `project` names the build or upgrade under way, null when none.
+    // absent. `project` names the build or upgrade under way, null when none. `occupied` is the
+    // box every building takes (IBuilding.getCorners), for the site search.
     public record Census(List<Hut> huts, int citizens, int housing, @Nullable String project,
-            Map<String, Integer> unlockedTo, BlockPos townHall) {
+            Map<String, Integer> unlockedTo, BlockPos townHall, List<net.minecraft.world.phys.AABB> occupied) {
+        public Census(List<Hut> huts, int citizens, int housing, @Nullable String project,
+                Map<String, Integer> unlockedTo, BlockPos townHall) {
+            this(huts, citizens, housing, project, unlockedTo, townHall, List.of());
+        }
     }
 
     public sealed interface Step permits Upgrade, Build, Busy, Waiting, Finished {
