@@ -82,6 +82,7 @@ final class TestScenarios {
         register.accept("claim-fire", ClaimFireScenario::run);
         register.accept("claim-borders", ClaimBordersScenario::run);
         register.accept("sculk-alloy", SculkAlloyScenario::run);
+        register.accept("specialty-brewing", SpecialtyBrewingScenario::run);
         register.accept("sculk-routes", SculkRoutesScenario::run);
         register.accept("outpost", OutpostScenario::run);
         register.accept("standing-colony", StandingColonyScenario::run);

@@ -197,6 +197,8 @@ public class theE {
         // What Sculk Crystals make (#118): the tier above netherite, and the Hush Draught.
         com.thee.the_e.sculk.SculkAlloy.init(modEventBus);
         com.thee.the_e.sculk.Hush.init(modEventBus);
+        // Regional specialties at the brewing stand.
+        com.thee.the_e.brewing.SpecialtyBrewing.init(modEventBus);
         com.thee.the_e.outpost.OutpostProtection.register();
         // What reaches into either kind of claim from outside it (#110).
         com.thee.the_e.settlement.ClaimBorders.register();
