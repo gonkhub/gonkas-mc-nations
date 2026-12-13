@@ -630,7 +630,31 @@ public final class ColonyIntegration {
         return ref != null && isAvailable() && MayorBridge.knows(ref, pos, output);
     }
 
-    // RIG ONLY, the four below: see MayorBridge.
+    // Starts, or gathers the cost of, the research that unlocks the first of `types` research
+    // keeps locked. What it did, or null.
+    @Nullable
+    public static String mayorResearch(@Nullable ColonyRef ref, java.util.List<String> types) {
+        return ref == null || !isAvailable() ? null : MayorBridge.research(ref, types);
+    }
+
+    // RIG ONLY, the ones below: see MayorBridge.
+    public static boolean setLevelForTest(ColonyRef ref, BlockPos pos, int level) {
+        return isAvailable() && MayorBridge.setLevelForTest(ref, pos, level);
+    }
+
+    public static boolean stockForTest(ColonyRef ref, BlockPos pos, net.minecraft.world.item.ItemStack stack) {
+        return isAvailable() && MayorBridge.stockForTest(ref, pos, stack);
+    }
+
+    @Nullable
+    public static String researchingForTest(ColonyRef ref) {
+        return isAvailable() ? MayorBridge.researchingForTest(ref) : null;
+    }
+
+    public static boolean askedForTest(ColonyRef ref, BlockPos pos, net.minecraft.world.item.Item item) {
+        return isAvailable() && MayorBridge.askedForTest(ref, pos, item);
+    }
+
     @Nullable
     public static String blueprintPathForTest(ColonyRef ref, String type) {
         return isAvailable() ? MayorBridge.blueprintPathForTest(ref, type) : null;

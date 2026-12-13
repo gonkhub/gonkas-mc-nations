@@ -218,7 +218,7 @@ final class MayorBridge {
             return HutItem.HAVE;
         }
         final net.minecraft.world.item.ItemStack one = new net.minecraft.world.item.ItemStack(item);
-        if (!hall.isItemStackInRequest(one)) {
+        if (!asked(colony, hall, one)) {
             hall.createRequest(new com.minecolonies.api.colony.requestsystem.requestable.Stack(one, 1, 1), false);
         }
         return HutItem.ASKED;
@@ -363,6 +363,150 @@ final class MayorBridge {
             }
         }
         return false;
+    }
+
+    // ---- research (docs/PUPPET-MAYOR.md 6) ----------------------------------------------------
+    //
+    // Read off LocalResearchTree.attemptBeginResearch (minecolonies 1.1.1420): it checks
+    // IGlobalResearch.hasEnoughResources(player, university) - the University's own inventory
+    // first, then the player's - and takes the cost the same way. The mayor's player is a
+    // FakePlayer with nothing on it, so every item comes from the University, delivered there by
+    // the colony's couriers as an ordinary request. Nothing is skipped or minted.
+    //
+    // One research at a time. Which one: the first hut on the town's list (`types`, in priority
+    // order) that research keeps locked; among the researches that unlock it, the first by sort
+    // order that the University may start now (IGlobalResearch.canResearch: depth, parent,
+    // either/or siblings) and whose requirements (a building at a level) are met. Q8 left the
+    // either/or choice to the mayor: "I don't care".
+
+    // What it did, or null when there is nothing to research now.
+    @Nullable
+    static String research(ColonyIntegration.ColonyRef ref, List<String> types) {
+        final IColony colony = ColonyBridge.byId(ref);
+        if (colony == null || !(colony.getWorld() instanceof ServerLevel level)) {
+            return null;
+        }
+        com.minecolonies.core.colony.buildings.workerbuildings.BuildingUniversity university = null;
+        for (IBuilding building : colony.getServerBuildingManager().getBuildings().values()) {
+            if (building instanceof com.minecolonies.core.colony.buildings.workerbuildings.BuildingUniversity each
+                    && each.getBuildingLevel() >= 1 && (university == null || each.getBuildingLevel() > university.getBuildingLevel())) {
+                university = each;
+            }
+        }
+        final var tree = colony.getResearchManager().getResearchTree();
+        if (university == null || !tree.getResearchInProgress().isEmpty()) {
+            return null;
+        }
+        final var global = IMinecoloniesAPI.getInstance().getGlobalResearchTree();
+        com.minecolonies.api.research.IGlobalResearch chosen = null;
+        for (String type : types) {
+            final BuildingEntry entry = IMinecoloniesAPI.getInstance().getBuildingRegistry().get(ResourceLocation.parse(type));
+            if (entry == null || entry.getBuildingBlock() == null || unlockedTo(colony, type) >= 1) {
+                continue;
+            }
+            final ResourceLocation effect = colony.getResearchManager().getResearchEffectIdFrom(entry.getBuildingBlock());
+            final List<com.minecolonies.api.research.IGlobalResearch> options = new ArrayList<>(global.getResearchForEffect(effect));
+            options.sort(java.util.Comparator.comparingInt(com.minecolonies.api.research.IGlobalResearch::getSortOrder));
+            for (var option : options) {
+                if (!tree.isComplete(option.getId()) && option.canResearch(university, tree)
+                        && global.isResearchRequirementsFulfilled(option.getResearchRequirements(), colony)) {
+                    chosen = option;
+                    break;
+                }
+            }
+            if (chosen != null) {
+                break;
+            }
+        }
+        if (chosen == null) {
+            return null;
+        }
+        final var player = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+        if (chosen.hasEnoughResources(player, university.getPosition())) {
+            tree.attemptBeginResearch(player, colony, university, chosen);
+            return tree.getResearchInProgress().isEmpty() ? null : "began the research " + chosen.getId();
+        }
+        // Short: ask for what is missing, at the University, once per item.
+        final var inventory = university.getItemHandlerCap();
+        int asked = 0;
+        for (var cost : chosen.getCostList()) {
+            final var choices = cost.ingredient().getItems();
+            if (choices.length == 0) {
+                continue;
+            }
+            final int have = inventory == null ? 0 : com.minecolonies.api.util.InventoryUtils.getItemCountInItemHandler(
+                    inventory, stack -> cost.ingredient().test(stack));
+            final int missing = cost.count() - have;
+            if (missing <= 0 || asked(colony, university, choices[0])) {
+                continue;
+            }
+            final List<net.minecraft.world.item.ItemStack> stacks = new ArrayList<>();
+            for (var choice : choices) {
+                stacks.add(choice.copyWithCount(1));
+            }
+            university.createRequest(new com.minecolonies.api.colony.requestsystem.requestable.StackList(stacks,
+                    "research", missing), false);
+            asked++;
+        }
+        return asked == 0 ? null : "asked for the cost of the research " + chosen.getId();
+    }
+
+    // Has `building` an open request that `stack` would fill? Read from its own open requests,
+    // whatever kind they are (IBuilding.isItemStackInRequest only knows single-stack ones).
+    private static boolean asked(IColony colony, IBuilding building, net.minecraft.world.item.ItemStack stack) {
+        for (var tokens : building.getOpenRequestsByRequestableType().values()) {
+            for (var token : tokens) {
+                try {
+                    final var request = colony.getRequestManager().getRequestForToken(token);
+                    if (request != null && request.getRequest() instanceof
+                            com.minecolonies.api.colony.requestsystem.requestable.IDeliverable deliverable
+                            && deliverable.matches(stack)) {
+                        return true;
+                    }
+                } catch (IllegalArgumentException gone) {
+                    // A token whose request has been resolved and dropped in the meantime.
+                }
+            }
+        }
+        return false;
+    }
+
+    // RIG ONLY: sets a building's level, standing in for a builder finishing it.
+    static boolean setLevelForTest(ColonyIntegration.ColonyRef ref, BlockPos pos, int level) {
+        final IColony colony = ColonyBridge.byId(ref);
+        if (colony == null || !(colony.getServerBuildingManager().getBuilding(pos) instanceof IBuilding building)) {
+            return false;
+        }
+        building.setBuildingLevel(level);
+        return building.getBuildingLevel() == level;
+    }
+
+    // RIG ONLY: puts a stack in a building, as a courier delivering a request would.
+    static boolean stockForTest(ColonyIntegration.ColonyRef ref, BlockPos pos, net.minecraft.world.item.ItemStack stack) {
+        final IColony colony = ColonyBridge.byId(ref);
+        if (colony == null || !(colony.getServerBuildingManager().getBuilding(pos) instanceof IBuilding building)) {
+            return false;
+        }
+        final var inventory = building.getItemHandlerCap();
+        return inventory != null && net.neoforged.neoforge.items.ItemHandlerHelper.insertItem(inventory, stack, false).isEmpty();
+    }
+
+    // RIG ONLY: the research in progress, or null.
+    @Nullable
+    static String researchingForTest(ColonyIntegration.ColonyRef ref) {
+        final IColony colony = ColonyBridge.byId(ref);
+        if (colony == null) {
+            return null;
+        }
+        final var running = colony.getResearchManager().getResearchTree().getResearchInProgress();
+        return running.isEmpty() ? null : running.get(0).getId().toString();
+    }
+
+    // RIG ONLY: is `item` asked for by the building at `pos`?
+    static boolean askedForTest(ColonyIntegration.ColonyRef ref, BlockPos pos, net.minecraft.world.item.Item item) {
+        final IColony colony = ColonyBridge.byId(ref);
+        return colony != null && colony.getServerBuildingManager().getBuilding(pos) instanceof IBuilding building
+                && asked(colony, building, new net.minecraft.world.item.ItemStack(item));
     }
 
     // RIG ONLY: the blueprint path the mayor would store for `type`, and the one a building of

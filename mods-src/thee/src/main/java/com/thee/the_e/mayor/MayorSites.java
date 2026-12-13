@@ -29,7 +29,8 @@ import net.minecraft.world.phys.AABB;
 //   - NATURAL: every surface block is ground nature made (dirt, grass, sand, stone, snow, logs,
 //     plants, a little water). Anything else is a player's work, a road or a path, and the
 //     mayor never builds over it.
-//   - FLAT: surface heights differ by no more than MAX_SLOPE. The builder clears and fills the rest.
+//   - FLAT: surface heights differ by no more than MAX_SLOPE, or a fifth of a big building's
+//     longer side. The builder clears and fills the rest.
 //   - NEAR A BUILDER: within Minecolonies' builder reach.
 //
 // THE FISHERMAN (Q2) also needs water: a pool his own AI can fish (Pond.checkPond: a 5x5 square
@@ -182,7 +183,7 @@ public final class MayorSites {
         }
         final int[] sorted = heights.clone();
         Arrays.sort(sorted);
-        if (sorted[count - 1] - sorted[0] > MAX_SLOPE) {
+        if (sorted[count - 1] - sorted[0] > slope(print)) {
             return null;
         }
         final int ground = sorted[count / 2];
@@ -199,6 +200,13 @@ public final class MayorSites {
             return null;
         }
         return new Site(hut, print.rotation(), new AABB(x0, y0, z0, x1 + 1, y1 + 1, z1 + 1));
+    }
+
+    // How uneven a footprint's ground may be: MAX_SLOPE for an ordinary hut, more for a big one
+    // (a fifth of its longer side), which no stretch of real land is ever flat across. The
+    // builder clears and fills the difference either way.
+    public static int slope(Footprint print) {
+        return Math.max(MAX_SLOPE, Math.max(print.sizeX(), print.sizeZ()) / 5);
     }
 
     // Ground nature made, or something growing on it. Anything else at the surface is somebody's.

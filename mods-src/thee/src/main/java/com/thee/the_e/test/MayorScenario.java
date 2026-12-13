@@ -149,6 +149,26 @@ final class MayorScenario {
         report.equal("the sawmill is taught wooden pickaxes", "TAUGHT",
                 ColonyIntegration.mayorTeach(ref, mill, net.minecraft.world.item.Items.WOODEN_PICKAXE));
         report.equal("but not iron ones: not its trade", "CANNOT", ColonyIntegration.mayorTeach(ref, mill, pick));
+
+        // RESEARCH (slice 9): a University (its level set by hand: the rig has no builders). The
+        // first locked hut on the list with a research it can start is the Hospital (stamina, one
+        // carrot). The cost is asked for at the University; with it there, the research begins.
+        final BlockPos school = placeFor(server, level, ref, working, "minecolonies:university");
+        if (!report.check("a university placed", school != null, "footprints="
+                + ColonyIntegration.mayorFootprints(ref, "minecolonies:university"))
+                || !report.check("and raised to level 1", ColonyIntegration.setLevelForTest(ref, school, 1), "")) {
+            return;
+        }
+        final String first = ColonyIntegration.mayorResearch(ref, MayorPlan.types());
+        report.check("short of the cost, it asks for it at the University", first != null && first.startsWith("asked")
+                && ColonyIntegration.askedForTest(ref, school, net.minecraft.world.item.Items.CARROT), "did=" + first);
+        report.check("and starts nothing yet", ColonyIntegration.researchingForTest(ref) == null, "");
+        report.check("the carrot delivered, as a courier would", ColonyIntegration.stockForTest(ref, school,
+                new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CARROT)), "");
+        final String second = ColonyIntegration.mayorResearch(ref, MayorPlan.types());
+        report.equal("then the research begins, paid from the University", "minecolonies:civilian/stamina",
+                ColonyIntegration.researchingForTest(ref));
+        report.check("one at a time", ColonyIntegration.mayorResearch(ref, MayorPlan.types()) == null, "did=" + second);
     }
 
     // Places a new `type` hut for the test, as the mayor would, and returns where. Null if it could not.

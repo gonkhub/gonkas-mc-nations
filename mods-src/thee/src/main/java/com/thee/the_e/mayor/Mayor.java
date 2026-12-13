@@ -100,10 +100,14 @@ public final class Mayor {
 
         final MayorPlan.Step step = MayorPlan.next(census, key -> state.isBlocked(key, now));
         if (step instanceof MayorPlan.Busy || step instanceof MayorPlan.Waiting || step instanceof MayorPlan.Finished) {
-            // Nothing to start: the think's one action, if any, is teaching a crafter.
-            final String taught = teach(ref, record, census, now);
-            if (taught != null) {
-                theE.LOGGER.info("[{}] the mayor of colony {} {}", theE.MODID, ref.id(), taught);
+            // Nothing to start: the think's one action, if any, is research, else teaching a
+            // crafter. Neither is a "project": the one-project rule is about builds.
+            String did = ColonyIntegration.mayorResearch(ref, MayorPlan.types());
+            if (did == null) {
+                did = teach(ref, record, census, now);
+            }
+            if (did != null) {
+                theE.LOGGER.info("[{}] the mayor of colony {} {}", theE.MODID, ref.id(), did);
             }
             return step;
         }
