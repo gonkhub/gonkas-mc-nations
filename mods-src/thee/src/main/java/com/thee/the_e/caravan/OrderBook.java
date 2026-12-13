@@ -268,9 +268,10 @@ public final class OrderBook {
                     com.thee.the_e.colony.ColonyLevel.key(server, hauler), TradeNetwork.pathDistance(path)))
                     + CaravanService.mountCapacity(server, data, hauler);
             final int amount = Math.min(Math.min(spare, need), cap);
-            final CaravanService.Dispatch result = path.size() <= 2
+            // The owner's own order: never held to the puppet mayor's budget (#121, ruled Q5).
+            final CaravanService.Dispatch result = com.thee.the_e.mayor.MayorBudget.ownerOrders(() -> path.size() <= 2
                     ? CaravanService.stageDirect(server, data, buyer, seller, buyer, item, amount, gameTime)
-                    : TradeNetwork.stageRouted(server, data, path, item, amount, gameTime);
+                    : TradeNetwork.stageRouted(server, data, path, item, amount, gameTime));
             if (result.ok()) {
                 need -= result.shipped();
                 com.thee.the_e.debug.DebugLog.log(server, com.thee.the_e.debug.DebugLog.Channel.CARAVAN,

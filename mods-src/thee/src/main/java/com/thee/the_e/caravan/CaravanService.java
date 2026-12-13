@@ -368,7 +368,9 @@ public final class CaravanService {
         NO_ROAD,
         // Only a player's order wants these goods, and the price is over the order's cap
         // (thee 1.51.0, #33; OrderBook.priceAllowed).
-        OVER_PRICE_CAP
+        OVER_PRICE_CAP,
+        // The puppet mayor runs the buyer and has spent its daily budget (#121; mayor/MayorBudget).
+        MAYOR_BUDGET_SPENT
     }
 
     public record Dispatch(DispatchResult result, int shipped, long travelTicks, long payment) {
@@ -449,6 +451,9 @@ public final class CaravanService {
             if (!to.canPay(due)) {
                 return new Dispatch(DispatchResult.BUYER_CANNOT_AFFORD, 0, 0L, due);
             }
+            if (com.thee.the_e.mayor.MayorBudget.refuses(server, data, to, due)) {
+                return new Dispatch(DispatchResult.MAYOR_BUDGET_SPENT, 0, 0L, due);
+            }
         }
 
         // Withdraw goods and coin together, so nothing is ever in two places at once.
@@ -465,6 +470,7 @@ public final class CaravanService {
         long freight = imperial ? 0L : roadFreight(data, from, payment, distanceBetween(from, to));
         to.addTreasury(-(payment + freight));
         com.thee.the_e.stock.StationStats.spent(data, to.id(), payment + freight);
+        com.thee.the_e.mayor.MayorBudget.charged(server, data, to, payment + freight);
 
         // Goods sent from an outpost by hand (the operator's command) are fetched like any other:
         // the buyer's crew walks out and back, and is home when it arrives (#116). A crew already
@@ -714,6 +720,9 @@ public final class CaravanService {
         if (!to.canPay(total)) {
             return new Dispatch(DispatchResult.BUYER_CANNOT_AFFORD, 0, 0L, total);
         }
+        if (com.thee.the_e.mayor.MayorBudget.refuses(server, data, to, total)) {
+            return new Dispatch(DispatchResult.MAYOR_BUDGET_SPENT, 0, 0L, total);
+        }
 
         int shipped = fromStock.withdraw(item, shipQuantity);
         if (shipped <= 0) {
@@ -722,6 +731,7 @@ public final class CaravanService {
         fromStock.markFresh(item, gameTime);
         to.addTreasury(-total);
         com.thee.the_e.stock.StationStats.spent(data, to.id(), total);
+        com.thee.the_e.mayor.MayorBudget.charged(server, data, to, total);
         // Both of these are no-ops at a zero fee, which is exactly right for an intra-empire
         // route: nothing was charged, so nothing is credited and no standing is earned. A
         // bridge is not owed reputation for a service it provided for free to its own empire,
@@ -809,6 +819,9 @@ public final class CaravanService {
             if (!to.canPay(due)) {
                 return new Dispatch(DispatchResult.BUYER_CANNOT_AFFORD, 0, 0L, due);
             }
+            if (com.thee.the_e.mayor.MayorBudget.refuses(server, data, to, due)) {
+                return new Dispatch(DispatchResult.MAYOR_BUDGET_SPENT, 0, 0L, due);
+            }
         }
 
         int shipped = fromStock.withdraw(item, shipQuantity);
@@ -825,6 +838,7 @@ public final class CaravanService {
                 : roadFreight(data, from, payment, distanceBetween(from, to));
         to.addTreasury(-(payment + freight));
         com.thee.the_e.stock.StationStats.spent(data, to.id(), payment + freight);
+        com.thee.the_e.mayor.MayorBudget.charged(server, data, to, payment + freight);
 
         // RAIL FREIGHT (thee 1.42.0): when a train serves this pair, or rail is the only link,
         // the goods wait at the origin's platform for a train instead of a caravan forming.
@@ -897,6 +911,9 @@ public final class CaravanService {
         if (!to.canPay(total)) {
             return new Dispatch(DispatchResult.BUYER_CANNOT_AFFORD, 0, 0L, total);
         }
+        if (com.thee.the_e.mayor.MayorBudget.refuses(server, data, to, total)) {
+            return new Dispatch(DispatchResult.MAYOR_BUDGET_SPENT, 0, 0L, total);
+        }
 
         int shipped = fromStock.withdraw(item, shipQuantity);
         if (shipped <= 0) {
@@ -905,6 +922,7 @@ public final class CaravanService {
         fromStock.markFresh(item, gameTime);
         to.addTreasury(-total);
         com.thee.the_e.stock.StationStats.spent(data, to.id(), total);
+        com.thee.the_e.mayor.MayorBudget.charged(server, data, to, total);
 
         CaravanJob job = CaravanJob.create(from.id(), bridge.id(), Optional.of(to.id()), item, shipped,
                 goodsPayment, fee, freight, gameTime, reserveHorse(server, data, from));

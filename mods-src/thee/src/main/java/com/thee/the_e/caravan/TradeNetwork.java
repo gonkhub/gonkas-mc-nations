@@ -269,6 +269,9 @@ public final class TradeNetwork {
         if (!free && !to.canPay(due)) {
             return refused(CaravanService.DispatchResult.BUYER_CANNOT_AFFORD, due);
         }
+        if (com.thee.the_e.mayor.MayorBudget.refuses(server, data, to, due)) {
+            return refused(CaravanService.DispatchResult.MAYOR_BUDGET_SPENT, due);
+        }
         final int shipped = fromStock.withdraw(item, ship);
         if (shipped <= 0) {
             return refused(CaravanService.DispatchResult.NOTHING_TO_SEND, 0L);
@@ -277,6 +280,7 @@ public final class TradeNetwork {
         if (due > 0L) {
             to.addTreasury(-due);
             com.thee.the_e.stock.StationStats.spent(data, to.id(), due);
+            com.thee.the_e.mayor.MayorBudget.charged(server, data, to, due);
             TreasuryService.recordTrade(to, due, gameTime);
         }
         final Shipment shipment = Shipment.create(from.id(), to.id(), item, shipped, payment, freight, feeEach,

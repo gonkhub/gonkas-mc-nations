@@ -649,6 +649,10 @@ public final class SettlementCommand {
                 source.sendFailure(Component.literal("Over the price cap the buyer's order set"));
                 return 0;
             }
+            case MAYOR_BUDGET_SPENT -> {
+                source.sendFailure(Component.literal(to.name() + "'s mayor has spent its budget for today"));
+                return 0;
+            }
             case BUYER_CANNOT_AFFORD -> {
                 source.sendFailure(Component.literal(to.name() + " cannot afford this - needs "
                         + DebugLog.spurs(dispatch.payment()) + " spurs"));
@@ -731,6 +735,10 @@ public final class SettlementCommand {
             }
             case OVER_PRICE_CAP -> {
                 source.sendFailure(Component.literal("Over the price cap the buyer's order set"));
+                return 0;
+            }
+            case MAYOR_BUDGET_SPENT -> {
+                source.sendFailure(Component.literal(to.name() + "'s mayor has spent its budget for today"));
                 return 0;
             }
             case BUYER_CANNOT_AFFORD -> {

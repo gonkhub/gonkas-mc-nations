@@ -211,6 +211,18 @@ final class MayorScenario {
             report.equal("and set the budget", Mayor.Change.OK, Mayor.setBudget(server, mayor, ref, 900L));
             report.check("switched on, it runs, within that budget", Mayor.runs(ref, record)
                     && Mayor.budget(record) == 900L, "budget=" + Mayor.budget(record));
+            // The daily budget (slice 7): what the network charges it as a buyer, owner's orders aside.
+            report.check("within its budget it may buy", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 900L), "");
+            report.check("past it, not", com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 901L), "");
+            com.thee.the_e.mayor.MayorBudget.charged(server, data, record, 600L);
+            report.check("what it spent today counts", com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 301L)
+                    && !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 300L), "spent="
+                    + record.mayor().spentOn(com.thee.the_e.mayor.MayorBudget.day(server)));
+            report.check("the owner's own orders are never held to it (Q5)", !com.thee.the_e.mayor.MayorBudget.ownerOrders(
+                    () -> com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 5000L)), "");
+            Mayor.setPuppet(server, mayor, ref, false);
+            report.check("switched off, nothing is capped", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 5000L), "");
+            Mayor.setPuppet(server, mayor, ref, true);
             report.equal("a puppeted colony is still its owner's: nobody else can volunteer",
                     StandingColonies.Result.HAS_A_MAYOR, StandingColonies.volunteer(server, stranger, ref));
         } finally {
