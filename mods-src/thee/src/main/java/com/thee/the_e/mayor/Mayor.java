@@ -416,7 +416,7 @@ public final class Mayor {
         return 1;
     }
 
-    private static String explain(Change change) {
+    public static String explain(Change change) {
         return switch (change) {
             case NOT_IN_A_COLONY -> "Stand inside your colony";
             case NO_OWNER -> "This colony has no mayor, so it runs itself. Volunteer to run it";

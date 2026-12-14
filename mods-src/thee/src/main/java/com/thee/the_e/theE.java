@@ -230,6 +230,7 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.caravan.TradeMapNetwork::register);
         // The counter: selling to the colony you are standing in, from the map or /sell (#113).
         modEventBus.addListener(com.thee.the_e.caravan.CounterNetwork::register);
+        modEventBus.addListener(com.thee.the_e.mayor.MayorNetwork::register);
         // The ways the Sculk has cut, for the world map (#118). Sends nothing while it is off.
         modEventBus.addListener(com.thee.the_e.sculk.SculkMapNetwork::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);

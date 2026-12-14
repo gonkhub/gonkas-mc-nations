@@ -270,6 +270,13 @@ final class MayorScenario {
             report.equal("and set the budget", Mayor.Change.OK, Mayor.setBudget(server, mayor, ref, 900L));
             report.check("switched on, it runs, within that budget", Mayor.runs(ref, record)
                     && Mayor.budget(record) == 900L, "budget=" + Mayor.budget(record));
+            // What the Mayor page in the Town Hall window is sent (slice 10; the page itself is client-only).
+            final com.thee.the_e.mayor.MayorNetwork.Status page = com.thee.the_e.mayor.MayorNetwork.status(server, mayor,
+                    hall, "");
+            report.check("the Mayor page shows the owner it is on, at 900 a day, and theirs to change", page.on()
+                    && page.mine() && !page.unowned() && page.budget() == 900L, page.toString());
+            report.check("a stranger sees it, but not as theirs", !com.thee.the_e.mayor.MayorNetwork.status(server,
+                    stranger, hall, "").mine(), "");
             // The daily budget (slice 7): what the network charges it as a buyer, owner's orders aside.
             report.check("within its budget it may buy", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 900L), "");
             report.check("past it, not", com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 901L), "");

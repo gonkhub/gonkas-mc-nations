@@ -6,6 +6,9 @@
   "mixins": [
     "ColonySpacingMixin"
   ],
+  "client": [
+    "TownHallMayorTabMixin"
+  ],
   "injectors": {
     "defaultRequire": 0
   }
