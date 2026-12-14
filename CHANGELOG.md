@@ -17,7 +17,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Potions go in cocktails.** A potion from the brewing stand now adds its effect to a Signature Cocktail in the tavern's Shaker, the same as an aged drink: vanilla potions and the regional ones (Resistance, Absorption, Health Boost, Featherfall and the rest).
 
 
 ## 0.26.0 - 2026-12-14

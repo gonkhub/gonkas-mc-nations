@@ -187,7 +187,10 @@ var contentModJars = [
         "handcrafted-neoforge-1.21.1-4.0.3.jar",
         "resourcefullib-neoforge-1.21-3.0.12.jar",
         "createdeco-2.1.3.jar",
-        "createaddition-1.6.0.jar"
+        "createaddition-1.6.0.jar",
+        // Kaleidoscope Tavern, no dependencies of its own: the cocktail-potions scenario proves
+        // CocktailPotionMixin applies (#123). Also compileOnly through nationsMods.
+        "kaleidoscopetavern-*-neoforge+mc1.21.1.jar"
 ]
 
 // `-Pdrop=tide,crabbers` leaves those jars out, matching on any part of the filename. This set
@@ -243,7 +246,9 @@ var nationsMods = files(
         // Claim borders (#110): Big Cannons' ProjectileDamageEvent (settlement/CannonClaims,
         // guarded behind ModList.isLoaded) and Alex's Caves' nuke (an optional mixin config).
         "${nations_mods_dir}/createbigcannons-5.11.7+mc.1.21.1.jar",
-        "${nations_mods_dir}/alexscaves-2.0.4.jar")
+        "${nations_mods_dir}/alexscaves-2.0.4.jar",
+        // Brewed potions in the tavern's Shaker (#123): an optional mixin config.
+        "${nations_mods_dir}/kaleidoscopetavern-1.2.0-neoforge+mc1.21.1.jar")
 
 // Libraries the pack's mods ship only as jar-in-jar. Unpacked from those mods at build time
 // rather than committed: compileOnly, since at runtime the mods load their own copies.
