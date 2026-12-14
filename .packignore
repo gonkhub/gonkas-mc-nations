@@ -41,6 +41,7 @@ minecraft/bluemap/logs
 
 # per-player state, not pack content
 minecraft/xaero
+minecraft/particular_cache
 minecraft/usercache.json
 minecraft/usernamecache.json
 minecraft/patchouli_data.json
