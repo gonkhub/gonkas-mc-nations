@@ -240,6 +240,8 @@ public class theE {
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
         // Road openings (#126): /roads.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.roads.RoadNews::register);
+        // Experimental features, each switched by its own data/thee/prototypes/<name>.json.
+        com.thee.the_e.proto.Prototypes.init();
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                     if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {

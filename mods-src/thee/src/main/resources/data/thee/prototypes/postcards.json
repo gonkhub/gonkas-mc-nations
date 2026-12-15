@@ -1,0 +1,8 @@
+{
+  "_comment": "PROTOTYPE (#140). Postcards: /postcard write, /postcard send. A card takes blocks / blocks_per_day Minecraft days to arrive, never less than min_seconds or more than max_days. Set enabled to false to switch it off.",
+  "enabled": true,
+  "blocks_per_day": 8000,
+  "min_seconds": 60,
+  "max_days": 2,
+  "cross_dimension_blocks": 5000
+}
