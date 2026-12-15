@@ -237,12 +237,9 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.sculk.SculkMapNetwork::register);
         // Frontier camps, marked on everyone's world map with their distance (#130).
         modEventBus.addListener(com.thee.the_e.outpost.FrontierCampNetwork::register);
-        // Fairs, marked on everyone's world map while a colony holds one (#133).
-        modEventBus.addListener(com.thee.the_e.festival.FestivalNetwork::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
-        // The Gazette (#126): /gazette, and the headline of an unread dispatch at login.
-        NeoForge.EVENT_BUS.addListener(com.thee.the_e.gazette.Gazette::register);
-        NeoForge.EVENT_BUS.addListener(com.thee.the_e.gazette.Gazette::onLogin);
+        // Road openings (#126): /roads.
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.roads.RoadNews::register);
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                     if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
@@ -280,15 +277,10 @@ public class theE {
             com.thee.the_e.caravan.TradeMapNetwork.tick(event.getServer());
             // Every colony's wanted board, every half minute (#114).
             com.thee.the_e.caravan.CounterNetwork.tick(event.getServer());
-            // The Gazette's dispatch, at each overworld dawn (#126).
-            com.thee.the_e.gazette.Gazette.tick(event.getServer());
             // Colonies that run themselves send gifts to their neighbours, once a day at most (#131).
             com.thee.the_e.mayor.Envoys.tick(event.getServer());
             com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
             com.thee.the_e.outpost.FrontierCampNetwork.tick(event.getServer());
-            // A colony whose Town Hall reaches a new level holds a fair for a day (#133).
-            com.thee.the_e.festival.Festivals.tick(event.getServer());
-            com.thee.the_e.festival.FestivalNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
             // Ground a dead city held goes back, a couple of chunks a tick (#118).

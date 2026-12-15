@@ -140,8 +140,11 @@ public final class OutpostCommand {
                     + (outpost.trusted().isEmpty() ? "" : ", " + outpost.trusted().size() + " trusted")), false);
         }
         final int count = held;
-        source.sendSuccess(() -> Component.literal((count == 0 ? "You hold no outposts. " : "")
-                + "Your next one costs " + Outposts.price(source.getServer(), player.getUUID()) + " spurs."), false);
+        final long next = Outposts.price(source.getServer(), player.getUUID());
+        if (count == 0 || next > 0L) {
+            source.sendSuccess(() -> Component.literal((count == 0 ? "You hold no outposts. " : "")
+                    + (next > 0L ? "Your next one costs " + next + " spurs." : "Outposts are free.")), false);
+        }
         return held;
     }
 

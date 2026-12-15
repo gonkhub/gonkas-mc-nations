@@ -107,7 +107,7 @@ public final class TradeNetwork {
         graphBuiltAt = now;
         // A pair joined for the first time ever is news (#126). After the cache is set, so the
         // links it reads are these.
-        com.thee.the_e.gazette.Gazette.linksBuilt(server, links(server, data));
+        com.thee.the_e.roads.RoadNews.linksBuilt(server, links(server, data));
         return built;
     }
 
@@ -404,10 +404,7 @@ public final class TradeNetwork {
         final long[] money = shipment.close(accepted);
         final Settlement seller = data.byId(shipment.sellerId());
         if (shipment.gift().isPresent()) {
-            // A gift is its own news (Envoys), not a delivery for the Gazette's biggest-sale line.
             com.thee.the_e.mayor.Envoys.received(server, shipment.gift().get(), item, accepted);
-        } else {
-            com.thee.the_e.gazette.Gazette.delivered(server, item, accepted, seller, buyer);
         }
         if (seller != null && (money[0] > 0L || money[1] > 0L)) {
             final long paid = com.thee.the_e.market.Economy.settleSale(server, data, seller, money[0], money[1],

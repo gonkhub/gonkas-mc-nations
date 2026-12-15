@@ -269,7 +269,6 @@ public final class FreightService {
             long paid = waybill.shareOf(waybill.payment(), accepted) + waybill.shareOf(waybill.freight(), accepted);
             Waybill rest = waybill.less(accepted);
             Settlement origin = data.byId(waybill.originId());
-            com.thee.the_e.gazette.Gazette.delivered(server, item, accepted, origin, destination);
             if (accepted > 0 && origin != null && paid > 0L) {
                 // Through Economy.settleSale (1.50.0, #32): market fee off the goods, mint on top.
                 final long credited = com.thee.the_e.market.Economy.settleSale(server, data, origin,

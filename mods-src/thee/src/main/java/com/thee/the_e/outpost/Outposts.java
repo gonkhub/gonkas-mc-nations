@@ -166,10 +166,16 @@ public final class Outposts {
                 : config.outpostRoadRange();
     }
 
-    // "Frontier camp - 34,200 blocks out": what the map and the Gazette call one. Rounded down to
-    // the hundred, as a traveller would give it.
+    // "Frontier camp - 34,200 blocks out": what the map and the announcement call one. Rounded down
+    // to the hundred, as a traveller would give it.
     public static String campDistance(int blocksOut) {
         return String.format(java.util.Locale.ROOT, "%,d", blocksOut / 100 * 100);
+    }
+
+    // "A frontier camp went up 34,200 blocks out: Gonk's outpost."
+    public static net.minecraft.network.chat.Component campAnnouncement(String name, int blocksOut) {
+        return net.minecraft.network.chat.Component.literal("A frontier camp went up " + campDistance(blocksOut)
+                + " blocks out: " + name + ".").withStyle(net.minecraft.ChatFormatting.GOLD);
     }
 
     // May an outpost go here, and what would it cost this player? Does not ask whether they can
@@ -287,8 +293,12 @@ public final class Outposts {
                 server.overworld().getGameTime(), List.of());
         outposts.put(outpost);
         com.thee.the_e.caravan.TradeNetwork.invalidate();
-        com.thee.the_e.gazette.Gazette.founded(server, settlement.name(), true,
-                camp(dimension, pos) ? distanceOut(pos) : 0);
+        // A camp is news when it goes up, to everyone online (#130). Said once, when it happens:
+        // a quiet server says nothing.
+        if (camp(dimension, pos) && com.thee.the_e.roads.RoadNews.enabled()) {
+            server.getPlayerList().broadcastSystemMessage(campAnnouncement(settlement.name(), distanceOut(pos)),
+                    false);
+        }
         theE.LOGGER.info("[{}] outpost founded by {} at {} in {}: \"{}\"", theE.MODID, ownerName,
                 pos.toShortString(), dimension.location(), settlement.name());
         return outpost;

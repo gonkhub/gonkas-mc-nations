@@ -7,8 +7,6 @@ import java.util.UUID;
 import com.thee.the_e.caravan.RoadRoute;
 import com.thee.the_e.caravan.TradeNetwork;
 import com.thee.the_e.colony.ColonyIntegration;
-import com.thee.the_e.gazette.Gazette;
-import com.thee.the_e.gazette.GazetteData;
 import com.thee.the_e.market.MarketData;
 import com.thee.the_e.outpost.FrontierCampNetwork;
 import com.thee.the_e.outpost.Outpost;
@@ -19,7 +17,6 @@ import com.thee.the_e.settlement.SettlementData;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 
@@ -32,7 +29,7 @@ import net.minecraft.world.level.Level;
 //     outpost_road_range: a road 150 blocks off joins the camp and not the near one
 //   - the same spot in the nether is no camp
 //   - everybody's map is sent the camp, with its distance, and not the near outpost
-//   - the Gazette's line for a new camp says how far out it went up
+//   - the announcement of a new camp says how far out it went up
 // The map drawing and a real colony's crew walking the longer road are not covered: the rig has
 // no client and no Minecolonies. The road is checked through RoadRoute.outpostWalk, with the
 // range RoadRoute.outpostRoad itself asks Outposts.roadRange for.
@@ -63,11 +60,6 @@ final class FrontierCampScenario {
         final BlockPos near = new BlockPos(line / 3, 120, line / 3);
         final BlockPos nearToo = near.offset(4 * spacing, 0, 0);
         final List<Outpost> made = new ArrayList<>();
-        final GazetteData world = GazetteData.get(server);
-        // The day keeps only so many foundings, and the rig's day may be full of earlier runs':
-        // cleared for this run and put back after it.
-        final List<GazetteData.Founding> alreadyToday = List.copyOf(world.today().founded());
-        world.today().founded().clear();
         try {
             report.check("a spot past the line is a camp and one inside it is not",
                     Outposts.camp(dim, farA) && !Outposts.camp(dim, near), "line=" + line);
@@ -132,50 +124,15 @@ final class FrontierCampScenario {
                     camps.stream().noneMatch(c -> (c.x() == near.getX() && c.z() == near.getZ())
                             || (c.x() == farA.getX() && c.z() == farA.getZ())), "camps=" + camps);
 
-            // ---- the Gazette ----
-            if (Gazette.enabled()) {
-                final GazetteData.Founding founding = world.today().founded().stream()
-                        .filter(f -> campSettlement != null && f.name().equals(campSettlement.name()))
-                        .findFirst().orElse(null);
-                report.check("founding a camp tells the Gazette how far out it went up",
-                        founding != null && founding.outpost() && founding.camp() == out, "founding=" + founding);
-                final Settlement nearSettlement = SettlementData.get(server).byId(nearOne.id());
-                report.check("and a near outpost goes in as an outpost and nothing more",
-                        world.today().founded().stream().anyMatch(f -> nearSettlement != null
-                                && f.name().equals(nearSettlement.name()) && f.outpost() && f.camp() == 0), "");
-            } else {
-                report.check("NOTE: the Gazette is switched off; its hook is not checked", true, "");
-            }
-            final GazetteData paper = new GazetteData();
-            paper.dawn(0L);
-            paper.founded("Gonk's outpost", true, 34_250);
-            paper.founded("Gonk's outpost 2", true, 0);
-            final GazetteData.Day issue = paper.dawn(1L);
-            final List<String> lines = issue == null ? List.of()
-                    : Gazette.dispatch(issue).stream().map(Component::getString).toList();
-            report.check("the dispatch says: A frontier camp went up 34,200 blocks out",
-                    lines.stream().anyMatch(l -> l.contains("A frontier camp went up 34,200 blocks out: Gonk's outpost.")),
-                    "lines=" + lines);
-            report.check("and a near outpost still went up in the wilds",
-                    lines.stream().anyMatch(l -> l.contains("Gonk's outpost 2 went up in the wilds.")), "lines=" + lines);
-            report.check("the headline names the camp's distance", issue != null
-                    && Gazette.headline(issue).getString().contains("a frontier camp went up 34,200 blocks out"),
-                    issue == null ? "" : Gazette.headline(issue).getString());
-            final GazetteData loaded = GazetteData.load(
-                    paper.save(new net.minecraft.nbt.CompoundTag(), server.registryAccess()), server.registryAccess());
-            final GazetteData.Founding kept = loaded.latest() == null || loaded.latest().founded().isEmpty() ? null
-                    : loaded.latest().founded().get(0);
-            report.check("and a camp's distance survives a save", kept != null && kept.camp() == 34_250,
-                    "kept=" + kept);
+            // ---- the announcement ----
+            report.equal("a new camp is announced with how far out it went up",
+                    "A frontier camp went up 34,200 blocks out: Gonk's outpost.",
+                    Outposts.campAnnouncement("Gonk's outpost", 34_250).getString());
         } finally {
             for (Outpost outpost : made) {
                 Outposts.lost(server, outpost.dimension(), outpost.pos());
                 data.remove(outpost.id());
             }
-            // What found() told the world's Gazette, so the rig's next dawn does not print it.
-            world.today().founded().clear();
-            world.today().founded().addAll(alreadyToday);
-            world.setDirty();
             TradeNetwork.invalidate();
         }
     }

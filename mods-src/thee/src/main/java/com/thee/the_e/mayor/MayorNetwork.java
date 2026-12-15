@@ -103,10 +103,25 @@ public final class MayorNetwork {
         }
     }
 
+    // The owner moves the colony to its next temperament (#134): the Mayor page's button. Its own
+    // optional channel, so the page hides the button on a server without it.
+    public record Temper(BlockPos hall) implements CustomPacketPayload {
+        public static final Type<Temper> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID,
+                "mayor_temper"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Temper> STREAM_CODEC = StreamCodec.of(
+                (buf, temper) -> buf.writeBlockPos(temper.hall()), buf -> new Temper(buf.readBlockPos()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(final RegisterPayloadHandlersEvent event) {
         final net.neoforged.neoforge.network.registration.PayloadRegistrar registrar = event.registrar(VERSION).optional();
         registrar.playToServer(Ask.TYPE, Ask.STREAM_CODEC, MayorNetwork::handleAsk);
         registrar.playToServer(Set.TYPE, Set.STREAM_CODEC, MayorNetwork::handleSet);
+        registrar.playToServer(Temper.TYPE, Temper.STREAM_CODEC, MayorNetwork::handleTemper);
         registrar.playToClient(Status.TYPE, Status.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.thee.the_e.client.ClientMayor.accept(payload)));
         registrar.playToClient(Mood.TYPE, Mood.STREAM_CODEC,
@@ -136,6 +151,22 @@ public final class MayorNetwork {
             if (change == Mayor.Change.OK && payload.budget() >= 0L) {
                 change = Mayor.setBudget(server, player, ref, payload.budget());
             }
+            answer(player, status(server, player, payload.hall(),
+                    change == Mayor.Change.OK ? "" : Mayor.explain(change)));
+        });
+    }
+
+    private static void handleTemper(final Temper payload, final IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (!(context.player() instanceof ServerPlayer player) || !near(player, payload.hall())) {
+                return;
+            }
+            final MinecraftServer server = player.server;
+            final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(),
+                    payload.hall());
+            final Settlement record = ref == null ? null : SettlementData.get(server).byId(SettlementData.idForColony(ref));
+            final Mayor.Change change = record == null ? Mayor.Change.NOT_IN_A_COLONY
+                    : Mayor.setTemperament(server, player, ref, Mayor.temperament(record).next());
             answer(player, status(server, player, payload.hall(),
                     change == Mayor.Change.OK ? "" : Mayor.explain(change)));
         });

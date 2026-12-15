@@ -5,6 +5,7 @@ import java.util.function.Predicate;
 import org.jetbrains.annotations.Nullable;
 
 import com.mojang.brigadier.arguments.LongArgumentType;
+import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.thee.the_e.colony.ColonyIntegration;
@@ -59,7 +60,8 @@ public final class Mayor {
         return ColonyIntegration.isUnowned(ref) || (ColonyIntegration.ownerOf(ref) != null && record.mayor().enabled());
     }
 
-    // The colony's temperament (#134): rolled once from its settlement id, then kept.
+    // The colony's temperament (#134): rolled once from its settlement id, then kept, unless the
+    // owner chose one.
     public static Temperament temperament(Settlement record) {
         if (record.mayor().settleTemperament(record.id())) {
             record.markMayorDirty();
@@ -316,6 +318,11 @@ public final class Mayor {
                 .then(Commands.literal("budget")
                         .then(Commands.argument("spurs", LongArgumentType.longArg(0L))
                                 .executes(context -> budget(context, LongArgumentType.getLong(context, "spurs")))))
+                .then(Commands.literal("temperament")
+                        .then(Commands.argument("kind", StringArgumentType.word())
+                                .suggests((context, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        java.util.Arrays.stream(Temperament.values()).map(Temperament::id), builder))
+                                .executes(context -> temperament(context, StringArgumentType.getString(context, "kind")))))
                 .then(Commands.literal("status").executes(Mayor::status)));
     }
 
@@ -347,6 +354,20 @@ public final class Mayor {
             return refused;
         }
         record.mayor().setBudget(spurs);
+        record.markMayorDirty();
+        return Change.OK;
+    }
+
+    // The owner chooses what the mayor puts first (#134). Allowed whether or not the mayor is on
+    // yet, so it can be set before switching on; a colony nobody owns keeps its roll.
+    public static Change setTemperament(MinecraftServer server, ServerPlayer player,
+            @Nullable ColonyIntegration.ColonyRef ref, Temperament chosen) {
+        final Settlement record = ownersRecord(server, player, ref);
+        final Change refused = refusal(player, ref, record);
+        if (refused != null) {
+            return refused;
+        }
+        record.mayor().setTemperament(chosen);
         record.markMayorDirty();
         return Change.OK;
     }
@@ -397,6 +418,25 @@ public final class Mayor {
         final Change change = setBudget(source.getServer(), player, here(source, player), spurs);
         if (change == Change.OK) {
             source.sendSuccess(() -> Component.literal("The mayor may spend " + spurs + " spurs a day"), false);
+            return 1;
+        }
+        source.sendFailure(Component.literal(explain(change)));
+        return 0;
+    }
+
+    private static int temperament(CommandContext<CommandSourceStack> context, String kind)
+            throws CommandSyntaxException {
+        final CommandSourceStack source = context.getSource();
+        final ServerPlayer player = source.getPlayerOrException();
+        final Temperament chosen = Temperament.byId(kind);
+        if (chosen == null) {
+            source.sendFailure(Component.literal("No such temperament. Pick one of: builder, trader, fisher, "
+                    + "farmer, scholar"));
+            return 0;
+        }
+        final Change change = setTemperament(source.getServer(), player, here(source, player), chosen);
+        if (change == Change.OK) {
+            source.sendSuccess(() -> Component.literal("Temperament: " + chosen.describe()), false);
             return 1;
         }
         source.sendFailure(Component.literal(explain(change)));

@@ -51,8 +51,8 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 //   - TO WHOM: the nearest colony on the network, by distance along the path, that has a station
 //     and an owner and does not run itself. Never an outpost.
 //   - ON ARRIVAL: when the gift's last shipment closes, the receiving colony's owner, if online, is
-//     told what came ("Banana's mayor sends a gift: 32 Taiga Resin, 16 Salmon."), and the Gazette
-//     prints "Banana sent a gift to Subwayn." A gift that came back (no way through) says nothing.
+//     told what came ("Banana's mayor sends a gift: 32 Taiga Resin, 16 Salmon."). A gift that came
+//     back (no way through) says nothing.
 //
 // CHAT ONLY: no packet, no registry entry. `envoys.enabled` in prices.json turns it off.
 public final class Envoys {
@@ -317,8 +317,6 @@ public final class Envoys {
         if (player != null) {
             player.sendSystemMessage(line);
         }
-        com.thee.the_e.gazette.Gazette.gifted(server, pending.senderName(),
-                receiver != null ? receiver.name() : pending.receiverName());
     }
 
     // "Banana's mayor sends a gift: 32 Taiga Resin, 16 Salmon."

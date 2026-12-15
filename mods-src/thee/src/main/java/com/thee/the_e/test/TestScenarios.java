@@ -95,9 +95,8 @@ final class TestScenarios {
         register.accept("mayor-plan", MayorPlanScenario::run);
         register.accept("mayor", MayorScenario::run);
         register.accept("station-platform", StationPlatformScenario::run);
-        register.accept("gazette", GazetteScenario::run);
+        register.accept("roads", RoadNewsScenario::run);
         register.accept("envoys", EnvoysScenario::run);
-        register.accept("festival", FestivalScenario::run);
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
         register.accept("config", TestScenarios::config);
 

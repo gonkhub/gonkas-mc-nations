@@ -22,6 +22,13 @@
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
     </view>
 
+    <!-- The owner picks what the mayor puts first (#134); hidden on a server without the channel. -->
+    <view id="temper" size="148 17" pos="106 150" visible="false">
+        <text id="temperlabel" label="Temperament" pos="0 3" size="82 11" color="black"/>
+        <button id="temperbutton" size="64 17" pos="84 0" label="Change" color="black"
+                source="minecolonies:textures/gui/builderhut/builder_button_small.png"/>
+    </view>
+
     <view id="budget" size="148 34" pos="276 66">
         <text id="budgetlabel" label="Daily budget" pos="0 0" size="148 11" color="black" textalign="MIDDLE"/>
         <button id="budgetdown" size="29 16" pos="0 15" label="-500" color="black"

@@ -51,8 +51,6 @@ final class XaeroRouteLayer {
     private static final int DOCK = 0xFF4FA0FF;
     // A frontier camp's ring and label (#130).
     private static final int CAMP = 0xFFE05A3A;
-    // A colony holding a fair: its ring and label (#133).
-    private static final int FAIR = 0xFFF2D24B;
     private static final float NODE = 4f;
     // How near the cursor has to be to a colony's square, in screen pixels, to open its card.
     private static final double HOVER_PIXELS = 9.0D;
@@ -350,13 +348,6 @@ final class XaeroRouteLayer {
                 // it is, so explorers can steer by them.
                 final com.thee.the_e.outpost.FrontierCampNetwork.Camp camp =
                         ClientFrontierCamps.at(node.dimension(), node.x(), node.z());
-                // A fair (#133): a gold ring outside everything else, and a line saying so.
-                final com.thee.the_e.festival.FestivalNetwork.Fair fair =
-                        ClientFestivals.at(node.dimension(), node.x(), node.z());
-                if (fair != null) {
-                    square(vc, matrix, x, z, NODE + 6f, 0xFF000000);
-                    square(vc, matrix, x, z, NODE + 5f, FAIR);
-                }
                 if (camp != null) {
                     square(vc, matrix, x, z, NODE + 4f, 0xFF000000);
                     square(vc, matrix, x, z, NODE + 3f, CAMP);
@@ -377,10 +368,6 @@ final class XaeroRouteLayer {
                 }
                 if (camp != null) {
                     label(gg, camp.label(), x + NODE + 4f, z, 2f, labelY, CAMP);
-                    labelY += 10f;
-                }
-                if (fair != null) {
-                    label(gg, fair.label(), x + NODE + 4f, z, 4f, labelY, FAIR);
                 }
                 return false;
             }

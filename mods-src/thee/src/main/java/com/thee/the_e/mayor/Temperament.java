@@ -11,7 +11,10 @@ import org.jetbrains.annotations.Nullable;
 // what the colony's station is keenest to sell (StationService).
 //
 // Rolled ONCE per colony from its settlement id, so it is the same on every server start, and then
-// kept in MayorState so it never changes even if this roll ever does. Plain Java: no Minecraft.
+// kept in MayorState so it never changes even if this roll ever does. A colony nobody owns keeps its
+// roll; the owner of a colony may choose instead, on the Mayor page or with /mayor temperament
+// (the user's ruling, 2026-12-15: "if a player manually changes one of their colonies to be run by
+// a puppet mayor, allow them to choose which temperament to prioritize"). Plain Java: no Minecraft.
 public enum Temperament {
     BUILDER("builder", "Builder", "keen to build"),
     TRADER("trader", "Trader", "keen to sell"),
@@ -51,6 +54,11 @@ public enum Temperament {
             }
         }
         return null;
+    }
+
+    // The one after this, round to the first again: what the Mayor page's button moves to.
+    public Temperament next() {
+        return values()[(ordinal() + 1) % values().length];
     }
 
     // The roll: a fixed mix of the settlement id, so one colony always gets the same one and many

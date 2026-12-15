@@ -13,7 +13,6 @@ import com.thee.the_e.caravan.TradeNetwork;
 import com.thee.the_e.caravan.TradeNetworkData;
 import com.thee.the_e.colony.ColonyDemand;
 import com.thee.the_e.colony.ColonyIntegration;
-import com.thee.the_e.gazette.GazetteData;
 import com.thee.the_e.mayor.EnvoyData;
 import com.thee.the_e.mayor.Envoys;
 import com.thee.the_e.settlement.Settlement;
@@ -33,7 +32,7 @@ import net.minecraft.world.item.Items;
 //   - one gift goes to the nearest player colony: what it asks for first, then the biggest
 //     surpluses, at most three kinds and 32 of each; nothing it is not selling
 //   - the goods leave the giver's station at once, and reach the receiver only on arrival
-//   - on arrival the owner's line names the goods, and the Gazette has "X sent a gift to Y."
+//   - on arrival the owner's line names the goods
 //   - no second gift before 7 days, and one on the 7th
 //   - nothing sent with no surplus
 //   - nothing sent to a colony that runs itself (the nearer one skipped for the next, then none)
@@ -164,12 +163,6 @@ final class EnvoysScenario {
                 && line.startsWith(giver.name() + "'s mayor sends a gift: ") && line.contains("20 ")
                 && line.contains("32 ") && line.endsWith("."),
                 "line=" + line);
-        final GazetteData.Day today = GazetteData.get(server).today();
-        report.check("the Gazette has it", today.gifts().stream()
-                .anyMatch(g -> g.from().equals(giver.name()) && g.to().equals(near.name())),
-                "gifts=" + today.gifts().size());
-        report.check("in its words", com.thee.the_e.gazette.Gazette.giftLine(
-                new GazetteData.Gift("Banana", "Subwayn")).equals("Banana sent a gift to Subwayn."));
 
         // ---- once a week ----
         report.equal("no second gift the next day", 0, Envoys.dawn(server, day + 1));

@@ -237,6 +237,22 @@ final class MayorPlanScenario {
         report.check("a save from before temperaments loads, and rolls the same one", !old.toString().contains("temperament")
                 && without.temperament() == null && without.settleTemperament(one)
                 && without.temperament() == Temperament.roll(one), old.toString());
+        // The owner's choice replaces the roll, and is what is saved (2026-12-15).
+        final Temperament notRolled = Temperament.roll(one).next();
+        withIt.setTemperament(notRolled);
+        final MayorState chosen = MayorState.CODEC.parse(JsonOps.INSTANCE,
+                MayorState.CODEC.encodeStart(JsonOps.INSTANCE, withIt).getOrThrow()).getOrThrow();
+        report.check("an owner's choice replaces the roll and is saved", chosen.temperament() == notRolled
+                && !chosen.settleTemperament(one), "");
+        Temperament walk = Temperament.BUILDER;
+        final java.util.Set<Temperament> seen = java.util.EnumSet.noneOf(Temperament.class);
+        for (int i = 0; i < Temperament.values().length; i++) {
+            seen.add(walk);
+            walk = walk.next();
+        }
+        report.check("the page's button walks through every temperament and back round",
+                walk == Temperament.BUILDER && seen.size() == Temperament.values().length, seen.toString());
+        withIt.setTemperament(Temperament.roll(one));
         withIt.handOver();
         report.check("a hand-over keeps it", withIt.temperament() == Temperament.roll(one), "");
         report.equal("the Mayor page's line", "Trader \u2014 keen to sell.", Temperament.TRADER.describe());

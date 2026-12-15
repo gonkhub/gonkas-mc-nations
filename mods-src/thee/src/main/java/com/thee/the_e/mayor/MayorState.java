@@ -61,8 +61,8 @@ public final class MayorState {
     // What the mayor taught each crafter (hut key to item ids). A recipe on this list the hut no
     // longer holds was removed by the owner, and is never taught again.
     private final Map<String, java.util.List<String>> taught = new HashMap<>();
-    // The colony's temperament (#134), by its id; null until first rolled. Kept for good: a
-    // hand-over does not change it.
+    // The colony's temperament (#134), by its id; null until first rolled. Kept: a hand-over does
+    // not change it. Only the owner choosing one does (Mayor.setTemperament).
     @Nullable
     private String temperament;
 
@@ -96,6 +96,11 @@ public final class MayorState {
         }
         temperament = Temperament.roll(settlement).id();
         return true;
+    }
+
+    // The owner's choice, which replaces the roll for good.
+    public void setTemperament(Temperament chosen) {
+        temperament = chosen.id();
     }
 
     public boolean enabled() {

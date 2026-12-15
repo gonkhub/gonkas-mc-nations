@@ -35,6 +35,7 @@ public class MayorWindow extends AbstractWindowTownHall {
         registerButton("puppettoggle", this::toggle);
         registerButton("budgetup", () -> budget(STEP));
         registerButton("budgetdown", () -> budget(-STEP));
+        registerButton("temperbutton", this::temper);
     }
 
     @Override
@@ -64,6 +65,20 @@ public class MayorWindow extends AbstractWindowTownHall {
         }
     }
 
+    // The owner moves the colony on to its next temperament (#134); the server checks they own it.
+    private void temper() {
+        if (last != null && last.mine() && canTemper()) {
+            PacketDistributor.sendToServer(new MayorNetwork.Temper(hall.getPosition()));
+        }
+    }
+
+    // A server without the channel would drop the message: the row is not shown there.
+    private static boolean canTemper() {
+        final net.minecraft.client.multiplayer.ClientPacketListener connection =
+                net.minecraft.client.Minecraft.getInstance().getConnection();
+        return connection != null && connection.hasChannel(MayorNetwork.Temper.TYPE);
+    }
+
     private void budget(long by) {
         if (last != null && last.mine()) {
             PacketDistributor.sendToServer(new MayorNetwork.Set(hall.getPosition(), -1, Math.max(0L, last.budget() + by)));
@@ -80,6 +95,8 @@ public class MayorWindow extends AbstractWindowTownHall {
         final Button toggle = findPaneOfTypeByID("puppettoggle", Button.class);
         toggle.setText(Component.literal(status.on() ? "On" : "Off"));
         toggle.setEnabled(status.mine());
+        // Only the owner chooses; anyone else reads the line above it.
+        findPaneByID("temper").setVisible(status.mine() && canTemper());
         findPaneOfTypeByID("budgetup", Button.class).setEnabled(status.mine());
         findPaneOfTypeByID("budgetdown", Button.class).setEnabled(status.mine() && status.budget() > 0L);
         text("budgetvalue", status.budget() + " spurs a day");

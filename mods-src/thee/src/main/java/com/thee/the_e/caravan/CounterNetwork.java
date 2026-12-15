@@ -318,8 +318,6 @@ public final class CounterNetwork {
             return;
         }
         lastBoards = boards(server);
-        // The day's most wanted good, for the Gazette (#126).
-        com.thee.the_e.gazette.Gazette.boards(server, lastBoards.boards());
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             sendBoards(player);
         }

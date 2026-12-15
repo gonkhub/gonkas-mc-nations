@@ -143,10 +143,11 @@ public final class OutpostProtection {
         Outposts.found(level.getServer(), player.getUUID(), player.getGameProfile().getName(), level.dimension(),
                 event.getPos());
         final int side = OutpostData.radiusChunks() * 2 + 1;
+        final long next = Outposts.price(level.getServer(), player.getUUID());
         player.displayClientMessage(Component.literal("Outpost founded"
                 + (check.price() > 0L ? " for " + check.price() + " spurs" : "") + ". The " + side + "x" + side
-                + " chunks around it are yours. Your next one costs "
-                + Outposts.price(level.getServer(), player.getUUID()) + " spurs."), false);
+                + " chunks around it are yours."
+                + (next > 0L ? " Your next one costs " + next + " spurs." : "")), false);
     }
 
     // ---- hands ----------------------------------------------------------------------------

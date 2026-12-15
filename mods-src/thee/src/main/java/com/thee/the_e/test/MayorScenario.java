@@ -282,6 +282,18 @@ final class MayorScenario {
             report.check("the Mayor page is told the colony's temperament", mood != null && mood.line().equals(
                     "Temperament: " + com.thee.the_e.mayor.Temperament.roll(record.id()).describe()),
                     String.valueOf(mood));
+            // The owner chooses it instead (the user's ruling, 2026-12-15); a stranger cannot.
+            final com.thee.the_e.mayor.Temperament rolledOne = Mayor.temperament(record);
+            final com.thee.the_e.mayor.Temperament other = rolledOne.next();
+            report.equal("a stranger cannot choose its temperament", Mayor.Change.NOT_THE_OWNER,
+                    Mayor.setTemperament(server, stranger, ref, other));
+            report.equal("the owner can", Mayor.Change.OK, Mayor.setTemperament(server, mayor, ref, other));
+            final com.thee.the_e.mayor.MayorNetwork.Mood chosenMood = com.thee.the_e.mayor.MayorNetwork.mood(server,
+                    mayor, hall);
+            report.check("and the Mayor page shows the one chosen", Mayor.temperament(record) == other
+                    && chosenMood != null && chosenMood.line().equals("Temperament: " + other.describe()),
+                    String.valueOf(chosenMood));
+            Mayor.setTemperament(server, mayor, ref, rolledOne);
             // The daily budget (slice 7): what the network charges it as a buyer, owner's orders aside.
             report.check("within its budget it may buy", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 900L), "");
             report.check("past it, not", com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 901L), "");
