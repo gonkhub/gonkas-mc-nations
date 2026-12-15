@@ -1,8 +1,9 @@
 {
-  "_comment": "PROTOTYPE (#140). Postcards: /postcard write, /postcard send. A card takes blocks / blocks_per_day Minecraft days to arrive, never less than min_seconds or more than max_days. Set enabled to false to switch it off.",
+  "_comment": "PROTOTYPE (#140). Postcards: /postcard write, /postcard send. A card takes blocks / blocks_per_day Minecraft days to arrive, never less than min_seconds or more than max_days. Distance is how far the farther end is from the middle of the world, never the straight line between the two, so the travel time cannot be used to find anyone. A card nobody collects goes back to its writer after return_after_days. Set enabled to false to switch it off.",
   "enabled": true,
   "blocks_per_day": 8000,
   "min_seconds": 60,
   "max_days": 2,
-  "cross_dimension_blocks": 5000
+  "cross_dimension_blocks": 5000,
+  "return_after_days": 14
 }

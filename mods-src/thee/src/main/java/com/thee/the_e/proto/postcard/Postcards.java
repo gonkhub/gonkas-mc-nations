@@ -2,10 +2,8 @@ package com.thee.the_e.proto.postcard;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
-import com.mojang.authlib.GameProfile;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.thee.the_e.proto.Prototypes;
@@ -41,7 +39,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 //                               with the biome, how far out it was written and the day
 //   /postcard send <player>     posts the postcard in your hand. It takes longer the farther it
 //                               has to go (blocks_per_day), and reaches someone offline when
-//                               they next log in
+//                               they next log in. Uncollected after return_after_days, it goes
+//                               back to its writer
 //   /postcard                   what is in the post to and from you
 //
 // Goods move slowly in this world; a letter is the gentlest good there is. Distance is the
@@ -168,15 +167,16 @@ public final class Postcards {
 
     // ---- the post ---------------------------------------------------------------------------
 
-    // How far a card goes between two places. Across dimensions there is no straight line, so
-    // it is a long way.
+    // How far a card goes between two places: the post runs out from the middle of the world, so
+    // it is as far as the farther end is from the middle. NOT the straight line between them: that
+    // was the first cut, and its travel time put the recipient on a map for anyone with three
+    // sheets of paper (#140 review). This gives away only how far out they are, to the nearest few
+    // hundred blocks, which the reach standings already say. Across dimensions, a long way.
     public static int distance(PostcardData.Seen a, PostcardData.Seen b) {
         if (!a.overworld() || !b.overworld()) {
             return (int) Prototypes.number(NAME, "cross_dimension_blocks", 5000);
         }
-        final double dx = a.x() - b.x();
-        final double dz = a.z() - b.z();
-        return (int) Math.round(Math.sqrt(dx * dx + dz * dz));
+        return Math.max(out(a.x(), a.z()), out(b.x(), b.z()));
     }
 
     // Ticks a card takes over `blocks`.
@@ -188,7 +188,8 @@ public final class Postcards {
     }
 
     static PostcardData.Seen where(ServerPlayer player) {
-        return new PostcardData.Seen(player.getBlockX(), player.getBlockZ(), player.level().dimension() == Level.OVERWORLD);
+        return new PostcardData.Seen(player.getBlockX(), player.getBlockZ(), player.level().dimension() == Level.OVERWORLD,
+                player.getGameProfile().getName());
     }
 
     private static long day(MinecraftServer server) {
@@ -208,11 +209,35 @@ public final class Postcards {
                 deliver(server, player, p);
             }
         }
+        final long expiry = (long) (Prototypes.number(NAME, "return_after_days", 14) * TICKS_PER_DAY);
+        for (PostcardData.Pending p : data.expired(now, expiry)) {
+            final PostcardData.Pending back = returned(p, now);
+            if (back != null) {
+                data.post(back);
+            }
+        }
+    }
+
+    // A card nobody collected, on its way back to whoever wrote it; null when it has already been
+    // back once, or nobody knows who wrote it. Then it is gone.
+    public static PostcardData.Pending returned(PostcardData.Pending p, long now) {
+        final CompoundTag d = data(p.card());
+        if (d == null || d.getBoolean("returned") || !d.hasUUID("from")) {
+            return null;
+        }
+        final ItemStack card = p.card().copy();
+        final CompoundTag root = card.get(DataComponents.CUSTOM_DATA).copyTag();
+        root.getCompound(TAG).putBoolean("returned", true);
+        card.set(DataComponents.CUSTOM_DATA, CustomData.of(root));
+        withLine(card, Component.literal("Returned: " + p.toName() + " never collected it")
+                .withStyle(ChatFormatting.DARK_GRAY));
+        return new PostcardData.Pending(d.getUUID("from"), d.getString("fromName"), "the post office", card, now,
+                p.blocks());
     }
 
     static void deliver(MinecraftServer server, ServerPlayer player, PostcardData.Pending p) {
         final ItemStack card = withLine(p.card().copy(), Component.literal("Arrived on day " + day(server) + ", "
-                + String.format("%,d", p.blocks()) + " blocks from where it was posted")
+                + "carried " + String.format("%,d", p.blocks()) + " blocks")
                 .withStyle(ChatFormatting.DARK_GRAY));
         if (!player.getInventory().add(card)) {
             player.drop(card, false);
@@ -316,19 +341,15 @@ public final class Postcards {
         final MinecraftServer server = source.getServer();
         final String name = StringArgumentType.getString(context, "player");
         final ServerPlayer online = server.getPlayerList().getPlayerByName(name);
-        final Optional<GameProfile> profile = online != null ? Optional.of(online.getGameProfile())
-                : server.getProfileCache() == null ? Optional.empty() : server.getProfileCache().get(name);
-        if (profile.isEmpty()) {
-            source.sendFailure(Component.literal("Nobody called " + name + " has been on this server."));
+        final PostcardData data = PostcardData.get(server);
+        final UUID to = online != null ? online.getUUID() : data.named(name);
+        final PostcardData.Seen there = online != null ? where(online) : to == null ? null : data.seen(to);
+        if (to == null || there == null) {
+            source.sendFailure(Component.literal("The post does not know anyone called " + name
+                    + ". It knows everyone who has been on since postcards began."));
             return 0;
         }
-        final PostcardData data = PostcardData.get(server);
-        final UUID to = profile.get().getId();
-        final String toName = profile.get().getName();
-        PostcardData.Seen there = online != null ? where(online) : data.seen(to);
-        if (there == null) {
-            there = new PostcardData.Seen(0, 0, true);
-        }
+        final String toName = there.name();
         final int blocks = distance(where(player), there);
         final long ticks = travel(blocks);
         final ItemStack card = stamp(hand, toName, day(server));
@@ -337,8 +358,8 @@ public final class Postcards {
                 server.overworld().getGameTime() + ticks, blocks));
         final long minutes = Math.max(1, Math.round(ticks / 1200.0));
         source.sendSuccess(() -> Component.literal("Posted to " + toName + ". ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("It has " + String.format("%,d", blocks) + " blocks to go and should arrive in about "
-                        + minutes + (minutes == 1 ? " minute." : " minutes.")).withStyle(ChatFormatting.GRAY)), false);
+                .append(Component.literal("It should arrive in about " + minutes
+                        + (minutes == 1 ? " minute." : " minutes.")).withStyle(ChatFormatting.GRAY)), false);
         return 1;
     }
 }

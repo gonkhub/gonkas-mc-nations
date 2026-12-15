@@ -39,8 +39,10 @@ public final class PostcardData extends SavedData {
         }
     }
 
-    // Where a player was last seen: x, z, overworld or not.
-    public record Seen(int x, int z, boolean overworld) {
+    // Where a player was last seen: x, z, overworld or not, and under what name. Only players
+    // seen here can be written to: a name is never looked up anywhere else (#140 review: the
+    // profile cache asks Mojang about a name it has not got, on the server thread).
+    public record Seen(int x, int z, boolean overworld, String name) {
     }
 
     private final List<Pending> post = new ArrayList<>();
@@ -89,6 +91,32 @@ public final class PostcardData extends SavedData {
         return seen.get(player);
     }
 
+    // The player last seen under `name`, any case; null for nobody.
+    public UUID named(String name) {
+        for (Map.Entry<UUID, Seen> e : seen.entrySet()) {
+            if (e.getValue().name().equalsIgnoreCase(name)) {
+                return e.getKey();
+            }
+        }
+        return null;
+    }
+
+    // Takes out and returns every card that has waited `expiry` ticks past its due time.
+    public List<Pending> expired(long now, long expiry) {
+        final List<Pending> out = new ArrayList<>();
+        post.removeIf(p -> {
+            if (now - p.due() >= expiry) {
+                out.add(p);
+                return true;
+            }
+            return false;
+        });
+        if (!out.isEmpty()) {
+            setDirty();
+        }
+        return out;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         final ListTag cards = new ListTag();
@@ -101,6 +129,7 @@ public final class PostcardData extends SavedData {
             t.putInt("x", s.x());
             t.putInt("z", s.z());
             t.putBoolean("overworld", s.overworld());
+            t.putString("name", s.name());
             where.add(t);
         });
         tag.put("seen", where);
@@ -117,7 +146,8 @@ public final class PostcardData extends SavedData {
         }
         for (Tag t : tag.getList("seen", Tag.TAG_COMPOUND)) {
             final CompoundTag c = (CompoundTag) t;
-            data.seen.put(c.getUUID("id"), new Seen(c.getInt("x"), c.getInt("z"), c.getBoolean("overworld")));
+            data.seen.put(c.getUUID("id"), new Seen(c.getInt("x"), c.getInt("z"), c.getBoolean("overworld"),
+                    c.getString("name")));
         }
         return data;
     }

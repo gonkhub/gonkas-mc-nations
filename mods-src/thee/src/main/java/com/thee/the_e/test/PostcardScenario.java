@@ -44,8 +44,10 @@ final class PostcardScenario {
         report.equal("a card next door takes the floor, a minute", 1200L, min);
         report.equal("a card across the world takes the ceiling, two days", 48_000L, far);
         report.equal("8,000 blocks is one day", 24_000L, Postcards.travel(8000));
-        report.equal("distance is straight line in the overworld", 5000,
-                Postcards.distance(new PostcardData.Seen(0, 0, true), new PostcardData.Seen(3000, 4000, true)));
+        report.equal("a card goes as far as the farther end is from the middle", 5000,
+                Postcards.distance(new PostcardData.Seen(0, 0, true, "A"), new PostcardData.Seen(3000, 4000, true, "B")));
+        report.equal("and not the line between: opposite sides of the world are no farther apart", 5000,
+                Postcards.distance(new PostcardData.Seen(-3000, -4000, true, "A"), new PostcardData.Seen(3000, 4000, true, "B")));
 
         final PostcardData post = new PostcardData();
         final UUID bob = TestFixtures.BOB;
@@ -58,6 +60,21 @@ final class PostcardScenario {
         report.check("with its card", loaded.all().size() == 1 && Postcards.isCard(loaded.all().get(0).card()));
         report.equal("Bob collects it once it is due", 1, loaded.collect(bob, 100L).size());
         report.check("and only once", loaded.collect(bob, 200L).isEmpty());
+
+        post.seen(bob, new PostcardData.Seen(10, 10, true, "Bob"));
+        report.equal("a player the post has seen is found by name, any case", bob, post.named("bOB"));
+        report.check("a name the post never saw is nobody", post.named("Notch") == null);
+
+        final PostcardData box = new PostcardData();
+        box.post(new PostcardData.Pending(bob, "Bob", "Alice", Postcards.write("Alice", alice, "hi",
+                Component.literal("Plains"), 0, 0, true, 1L), 100L, 5000));
+        report.check("a card is kept while it may still be collected", box.expired(1000L, 5000L).isEmpty());
+        final var stale = box.expired(5100L, 5000L);
+        report.equal("and taken out once it has waited too long", 1, stale.size());
+        final PostcardData.Pending back = stale.isEmpty() ? null : Postcards.returned(stale.get(0), 5100L);
+        report.check("it goes back to its writer", back != null && back.to().equals(alice) && back.due() == 5100L);
+        report.check("once: a returned card nobody collects is gone",
+                back != null && Postcards.returned(back, 99_999L) == null);
 
         final boolean was = Prototypes.force(Postcards.NAME, false);
         report.check("the switch turns it off", !Prototypes.on(Postcards.NAME));
