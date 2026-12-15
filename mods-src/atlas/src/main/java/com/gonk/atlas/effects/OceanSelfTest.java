@@ -53,6 +53,10 @@ final class OceanSelfTest {
             out.add("FAIL  no generated open trench water found near the planned trench");
             return out;
         }
+        // The trawl and the map test each mark a trench spot, which keeps later maps 96 blocks away;
+        // a world that ran the selftest often enough ran out of trench near the test spot. Their
+        // marks are dropped afterwards.
+        final List<Long> marks = com.gonk.atlas.content.TrenchMaps.all(level);
         try {
             pressure(out, level, trench[0], trench[1]);
             trawl(out, level, trench[0], trench[1]);
@@ -60,6 +64,8 @@ final class OceanSelfTest {
             trenchMap(out, level, trench[0], trench[1]);
         } catch (RuntimeException e) {
             out.add("FAIL  ocean exception: " + e);
+        } finally {
+            com.gonk.atlas.content.TrenchMaps.forget(level, marks);
         }
         return out;
     }
@@ -259,10 +265,12 @@ final class OceanSelfTest {
                 sea == 0 ? 0 : 100.0 * frozen / sea, sea == 0 ? 0 : 100.0 * wasFrozen / sea));
     }
 
-    // Seabeds (#70): a fresh sea with a bed generates its floor in that block.
+    // Seabeds (#70): a fresh sea with a bed generates its floor in that block. Only a chunk this
+    // run generates is judged: one already on disk was made by whichever build made it, and a test
+    // world kept across versions holds chunks from builds that never shipped.
     private static void seabed(List<String> out, ServerLevel level, AtlasGeometry g, DepthBook book) {
         for (int i = 4; i <= 14; i++) {
-            for (int j = -14; j <= 14; j += 7) {
+            for (int j = -14; j <= 14; j++) {
                 final var bed = com.gonk.atlas.world.SeaBed.roll(g.seed, i, j);
                 if (bed.id().isEmpty() || book.settled(i, j)) {
                     continue;
@@ -272,7 +280,13 @@ final class OceanSelfTest {
                 if (sea == null || sea.i() != i || sea.j() != j) {
                     continue;
                 }
-                final ChunkAccess chunk = level.getChunk(((int) a[0]) >> 4, ((int) a[1]) >> 4);
+                final net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(
+                        ((int) a[0]) >> 4, ((int) a[1]) >> 4);
+                if (level.hasChunk(at.x, at.z)
+                        || level.getChunkSource().chunkMap.read(at).join().isPresent()) {
+                    continue;
+                }
+                final ChunkAccess chunk = level.getChunk(at.x, at.z);
                 int match = 0;
                 int columns = 0;
                 final java.util.Map<String, Integer> tops = new java.util.TreeMap<>();
@@ -289,13 +303,14 @@ final class OceanSelfTest {
                         tops.merge(id.replace("minecraft:", ""), 1, Integer::sum);
                     }
                 }
-                out.add(check("sea " + i + "," + j + " has a " + bed.name().toLowerCase() + " seabed (" + match + " of "
+                out.add(check("sea " + i + "," + j + " (chunk " + chunk.getPos().x + "," + chunk.getPos().z + ") has a "
+                        + bed.name().toLowerCase() + " seabed (" + match + " of "
                         + columns + " columns" + (match * 2 >= columns ? "" : "; floor here " + tops) + ")",
                         match * 2 >= columns));
                 return;
             }
         }
-        out.add("SKIP  seabed: no fresh sea with a bed found to test");
+        out.add("SKIP  seabed: no sea with a bed and no chunk yet found to test");
     }
 
     // Trench loot (#70): ordinary chests never hold the best gear; hoards do.

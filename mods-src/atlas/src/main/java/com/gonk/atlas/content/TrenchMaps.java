@@ -150,6 +150,22 @@ public final class TrenchMaps {
         return out;
     }
 
+    // Drops marks the selftest made, so repeated runs do not use up the trench near its test spot.
+    public static void forget(ServerLevel level, List<Long> keep) {
+        final Marks marks = marks(level);
+        marks.pending.retainAll(keep);
+        marks.spent.retainAll(keep);
+        marks.setDirty();
+    }
+
+    // Every mark, waiting or spent, for the selftest to restore afterwards.
+    public static List<Long> all(ServerLevel level) {
+        final Marks marks = marks(level);
+        final List<Long> out = new ArrayList<>(marks.pending);
+        out.addAll(marks.spent);
+        return out;
+    }
+
     static Marks marks(ServerLevel level) {
         return level.getServer().overworld().getDataStorage()
                 .computeIfAbsent(new SavedData.Factory<>(Marks::new, Marks::load, null), DATA);

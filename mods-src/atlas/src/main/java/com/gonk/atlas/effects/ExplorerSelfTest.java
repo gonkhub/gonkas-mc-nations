@@ -44,18 +44,21 @@ final class ExplorerSelfTest {
             if (g == null || rolls == null || seas == null || !missing.isEmpty()) {
                 return out;
             }
+            // Against every entry in the presets file, not only the loaded ones: a preset or sea type
+            // whose `requires` mod is missing is left out of the roll, but the advancement still
+            // lists it (the pack has every such mod), and a test rig without them must not fail.
             final Set<String> presets = new HashSet<>();
             for (RegionPresets.Preset p : rolls.presets().all()) {
                 presets.add(p.id());
             }
-            out.add(check("the gazetteer has a criterion for every region preset",
-                    criteria(level, "gazetteer").equals(presets)));
+            covers(out, "the gazetteer has a criterion for every region preset", criteria(level, "gazetteer"),
+                    presets, ids(RegionPresets.currentText(), "presets"));
             final Set<String> types = new HashSet<>();
             for (SeaRolls.SeaType t : seas.types()) {
                 types.add(t.id());
             }
-            out.add(check("the seas advancement has a criterion for every sea type",
-                    criteria(level, "all_seas").equals(types)));
+            covers(out, "the seas advancement has a criterion for every sea type", criteria(level, "all_seas"),
+                    types, ids(SeaRolls.currentText(), "types"));
             final Set<String> items = new HashSet<>();
             for (Specialties.Def d : Specialties.all()) {
                 items.add(d.id());
@@ -149,6 +152,32 @@ final class ExplorerSelfTest {
                 bad.add(grant.advancement() + "/" + grant.criterion());
             }
         }
+    }
+
+    // The advancement's criteria are exactly the file's entries, and so include every loaded one.
+    private static void covers(List<String> out, String what, Set<String> criteria, Set<String> loaded,
+            Set<String> listed) {
+        final Set<String> missing = new java.util.TreeSet<>(listed);
+        missing.addAll(loaded);
+        missing.removeAll(criteria);
+        final Set<String> extra = new java.util.TreeSet<>(criteria);
+        extra.removeAll(listed);
+        out.add(check(what + (missing.isEmpty() ? "" : "; no criterion for " + missing)
+                + (extra.isEmpty() ? "" : "; criteria for nothing " + extra), missing.isEmpty() && extra.isEmpty()));
+    }
+
+    // The ids of the entries in a presets file's array `key`, whatever mods they require.
+    private static Set<String> ids(String text, String key) {
+        final Set<String> out = new HashSet<>();
+        final com.google.gson.JsonObject root = com.google.gson.JsonParser.parseString(text).getAsJsonObject();
+        if (root.get(key) instanceof com.google.gson.JsonArray arr) {
+            for (com.google.gson.JsonElement e : arr) {
+                if (e instanceof com.google.gson.JsonObject o && o.has("id")) {
+                    out.add(o.get("id").getAsString());
+                }
+            }
+        }
+        return out;
     }
 
     private static AdvancementHolder holder(ServerLevel level, String id) {
