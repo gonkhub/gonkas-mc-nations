@@ -18,25 +18,38 @@ import net.minecraft.world.item.SpawnEggItem;
 
 // The pinned region tab: the panel a click on the map leaves where it landed.
 //
-//   header     region name (editable by its discoverer, #18), continent, who discovered it, a
-//              close box
-//   lines      enemy levels, traits, hazards and boons (#40-#42); hovering one explains it
-//   sections   Specialty (#104), Stone & ores, Plants, Trees, Monsters, Animals - each labelled, each a row (or
-//              rows) of icons. Mobs are drawn as themselves (MobPortraits), falling back to the
-//              spawn egg, then to a "?" slot. Abundant entries keep the green frame.
-//   footer     the legend for that frame
+//   header     region name (editable by its discoverer, #18), continent and preset, who
+//              discovered it, a close box
+//   danger     enemy levels and spawn rate on one line, then traits, hazards and boons
+//              (#40-#42); hovering a line explains it
+//   land       Specialty (#104), Ground (stone and ores, or a sea's bed), Trees
+//   life       Monsters, Animals, drawn as themselves (MobPortraits), falling back to the
+//              spawn egg, then to a "?" slot. A hovered mob turns.
+//   footer     the legend for the green "abundant" frame, only when something is framed
 //   tooltip    hovering over any icon names it, and says when it is abundant
+//
+// Laid out 2026-12-15 (atlas 1.39.0) after "the region info card is getting busy and cluttered":
+// each section's label sits to the left of its row instead of on a line of its own, the two
+// enemy lines are one, and the groups are split by a rule. The Plants row is gone: it showed
+// the region's ROLLED wild plants, which read as everything that grows there and was not (a
+// biome's own plants still grow beside them), so it misled more than it told. The roll itself
+// is unchanged and `/atlas info` still lists it.
 //
 // Laid out fresh every frame from the RegionInfo; nothing here is cached beyond the frame, so a
 // resized window or a late-arriving info just lays out again.
 final class RegionTab {
-    private static final int PAD = 5;
+    private static final int PAD = 6;
     private static final int ITEM = 16;
-    private static final int ITEM_STRIDE = 19;
-    private static final int ITEMS_PER_ROW = 9;
+    private static final int ITEM_STRIDE = 18;
     private static final int MOB = 22;
     private static final int MOB_STRIDE = 24;
-    private static final int MOBS_PER_ROW = 7;
+    // Both grids are the same width, so every row lines up under the one before.
+    private static final int GRID = 144;
+    private static final int ITEMS_PER_ROW = GRID / ITEM_STRIDE;
+    private static final int MOBS_PER_ROW = GRID / MOB_STRIDE;
+    private static final int GAP = 4;
+    private static final int RULE = 0xFF3A3A3A;
+    private static final int LABEL = 0xFFD8C98A;
     private static final int CLOSE = 9;
     static final int SIDE = 28;
     // Kept clear above and below: Xaero writes the coordinates and biome along the top and the
@@ -46,8 +59,7 @@ final class RegionTab {
     static final int BACK = 0xFF141414;
     // A little in front of the labels (300). NOT in front of Xaero's player arrow (971): tried,
     // and item icons and mob portraits add their own depth on top of the card's, which put them
-    // over Xaero's right-click menu (973) and blanked the portraits on a shrunk card. The arrow
-    // showing over a card is the lesser fault.
+    // over Xaero's right-click menu (973). The arrow showing over a card is the lesser fault.
     static final float Z = 310f;
 
     // Where a card of sw x sh goes for a click at (ax, ay) on a w x h screen. Beside the click,
@@ -89,21 +101,34 @@ final class RegionTab {
     record Entry(ItemStack stack, EntityType<?> mob, Component name, boolean abundant) {
     }
 
-    private record Section(String label, List<Entry> entries, boolean mobs) {
+    // A labelled row (or rows) of icons. `group` changes where a rule is drawn above it. `note`
+    // is written after the icons, on the first row: the specialty's name.
+    private record Section(String label, List<Entry> entries, boolean mobs, int group, String note) {
+        int per() {
+            return mobs ? MOBS_PER_ROW : ITEMS_PER_ROW;
+        }
+
+        int stride() {
+            return mobs ? MOB_STRIDE : ITEM_STRIDE;
+        }
+
+        int size() {
+            return mobs ? MOB : ITEM;
+        }
+
         int rows() {
-            final int per = mobs ? MOBS_PER_ROW : ITEMS_PER_ROW;
-            return (entries.size() + per - 1) / per;
+            return (entries.size() + per() - 1) / per();
         }
 
         int height() {
-            return 11 + rows() * (mobs ? MOB_STRIDE : ITEM_STRIDE);
+            return rows() * stride();
         }
     }
 
     private RegionTab() {
     }
 
-    // A line of text under the header (#40-#42): the enemy levels, the traits, each hazard and boon.
+    // A line of text under the header (#40-#42): the enemies, the traits, each hazard and boon.
     // `tip` is shown when hovered.
     private record Line(String text, int colour, String tip) {
     }
@@ -112,22 +137,31 @@ final class RegionTab {
     // reads as Normal: traits multiply together, and a 0.95 is not worth a word.
     static Line spawnRate(double cap) {
         if (cap < 0.9) {
-            return new Line("Enemy spawns: Low", 0xFF80D080, "Fewer monsters than usual spawn here");
+            return new Line("Low", 0xFF80D080, "Fewer monsters than usual spawn here");
         }
         if (cap > 1.1) {
-            return new Line("Enemy spawns: High", 0xFFFF7060, "More monsters than usual spawn here");
+            return new Line("High", 0xFFFF7060, "More monsters than usual spawn here");
         }
-        return new Line("Enemy spawns: Normal", 0xFFC0C0C0, "Monsters spawn here at the usual rate");
+        return new Line("Normal", 0xFFC0C0C0, "Monsters spawn here at the usual rate");
+    }
+
+    // "Enemies: Level 1-8, Normal spawns", or "Enemies: High spawns" where there are no levels.
+    // One line, one tooltip saying both.
+    static Line enemies(RegionInfo info) {
+        final Line rate = spawnRate(info.monsterCap());
+        if (info.levelMin() < 0) {
+            return new Line("Enemies: " + rate.text + " spawns", rate.colour, rate.tip);
+        }
+        final String levels = "Level " + info.levelMin()
+                + (info.levelMax() > info.levelMin() ? "-" + info.levelMax() : "");
+        final int colour = rate.colour == 0xFFC0C0C0 ? 0xFFE0A050 : rate.colour;
+        return new Line("Enemies: " + levels + ", " + rate.text + " spawns", colour,
+                "Monster levels here, by distance from spawn and the region's danger. " + rate.tip + ".");
     }
 
     private static List<Line> lines(RegionInfo info) {
         final List<Line> out = new ArrayList<>();
-        if (info.levelMin() >= 0) {
-            out.add(new Line("Enemies: Level " + info.levelMin()
-                    + (info.levelMax() > info.levelMin() ? "-" + info.levelMax() : ""), 0xFFE0A050,
-                    "Monster levels here, by distance from spawn and the region's danger"));
-        }
-        out.add(spawnRate(info.monsterCap()));
+        out.add(enemies(info));
         if (!info.traits().isEmpty()) {
             out.add(new Line("Traits: " + String.join(", ", info.traits()), 0xFFB0B0FF, null));
         }
@@ -144,13 +178,13 @@ final class RegionTab {
                     case MEDIUM -> "";
                     default -> " (mild)";
                 };
-                out.add(new Line("\u26a0 " + e.name() + tag, colour, e.text()));
+                out.add(new Line("⚠ " + e.name() + tag, colour, e.text()));
             }
         }
         for (String id : info.boons()) {
             final EffectInfo.Info e = EffectInfo.get(id);
             if (e != null) {
-                out.add(new Line("\u2726 " + e.name(), 0xFF60E080, e.text()));
+                out.add(new Line("✦ " + e.name(), 0xFF60E080, e.text()));
             }
         }
         return out;
@@ -171,25 +205,39 @@ final class RegionTab {
         final String sub = info.sea() ? (info.continent().isEmpty() ? "" : info.continent() + ", ") + seaLine(info)
                 : info.preset().isEmpty() ? land
                 : land + ", " + info.preset() + " (" + info.tier() + ")";
-        final String legend = info.sea() ? "" : "abundant in this region";
+        boolean anyAbundant = false;
+        int labelW = 0;
+        for (Section s : sections) {
+            labelW = Math.max(labelW, font.width(s.label));
+            for (Entry e : s.entries) {
+                anyAbundant |= e.abundant;
+            }
+        }
+        labelW += 6;
+        final String legend = anyAbundant ? "abundant in this region" : "";
 
-        int contentW = Math.max(ITEMS_PER_ROW * ITEM_STRIDE, MOBS_PER_ROW * MOB_STRIDE);
+        int contentW = labelW + GRID;
         for (Line l : lines) {
             contentW = Math.max(contentW, font.width(l.text));
         }
         for (Section s : sections) {
-            contentW = Math.max(contentW, font.width(s.label));
+            if (s.note != null) {
+                contentW = Math.max(contentW, labelW + s.entries.size() * ITEM_STRIDE + 2 + font.width(s.note));
+            }
         }
         final boolean mine = NameEdit.mine(info, false);
         final String finderText = NameEdit.finderText(info.regionFinder(), mine);
         final int cw = Math.max(Math.max(font.width(title) + CLOSE + 20, Math.max(font.width(sub),
                 font.width(finderText))), contentW) + PAD * 2;
-        final int linesH = lines.isEmpty() ? 0 : lines.size() * 10 + 3;
-        int ch = 4 + 10 + 11 + 11 + 2 + linesH;
+        // header 37, rule + 4, the lines, then each group behind a rule, then the legend.
+        int ch = 37 + 4 + lines.size() * 10;
+        int group = -1;
         for (Section s : sections) {
+            ch += s.group != group ? 2 + GAP * 2 : GAP;
+            group = s.group;
             ch += s.height();
         }
-        ch += 12;
+        ch += legend.isEmpty() ? 4 : 4 + 11;
 
         final float scale = Math.min(1f, Math.min((h - 2f * EDGE) / ch, (w - 2f * SIDE) / cw));
         final int sw = (int) Math.ceil(cw * scale);
@@ -218,7 +266,9 @@ final class RegionTab {
         gg.fill(close.x, close.y, close.x + CLOSE, close.y + CLOSE, overClose ? 0xFF8A3030 : 0xFF3A3A3A);
         gg.drawString(font, "x", close.x + 2, close.y, 0xFFFFFFFF, false);
 
-        int iy = y + 38;
+        int iy = y + 37;
+        rule(gg, x, iy, cw);
+        iy += 4;
         Line hoveredLine = null;
         for (Line l : lines) {
             gg.drawString(font, l.text, x + PAD, iy, l.colour, false);
@@ -227,31 +277,41 @@ final class RegionTab {
             }
             iy += 10;
         }
-        if (!lines.isEmpty()) {
-            iy += 3;
-        }
         Entry hovered = null;
+        group = -1;
+        final int gx = x + PAD + labelW;
         for (Section s : sections) {
-            gg.drawString(font, s.label, x + PAD, iy, 0xFFD8C98A, false);
-            iy += 11;
-            final int per = s.mobs ? MOBS_PER_ROW : ITEMS_PER_ROW;
-            final int stride = s.mobs ? MOB_STRIDE : ITEM_STRIDE;
-            final int size = s.mobs ? MOB : ITEM;
+            if (s.group != group) {
+                iy += GAP;
+                rule(gg, x, iy, cw);
+                iy += 2 + GAP;
+                group = s.group;
+            } else {
+                iy += GAP;
+            }
+            final int size = s.size();
+            final int stride = s.stride();
+            gg.drawString(font, s.label, x + PAD, iy + 1 + (size - 8) / 2, LABEL, false);
             for (int k = 0; k < s.entries.size(); k++) {
                 final Entry e = s.entries.get(k);
-                final int sx = x + PAD + 1 + (k % per) * stride;
-                final int sy = iy + 1 + (k / per) * stride;
-                drawEntry(gg, font, e, sx, sy, size);
-                if (mx >= sx - 1 && my >= sy - 1 && mx < sx + size + 1 && my < sy + size + 1) {
+                final int sx = gx + 1 + (k % s.per()) * stride;
+                final int sy = iy + 1 + (k / s.per()) * stride;
+                final boolean over = mx >= sx - 1 && my >= sy - 1 && mx < sx + size + 1 && my < sy + size + 1;
+                drawEntry(gg, font, e, sx, sy, size, over);
+                if (over) {
                     hovered = e;
                 }
             }
-            iy += s.rows() * stride;
+            if (s.note != null) {
+                gg.drawString(font, s.note, gx + s.entries.size() * stride + 2, iy + 1 + (size - 8) / 2,
+                        0xFFE8E0C0, false);
+            }
+            iy += s.height();
         }
 
         // Legend: the frame, then what it means.
-        final int ly = y + ch - 11;
         if (!legend.isEmpty()) {
+            final int ly = y + ch - 11;
             gg.renderOutline(x + PAD, ly, 8, 8, GREEN);
             gg.drawString(font, legend, x + PAD + 12, ly, 0xFF8A8A8A, false);
         }
@@ -276,19 +336,22 @@ final class RegionTab {
                 titleBox == null ? null : ContinentTab.toScreen(titleBox, x, y, scale), null);
     }
 
-    static void drawEntry(GuiGraphics gg, Font font, Entry e, int x, int y, int size) {
+    private static void rule(GuiGraphics gg, int x, int y, int cw) {
+        gg.fill(x + PAD, y, x + cw - PAD, y + 1, RULE);
+    }
+
+    static void drawEntry(GuiGraphics gg, Font font, Entry e, int x, int y, int size, boolean hovered) {
         if (e.mob != null) {
-            gg.fill(x, y, x + size, y + size, 0xFF262626);
+            gg.fill(x, y, x + size, y + size, hovered ? 0xFF343434 : 0xFF262626);
         }
         if (e.abundant) {
             gg.renderOutline(x - 1, y - 1, size + 2, size + 2, GREEN);
-            gg.renderOutline(x - 2, y - 2, size + 4, size + 4, GREEN);
         }
         if (e.mob == null) {
             gg.renderItem(e.stack, x, y);
             return;
         }
-        if (MobPortraits.draw(gg, e.mob, x, y, size)) {
+        if (MobPortraits.draw(gg, e.mob, x, y, size, hovered)) {
             return;
         }
         final int off = (size - ITEM) / 2;
@@ -307,6 +370,9 @@ final class RegionTab {
                 + info.kind().toLowerCase() + " water");
     }
 
+    private static final int LAND = 0;
+    private static final int LIFE = 1;
+
     private static List<Section> sections(RegionInfo info) {
         final List<Section> out = new ArrayList<>();
         // The place's specialty (#104), worked out here from the preset or sea type name the card
@@ -314,42 +380,43 @@ final class RegionTab {
         final com.gonk.atlas.content.Specialties.Def special =
                 com.gonk.atlas.content.Specialties.byName(info.sea(), info.preset());
         if (special != null) {
-            final List<Entry> only = new ArrayList<>();
-            only.add(item(special.item().getId().toString(), false));
-            add(out, only.get(0) == null ? "Specialty" : "Specialty: " + only.get(0).name().getString(), only, false);
+            final Entry e = item(special.item().getId().toString(), false);
+            if (e != null) {
+                final List<Entry> only = new ArrayList<>();
+                only.add(e);
+                add(out, "Specialty", only, false, LAND, e.name().getString());
+            }
         }
-        final List<Entry> ores = new ArrayList<>();
-        // The region's stone leads the ore row, never framed. Seas have no ores; their `stone` is
-        // the seabed (#70), shown on its own row when the sea has one.
+        final List<Entry> ground = new ArrayList<>();
+        // The region's stone leads the ground row, never framed. Seas have no ores; their `stone`
+        // is the seabed (#70).
         if (!info.sea()) {
-            ores.add(item(info.stone().isEmpty() ? "minecraft:stone" : info.stone(), false));
+            ground.add(item(info.stone().isEmpty() ? "minecraft:stone" : info.stone(), false));
         } else if (!info.stone().isEmpty()) {
             final List<Entry> bed = new ArrayList<>();
             bed.add(item(info.stone(), false));
-            add(out, "Seabed", bed, false);
+            add(out, "Seabed", bed, false, LAND, null);
         }
-        info.ores().forEach(e -> ores.add(item(e.id(), e.abundant())));
-        add(out, "Stone & ores", ores, false);
-        final List<Entry> plants = new ArrayList<>();
-        info.plants().forEach(e -> plants.add(item(e.id(), e.abundant())));
-        add(out, "Plants", plants, false);
+        info.ores().forEach(e -> ground.add(item(e.id(), e.abundant())));
+        add(out, "Ground", ground, false, LAND, null);
         // Trees as their logs; the universal ones (oak) come first.
         final List<Entry> trees = new ArrayList<>();
         info.trees().forEach(e -> trees.add(item(e.id(), e.abundant())));
-        add(out, "Trees", trees, false);
+        add(out, "Trees", trees, false, LAND, null);
         final List<Entry> monsters = new ArrayList<>();
         info.monsters().forEach(e -> monsters.add(mob(e.id(), e.abundant())));
-        add(out, "Monsters", monsters, true);
+        add(out, "Monsters", monsters, true, LIFE, null);
         final List<Entry> animals = new ArrayList<>();
         info.creatures().forEach(e -> animals.add(mob(e.id(), e.abundant())));
-        add(out, "Animals", animals, true);
+        add(out, "Animals", animals, true, LIFE, null);
         return out;
     }
 
-    private static void add(List<Section> out, String label, List<Entry> entries, boolean mobs) {
+    private static void add(List<Section> out, String label, List<Entry> entries, boolean mobs, int group,
+            String note) {
         entries.removeIf(e -> e == null);
         if (!entries.isEmpty()) {
-            out.add(new Section(label, entries, mobs));
+            out.add(new Section(label, entries, mobs, group, note));
         }
     }
 

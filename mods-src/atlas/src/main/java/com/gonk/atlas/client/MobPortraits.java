@@ -3,7 +3,11 @@ package com.gonk.atlas.client;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import com.gonk.atlas.Atlas;
+import com.mojang.blaze3d.vertex.PoseStack;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -17,8 +21,15 @@ import net.minecraft.world.entity.LivingEntity;
 //
 // One throwaway entity per type, created client side and never added to the level. Anything
 // that cannot be made into a LivingEntity, or that throws while being made or drawn, is marked
-// broken for the rest of the session and the tab falls back to its spawn egg. Modded mobs that
-// expect to be ticked before they render are the usual reason for that.
+// broken for the rest of the session and the tab falls back to its spawn egg.
+//
+// NO SCISSOR. Up to atlas 1.39.0 this went through InventoryScreen's FollowsAngle helper, which
+// clips to its box with a scissor - and a scissor is in screen pixels while the card is drawn
+// scaled (RegionTab shrinks it to fit the screen, which at GUI scale 3-4 is most screens). The
+// clip landed beside the box, so most portraits came out as empty squares with a working
+// tooltip. 1.39.0 tried drawing at the box's screen position instead; this drops the clip
+// altogether and draws in the card's own transform, so there is nothing left to land wrong.
+// The mob is fitted to its box by its bounding box, which is what the clip was guarding.
 final class MobPortraits {
     private static final Map<EntityType<?>, LivingEntity> entities = new HashMap<>();
     private static final Map<EntityType<?>, Boolean> broken = new HashMap<>();
@@ -28,40 +39,52 @@ final class MobPortraits {
     }
 
     // Draws the mob centred in the box and returns true, or returns false having drawn nothing.
-    static boolean draw(GuiGraphics gg, EntityType<?> type, int x, int y, int size) {
+    // A hovered portrait turns slowly, so a mob seen side-on can be looked at.
+    static boolean draw(GuiGraphics gg, EntityType<?> type, int x, int y, int size, boolean hovered) {
         final LivingEntity e = entity(type);
         if (e == null) {
             return false;
         }
-        // Fit the larger of height and width to ~85% of the box, capped so small mobs
+        // Fit the larger of height and width to ~80% of the box, capped so small mobs
         // (silverfish, bees) do not fill it edge to edge.
         final float extent = Math.max(e.getBbHeight(), e.getBbWidth());
-        final int scale = (int) Math.max(1, Math.min(size * 0.85f / Math.max(extent, 0.1f), size * 0.9f));
-        // The box in screen space. The vanilla call clips to its box with a scissor, and a
-        // scissor ignores the pose: on a card drawn shrunk (RegionTab scales to fit small
-        // screens) the clip landed somewhere else and the mobs came out as empty squares. So it
-        // is drawn outside the card's scale, at the box's real place and size.
-        final org.joml.Matrix4f m = gg.pose().last().pose();
-        final org.joml.Vector3f a = m.transformPosition(x, y, 0f, new org.joml.Vector3f());
-        final org.joml.Vector3f b = m.transformPosition(x + size, y + size, 0f, new org.joml.Vector3f());
-        final float shrink = Math.max(0.05f, (b.x() - a.x()) / size);
-        final int x0 = Math.round(a.x());
-        final int y0 = Math.round(a.y());
-        final int x1 = Math.round(b.x());
-        final int y1 = Math.round(b.y());
-        gg.pose().pushPose();
-        gg.pose().last().pose().identity().translate(0f, 0f, a.z());
+        final float scale = Math.max(1f, Math.min(size * 0.8f / Math.max(extent, 0.1f), size * 0.9f));
+        final float yaw = hovered ? (System.currentTimeMillis() % 6000L) / 6000f * 360f : 22f;
+
+        final float bodyRot = e.yBodyRot;
+        final float yRot = e.getYRot();
+        final float xRot = e.getXRot();
+        final float headO = e.yHeadRotO;
+        final float head = e.yHeadRot;
+        e.yBodyRot = 180f + yaw;
+        e.setYRot(180f + yaw);
+        e.setXRot(0f);
+        e.yHeadRot = e.getYRot();
+        e.yHeadRotO = e.getYRot();
+        final float mobScale = e.getScale();
+        final Quaternionf pose = new Quaternionf().rotateZ((float) Math.PI);
+        final Quaternionf camera = new Quaternionf().rotateX(-4f * (float) (Math.PI / 180.0));
+        pose.mul(camera);
+        // The mob's middle at the box's middle.
+        final Vector3f middle = new Vector3f(0f, e.getBbHeight() / 2f, 0f);
+        final PoseStack.Pose mine = gg.pose().last();
         try {
-            // A slight three-quarter turn reads better than straight on.
-            InventoryScreen.renderEntityInInventoryFollowsAngle(gg, x0, y0, x1, y1,
-                    Math.max(1, Math.round(scale * shrink)), 0f, 0.6f, -0.1f, e);
+            InventoryScreen.renderEntityInInventory(gg, x + size / 2f, y + size / 2f, scale / mobScale, middle,
+                    pose, camera, e);
             return true;
         } catch (RuntimeException ex) {
-            gg.disableScissor();
+            // A renderer that threw part way left its pose pushed.
+            while (gg.pose().last() != mine && !gg.pose().clear()) {
+                gg.pose().popPose();
+            }
             markBroken(type, ex);
             return false;
         } finally {
-            gg.pose().popPose();
+            e.yBodyRot = bodyRot;
+            e.setYRot(yRot);
+            e.setXRot(xRot);
+            e.yHeadRotO = headO;
+            e.yHeadRot = head;
         }
     }
 
