@@ -119,7 +119,24 @@ public final class MessageBottles {
                 || claimed(level, at)) {
             return ItemStack.EMPTY;
         }
-        return bottle(rand);
+        // Where it was caught goes in the bottle: the cache is worked out from there, not from
+        // wherever it is opened. Up to 1.38 a bottle fished by spawn and carried out to 100k
+        // opened into a tier-3 cache, which turned "a reason to fish far" upside down.
+        final ItemStack stack = bottle(rand);
+        final CompoundTag tag = stack.get(DataComponents.CUSTOM_DATA).copyTag();
+        tag.putInt("x", at.getX());
+        tag.putInt("z", at.getZ());
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        return stack;
+    }
+
+    // Where `stack` was caught, or `fallback` for a bottle that does not say (one from a
+    // command or the creative tab).
+    static BlockPos origin(ItemStack stack, BlockPos fallback) {
+        final CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        final CompoundTag tag = data == null ? null : data.copyTag();
+        return tag == null || !tag.contains("x") ? fallback
+                : new BlockPos(tag.getInt("x"), fallback.getY(), tag.getInt("z"));
     }
 
     // A rod catch. The event's own list is a copy, so the bottle lands at the angler's feet.
@@ -318,6 +335,10 @@ public final class MessageBottles {
             place(level, chest, level.getRandom());
             marks.pending.remove(i);
             marks.spent.add(spot.asLong());
+            // Spent caches only keep new ones from landing on old ones; the oldest can go.
+            while (marks.spent.size() > 4096) {
+                marks.spent.remove(0);
+            }
             marks.setDirty();
             laid++;
             Atlas.LOGGER.debug("[atlas] message bottle cache laid at {}", chest);
@@ -494,7 +515,7 @@ public final class MessageBottles {
             if (!(level instanceof ServerLevel server)) {
                 return InteractionResultHolder.sidedSuccess(held, true);
             }
-            final ItemStack map = open(server, player.blockPosition(), note(held), player.getRandom());
+            final ItemStack map = open(server, origin(held, player.blockPosition()), note(held), player.getRandom());
             if (map.isEmpty()) {
                 player.displayClientMessage(Component.translatable("item.atlas.message_bottle.nowhere"), true);
                 return InteractionResultHolder.fail(held);
@@ -502,7 +523,9 @@ public final class MessageBottles {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.GLASS_BREAK,
                     SoundSource.PLAYERS, 0.7f, 1.2f);
             player.awardStat(net.minecraft.stats.Stats.ITEM_USED.get(this));
-            held.consume(1, player);
+            // shrink, not consume: consume leaves a creative player's stack whole, and every
+            // opening adds a cache mark the world keeps.
+            held.shrink(1);
             if (held.isEmpty()) {
                 return InteractionResultHolder.success(map);
             }

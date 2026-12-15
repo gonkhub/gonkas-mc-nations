@@ -78,6 +78,10 @@ public final class FestivalNetwork {
     }
 
     public static void register(final RegisterPayloadHandlersEvent event) {
+        // What was last sent belongs to one server's run: on a single-player world it would
+        // otherwise carry into the next world opened in the same game.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) -> lastSent = new Fairs(List.of()));
         event.registrar(VERSION).optional().playToClient(Fairs.TYPE, Fairs.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.thee.the_e.client.ClientFestivals.accept(payload.fairs())));

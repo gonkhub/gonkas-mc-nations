@@ -139,8 +139,14 @@ public final class Envoys {
             return null;
         }
         final Long last = book.lastGift(sender.id());
-        // A clock set back is not a reason to wait forever.
-        if (last != null && day >= last && day - last < everyDays()) {
+        // A clock set back (/time set) is not a reason to wait forever, nor to send at once: the
+        // week starts again from today. Up to the first draft it sent, so one /time set day made
+        // every colony that runs itself send a gift in the same tick.
+        if (last != null && day < last) {
+            book.setLastGift(sender.id(), day);
+            return null;
+        }
+        if (last != null && day - last < everyDays()) {
             return null;
         }
         final List<Settlement> path = nearestReceiver(server, data, sender);
@@ -156,18 +162,26 @@ public final class Envoys {
         final long now = server.overworld().getGameTime();
         book.open(gift, sender, receiver, day);
         int shipments = 0;
-        for (Map.Entry<Item, Integer> entry : chosen.entrySet()) {
-            final int left = TradeNetwork.stageGift(server, data, path, gift, entry.getKey(), entry.getValue(), now);
-            if (left > 0) {
-                book.shipped(gift);
-                shipments++;
+        try {
+            for (Map.Entry<Item, Integer> entry : chosen.entrySet()) {
+                final int left = TradeNetwork.stageGift(server, data, path, gift, entry.getKey(), entry.getValue(),
+                        now);
+                if (left > 0) {
+                    book.shipped(gift);
+                    shipments++;
+                }
+            }
+        } finally {
+            // Once anything has left, the gift was sent, even if staging the rest failed: the
+            // week is used, or the colony would send again tomorrow.
+            if (shipments > 0) {
+                book.setLastGift(sender.id(), day);
             }
         }
         if (shipments == 0) {
             book.drop(gift);
             return null;
         }
-        book.setLastGift(sender.id(), day);
         theE.LOGGER.info("[{}] {} sent a gift of {} kinds to {}", theE.MODID, sender.name(), shipments,
                 receiver.name());
         return receiver;

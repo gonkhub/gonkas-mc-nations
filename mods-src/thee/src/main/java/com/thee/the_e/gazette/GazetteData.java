@@ -347,6 +347,13 @@ public final class GazetteData extends SavedData {
         if (dayNumber == day) {
             return null;
         }
+        if (day < dayNumber) {
+            // The clock was set back (/time set): carry on from the new day, and print nothing
+            // for it. The news so far stays in today's issue.
+            dayNumber = day;
+            setDirty();
+            return null;
+        }
         final boolean first = dayNumber < 0L;
         final Day closing = today;
         dayNumber = day;

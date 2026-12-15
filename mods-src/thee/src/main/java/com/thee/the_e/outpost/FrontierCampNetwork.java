@@ -75,6 +75,10 @@ public final class FrontierCampNetwork {
     }
 
     public static void register(final RegisterPayloadHandlersEvent event) {
+        // What was last sent belongs to one server's run: on a single-player world it would
+        // otherwise carry into the next world opened in the same game.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) -> lastSent = new Camps(List.of()));
         event.registrar(VERSION).optional().playToClient(Camps.TYPE, Camps.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(
                         () -> com.thee.the_e.client.ClientFrontierCamps.accept(payload.camps())));

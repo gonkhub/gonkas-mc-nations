@@ -177,17 +177,20 @@ final class FestivalScenario {
         Festivals.check(server, later);
         report.check("the fair is dropped once it is over", book.fair(colony.id()) == null);
 
-        // ---- down, and off ----
-        levels.put(colony.id(), 1);
-        report.equal("a level that goes down starts nothing", List.of(), Festivals.check(server, later));
-        report.equal("and is written down", 1, book.level(colony.id()));
-        levels.put(colony.id(), 2);
+        // ---- down, back up, and off ----
+        final int top = book.level(colony.id());
+        levels.put(colony.id(), 0);
+        report.equal("a Town Hall picked up starts nothing", List.of(), Festivals.check(server, later));
+        report.equal("and the highest level is kept", top, book.level(colony.id()));
+        levels.put(colony.id(), top);
+        report.equal("built back up to where it was, no second fair", List.of(), Festivals.check(server, later));
+        levels.put(colony.id(), top + 1);
         Festivals.withFestivals(false, () -> {
             report.equal("with festivals off a new level starts nothing", List.of(),
                     Festivals.check(server, later));
-            report.equal("but is written down", 2, book.level(colony.id()));
+            report.equal("but is written down", top + 1, book.level(colony.id()));
         });
-        levels.put(colony.id(), 3);
+        levels.put(colony.id(), top + 2);
         final List<Settlement> again = Festivals.check(server, later);
         report.equal("switched back on, the next level starts one", 1, again.size());
         Festivals.withFestivals(false, () -> report.equal("and switched off, it pays nothing extra", 1.0D,

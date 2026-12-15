@@ -129,8 +129,10 @@ public final class Festivals {
             if (level < 0) {
                 continue;
             }
+            // The HIGHEST level ever seen, not the last: with the last, picking up a level-3 Town
+            // Hall (level 0 while it is gone) and building it back up held three more fairs.
             final Integer seen = book.level(colony.id());
-            book.setLevel(colony.id(), level);
+            book.setLevel(colony.id(), seen == null ? level : Math.max(seen, level));
             if (seen != null && level > seen && enabled()) {
                 start(server, book, colony, level, now);
                 started.add(colony);

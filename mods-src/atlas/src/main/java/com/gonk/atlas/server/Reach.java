@@ -75,9 +75,30 @@ public final class Reach extends SavedData {
     private int announced;
     private long announcedAt = Long.MIN_VALUE / 2;
     private int best;
+    // When this world's record book was started (epoch ms; 0 for one saved before this was
+    // kept), and for each line whose first was found from the advancements, when they got it.
+    private long created;
+    private final Map<Integer, Long> firstAt = new HashMap<>();
 
     private static final SavedData.Factory<Reach> FACTORY =
-            new SavedData.Factory<>(Reach::new, (tag, registries) -> read(tag), null);
+            new SavedData.Factory<>(Reach::fresh, (tag, registries) -> read(tag), null);
+
+    // The frontier advancements, one per line in LINES, which carry the date a player got them.
+    private static final String[] ADVANCEMENTS = {"explore/frontier", "explore/wilds", "explore/worlds_edge"};
+
+    // A blank book started at `ms`, for the selftest.
+    public static Reach startedAt(long ms) {
+        final Reach r = new Reach();
+        r.created = ms;
+        return r;
+    }
+
+    private static Reach fresh() {
+        final Reach r = new Reach();
+        r.created = System.currentTimeMillis();
+        r.setDirty();
+        return r;
+    }
 
     public static Reach get(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(FACTORY, FILE);
@@ -108,6 +129,15 @@ public final class Reach extends SavedData {
             }
         }
         r.announced = tag.getInt("announced");
+        r.created = tag.getLong("created");
+        final CompoundTag at = tag.getCompound("firstAt");
+        for (String k : at.getAllKeys()) {
+            try {
+                r.firstAt.put(Integer.parseInt(k), at.getLong(k));
+            } catch (NumberFormatException odd) {
+                // dropped, as above
+            }
+        }
         return r;
     }
 
@@ -138,6 +168,10 @@ public final class Reach extends SavedData {
         firsts.forEach((line, m) -> f.put(Integer.toString(line), write(m)));
         tag.put("firsts", f);
         tag.putInt("announced", announced);
+        tag.putLong("created", created);
+        final CompoundTag at = new CompoundTag();
+        firstAt.forEach((line, t) -> at.putLong(Integer.toString(line), t));
+        tag.put("firstAt", at);
         return tag;
     }
 
@@ -148,6 +182,7 @@ public final class Reach extends SavedData {
             return;
         }
         final MinecraftServer server = p.server;
+        backdate(get(server), p);
         final Result r = get(server).observe(p.getUUID(), p.getGameProfile().getName(), p.getX(), p.getY(),
                 p.getZ(), server.getTickCount(), AtlasConfig.REACH_STEP.get(), AtlasConfig.REACH_MINIMUM.get());
         for (String line : r.said()) {
@@ -157,6 +192,45 @@ public final class Reach extends SavedData {
         if (r.topChanged()) {
             WebMap.reachChanged();
         }
+    }
+
+    // A line crossed BEFORE this record book was started: the world was explored before 1.39.0,
+    // and up to its first draft whoever happened to be sampled out there after the update was
+    // named "the first across" for good. The frontier advancements say when each player first
+    // stood past each line, so the earliest of those that is older than the book wins the line,
+    // silently - it was news long ago. Asked of each player as they are sampled, so the line
+    // settles on the earliest as players come online.
+    static void backdate(Reach reach, ServerPlayer p) {
+        if (reach.created <= 0L) {
+            return;
+        }
+        for (int i = 0; i < LINES.length && i < ADVANCEMENTS.length; i++) {
+            final net.minecraft.advancements.AdvancementHolder holder = p.server.getAdvancements()
+                    .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("atlas", ADVANCEMENTS[i]));
+            if (holder == null) {
+                continue;
+            }
+            final net.minecraft.advancements.AdvancementProgress progress = p.getAdvancements().getOrStartProgress(holder);
+            final java.time.Instant when = progress.isDone() ? progress.getFirstProgressDate() : null;
+            if (when != null) {
+                reach.settle(LINES[i], p.getUUID(), p.getGameProfile().getName(), when.toEpochMilli());
+            }
+        }
+    }
+
+    // `id` reached `line` at `when` (epoch ms): theirs if that is before the book and before
+    // whoever holds it from an earlier backdate.
+    public void settle(int line, UUID id, String name, long when) {
+        if (when >= created) {
+            return;
+        }
+        final Long held = firstAt.get(line);
+        if (held != null && held <= when) {
+            return;
+        }
+        firsts.put(line, new Mark(id, name, line, 0, 0, 0));
+        firstAt.put(line, when);
+        setDirty();
     }
 
     // One sample of a player where they stand. The farthest point only ever moves outward.

@@ -30,12 +30,35 @@ final class ReachSelfTest {
             outward(out);
             records(out);
             frontier(out);
+            backdated(out, level);
             ranking(out);
             saved(out, level);
         } catch (RuntimeException e) {
             out.add("FAIL  farthest reach exception: " + e);
         }
         return out;
+    }
+
+    // A line crossed before the record book began goes to the earliest frontier advancement,
+    // silently: a later crossing is not announced as "the first", an earlier date takes the line
+    // over, a later one and one after the book began do not, and it all survives a save.
+    private static void backdated(List<String> out, ServerLevel level) {
+        final long start = 1_000_000L;
+        final Reach r = Reach.startedAt(start);
+        final UUID a = id("a");
+        final UUID b = id("b");
+        final UUID c = id("c");
+        r.settle(30000, b, "Bo", start - 500);
+        final List<String> said = r.observe(a, "Ada", 30500, 64, 0, 0, STEP, MIN).said();
+        final boolean quiet = said.stream().noneMatch(l -> l.contains("first to cross"));
+        r.settle(30000, c, "Cy", start - 900);
+        r.settle(30000, a, "Ada", start - 100);
+        r.settle(60000, a, "Ada", start + 10);
+        final Reach back = Reach.read(r.save(new CompoundTag(), level.registryAccess()));
+        final Reach.Mark first = back.firsts().get(30000);
+        out.add(check("a line crossed before the record book goes to the earliest frontier advancement, unsaid ("
+                + (first == null ? "none" : first.name()) + "; said " + said.size() + ")",
+                quiet && first != null && first.id().equals(c) && !back.firsts().containsKey(60000)));
     }
 
     private static UUID id(String name) {
