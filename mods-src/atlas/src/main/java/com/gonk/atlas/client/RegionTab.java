@@ -39,6 +39,39 @@ final class RegionTab {
     private static final int MOBS_PER_ROW = 7;
     private static final int CLOSE = 9;
     static final int SIDE = 28;
+    // Kept clear above and below: Xaero writes the coordinates and biome along the top and the
+    // zoom along the bottom, and up to 1.38.0 a tall card sat over both.
+    static final int EDGE = 14;
+    // Opaque: at 0xF0 the region names and coordinates under a card showed through it.
+    static final int BACK = 0xFF141414;
+    // A little in front of the labels (300). NOT in front of Xaero's player arrow (971): tried,
+    // and item icons and mob portraits add their own depth on top of the card's, which put them
+    // over Xaero's right-click menu (973) and blanked the portraits on a shrunk card. The arrow
+    // showing over a card is the lesser fault.
+    static final float Z = 310f;
+
+    // Where a card of sw x sh goes for a click at (ax, ay) on a w x h screen. Beside the click,
+    // clear of Xaero's button columns and its readouts. A card that is big for the screen (a
+    // third of its width or more: GUI scale 3 at 1280x720) docks against the side AWAY from the
+    // click instead, so the place clicked - often a colony - stays in view and can be clicked.
+    static int[] place(int ax, int ay, int sw, int sh, int w, int h) {
+        int x;
+        int y;
+        if (sw * 3 > w) {
+            x = ax > w / 2 ? SIDE : w - sw - SIDE;
+            y = ay - sh / 3;
+        } else {
+            x = ax + 8;
+            y = ay + 8;
+            if (x + sw > w - 2) {
+                x = ax - 8 - sw;
+            }
+        }
+        // A few px more on the right, where Xaero's compass sits at the top.
+        x = Math.max(SIDE, Math.min(x, w - sw - SIDE - 4));
+        y = Math.max(EDGE, Math.min(y, h - sh - EDGE));
+        return new int[] {x, y};
+    }
     private static final int GREEN = 0xFF3BD16F;
 
     // Screen-space boxes from the last render, for the click handler.
@@ -158,17 +191,12 @@ final class RegionTab {
         }
         ch += 12;
 
-        final float scale = Math.min(1f, Math.min((h - 4f) / ch, (w - 2f * SIDE) / cw));
+        final float scale = Math.min(1f, Math.min((h - 2f * EDGE) / ch, (w - 2f * SIDE) / cw));
         final int sw = (int) Math.ceil(cw * scale);
         final int sh = (int) Math.ceil(ch * scale);
-        int x = ax + 8;
-        int y = ay + 8;
-        if (x + sw > w - 2) {
-            x = ax - 8 - sw;
-        }
-        // Clear of Xaero's button columns down both sides, which draw over anything under them.
-        x = Math.max(SIDE, Math.min(x, w - sw - SIDE));
-        y = Math.max(2, Math.min(y, h - sh - 2));
+        final int[] at = place(ax, ay, sw, sh, w, h);
+        final int x = at[0];
+        final int y = at[1];
         final double mx = x + (mouseX - x) / scale;
         final double my = y + (mouseY - y) / scale;
 
@@ -177,7 +205,7 @@ final class RegionTab {
         gg.pose().scale(scale, scale, 1);
         gg.pose().translate(-x, -y, 0);
 
-        gg.fill(x, y, x + cw, y + ch, 0xF0141414);
+        gg.fill(x, y, x + cw, y + ch, BACK);
         gg.renderOutline(x, y, cw, ch, 0xFF7A7A7A);
         final NameEdit.Target target = new NameEdit.Target(false, info.i(), info.j(), info.region());
         final Box titleBox = NameEdit.title(gg, font, target, title, mine, x + PAD, y + 4,

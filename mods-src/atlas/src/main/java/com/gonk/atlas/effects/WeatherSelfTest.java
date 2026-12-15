@@ -75,6 +75,10 @@ final class WeatherSelfTest {
                 final int sky = LocalWeather.at(level, pos.getX(), pos.getZ());
                 final String where = (at == storm ? "thunderhead sea" : "calm sea") + " at " + pos.toShortString();
                 level.setWeatherParameters(6000, 0, false, false);
+                // Rain eases out as it eases in: force it off, or a rig world that was raining
+                // still reads as raining here and the check fails on the world, not on atlas.
+                level.setRainLevel(0f);
+                level.setThunderLevel(0f);
                 final boolean clearExpect = (sky == LocalWeather.RAIN || sky == LocalWeather.THUNDER) && rains;
                 out.add(check(level.isRainingAt(pos) == clearExpect, where + ", sky " + sky
                         + ", world clear: raining " + level.isRainingAt(pos) + " (expect " + clearExpect + ")"));

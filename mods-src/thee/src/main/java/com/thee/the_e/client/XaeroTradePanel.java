@@ -277,7 +277,9 @@ final class XaeroTradePanel {
     }
 
     private static int visible(TradeMapNetwork.Node node, int panelHeight) {
-        return Math.max(1, (panelHeight - HEADER - 18 - footer()) / rowHeight(node));
+        // The list runs from HEADER + 12 down to the footer's rule; up to 1.72.0 this took 18
+        // off and left a row's worth of empty space above the footer.
+        return Math.max(1, (panelHeight - HEADER - 13 - footer()) / rowHeight(node));
     }
 
     private static boolean over(Screen screen, double mx, double my) {
@@ -583,11 +585,13 @@ final class XaeroTradePanel {
         // Above the map and its labels, below Xaero's own menus. 305, not 300: atlas writes its
         // region names at 300 and text sits a hair above its own z, so at 300 they showed
         // through the panel. Flushed first so the names are down before the panel covers them.
+        // Not above Xaero's player arrow (971): item icons add their own depth and then drew
+        // over Xaero's right-click menu (973).
         gg.flush();
         gg.pose().translate(0f, 0f, 305f);
         gg.fill(x - 1, y - 1, x + WIDTH + 1, y + h + 1, GOLD);
         gg.fill(x, y, x + WIDTH, y + h, 0xF0101018);
-        gg.drawString(font, font.plainSubstrByWidth(node.name(), WIDTH - 24), x + 6, y + 6, 0xFFFFFFFF, true);
+        gg.drawString(font, fit(font, node.name(), WIDTH - 24), x + 6, y + 6, 0xFFFFFFFF, true);
         gg.drawString(font, "x", x + WIDTH - 10, y + 4, 0xFFFFFFFF, false);
         gg.drawString(font, node.station() ? "Caravan station" : "No caravan station", x + 6, y + 19,
                 node.station() ? GOLD : GREY, false);
@@ -705,6 +709,14 @@ final class XaeroTradePanel {
                     System.currentTimeMillis() < noticeUntil ? GOLD : GREY, false);
         }
         gg.pose().popPose();
+    }
+
+    // `text` cut to `width` with "..." when it does not fit, so a cut name reads as cut.
+    static String fit(Font font, String text, int width) {
+        if (font.width(text) <= width) {
+            return text;
+        }
+        return font.plainSubstrByWidth(text, width - font.width("...")).stripTrailing() + "...";
     }
 
     // The order box: the goods, the amount between a - and a +, what the network has, two buttons.

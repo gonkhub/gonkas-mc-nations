@@ -152,6 +152,10 @@ final class XaeroAtlasLayer {
             // order amount's digits, Enter and M all went to it.
             NameEdit.cancel();
         }
+        // No hover tooltips on a card while Xaero's right-click menu is open: they drew over it.
+        final boolean menu = XAERO_RIGHT_CLICK_MENU.get(event.getScreen()) != null;
+        final int hx = menu ? -10000 : mx;
+        final int hy = menu ? -10000 : my;
         if (pinned != null && !TheeMapPanels.open()) {
             // A little in front of the labels: text sits a hair above its own z, so at the same z
             // the region names showed through the tab. Still below Xaero's right-click menu, which
@@ -161,30 +165,30 @@ final class XaeroAtlasLayer {
                 if (info != null) {
                     gg.flush();
                     gg.pose().pushPose();
-                    gg.pose().translate(0, 0, 310);
-                    tab = OceanTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, mx, my);
+                    gg.pose().translate(0, 0, RegionTab.Z);
+                    tab = OceanTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, hx, hy);
                     gg.pose().popPose();
                 }
             } else if (riverPinned()) {
                 gg.flush();
                 gg.pose().pushPose();
-                gg.pose().translate(0, 0, 310);
+                gg.pose().translate(0, 0, RegionTab.Z);
                 tab = RiverTab.render(gg, mc.font, pinned.i, pinned.j, pinned.region - RegionInfo.RIVER, pinned.x,
-                        pinned.y, w, h, mx, my);
+                        pinned.y, w, h, hx, hy);
                 gg.pose().popPose();
             } else if (pinned.continent) {
                 gg.flush();
                 gg.pose().pushPose();
-                gg.pose().translate(0, 0, 310);
-                tab = ContinentTab.render(gg, mc.font, g.plate(pinned.i, pinned.j), pinned.x, pinned.y, w, h, mx, my);
+                gg.pose().translate(0, 0, RegionTab.Z);
+                tab = ContinentTab.render(gg, mc.font, g.plate(pinned.i, pinned.j), pinned.x, pinned.y, w, h, hx, hy);
                 gg.pose().popPose();
             } else {
                 final RegionInfo info = ClientAtlas.info(pinned.i, pinned.j, pinned.region);
                 if (info != null) {
                     gg.flush();
                     gg.pose().pushPose();
-                    gg.pose().translate(0, 0, 310);
-                    tab = RegionTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, mx, my);
+                    gg.pose().translate(0, 0, RegionTab.Z);
+                    tab = RegionTab.render(gg, mc.font, info, pinned.x, pinned.y, w, h, hx, hy);
                     gg.pose().popPose();
                 }
             }

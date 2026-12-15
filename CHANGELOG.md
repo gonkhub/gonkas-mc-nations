@@ -27,6 +27,10 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Festivals.** When a colony's Town Hall reaches a new level it holds a fair for a day: its counter pays visitors 10% more, the world map marks it, and the Gazette announces it.
 - **Farthest reach.** The server remembers how far from the middle of the world each player has gone. A new record is announced, and so is the first player across 30,000, 60,000 and 100,000 blocks; the ten farthest are flags on the web map, and `/atlas reach` shows the standings.
 - **Mayor temperaments.** Every colony that runs itself has a temperament (builder, trader, fisher, farmer or scholar) that changes what it builds first and what it sells first. The Mayor page shows it.
+- **World map fixes.** Clicking a colony opens only its trade panel; the region card no longer opens on top of it and steps aside while the panel is open. Colony, nation, camp and shipment names on the map now show at normal size instead of tiny. Region cards are solid, stay clear of the map's coordinates and zoom readout, and on smaller screens move to the side so you can still see where you clicked. Xaero's buttons and menus work while the trade panel is open, its tabs no longer run into each other, and long colony names are cut short instead of running off the panel.
+- **Town Hall Mayor page.** Its bookmark is now fully on screen, above the others, and the page's text stays on its own side of the book.
+- **Trade fixes.** A sale routed through an outpost that is taken down mid-delivery no longer gets stuck forever: the goods wait for another way on, or the buyer gets their money back. Goods sent back to a seller whose station is full wait there until there is room instead of vanishing. A colony can have up to 64 open orders.
+- **Mechanical Broker.** A large till and a large card balance no longer print over each other.
 
 
 ## 0.26.0 - 2026-12-14

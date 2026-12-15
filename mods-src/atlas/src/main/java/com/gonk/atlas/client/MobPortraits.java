@@ -37,15 +37,31 @@ final class MobPortraits {
         // (silverfish, bees) do not fill it edge to edge.
         final float extent = Math.max(e.getBbHeight(), e.getBbWidth());
         final int scale = (int) Math.max(1, Math.min(size * 0.85f / Math.max(extent, 0.1f), size * 0.9f));
+        // The box in screen space. The vanilla call clips to its box with a scissor, and a
+        // scissor ignores the pose: on a card drawn shrunk (RegionTab scales to fit small
+        // screens) the clip landed somewhere else and the mobs came out as empty squares. So it
+        // is drawn outside the card's scale, at the box's real place and size.
+        final org.joml.Matrix4f m = gg.pose().last().pose();
+        final org.joml.Vector3f a = m.transformPosition(x, y, 0f, new org.joml.Vector3f());
+        final org.joml.Vector3f b = m.transformPosition(x + size, y + size, 0f, new org.joml.Vector3f());
+        final float shrink = Math.max(0.05f, (b.x() - a.x()) / size);
+        final int x0 = Math.round(a.x());
+        final int y0 = Math.round(a.y());
+        final int x1 = Math.round(b.x());
+        final int y1 = Math.round(b.y());
+        gg.pose().pushPose();
+        gg.pose().last().pose().identity().translate(0f, 0f, a.z());
         try {
             // A slight three-quarter turn reads better than straight on.
-            InventoryScreen.renderEntityInInventoryFollowsAngle(gg, x, y, x + size, y + size, scale, 0f, 0.6f,
-                    -0.1f, e);
+            InventoryScreen.renderEntityInInventoryFollowsAngle(gg, x0, y0, x1, y1,
+                    Math.max(1, Math.round(scale * shrink)), 0f, 0.6f, -0.1f, e);
             return true;
         } catch (RuntimeException ex) {
             gg.disableScissor();
             markBroken(type, ex);
             return false;
+        } finally {
+            gg.pose().popPose();
         }
     }
 

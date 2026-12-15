@@ -370,7 +370,9 @@ final class XaeroRouteLayer {
                 // Labels in GUI units from just right of the square (see label()).
                 float labelY = -4f;
                 if (node == context.hovered) {
-                    label(gg, node.name(), x + NODE + 4f, z, 0f, labelY, 0xFFFFFFFF);
+                    // Cut short: a long name ran out over Xaero's button column.
+                    label(gg, XaeroTradePanel.fit(Minecraft.getInstance().font, node.name(), 160), x + NODE + 4f, z,
+                            0f, labelY, 0xFFFFFFFF);
                     labelY += 10f;
                 }
                 if (camp != null) {

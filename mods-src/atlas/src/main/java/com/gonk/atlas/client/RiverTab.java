@@ -47,9 +47,9 @@ final class RiverTab {
             x = ax - 8 - cw;
         }
         x = Math.max(ContinentTab.SIDE, Math.min(x, w - cw - ContinentTab.SIDE));
-        y = Math.max(2, Math.min(y, h - ch - 2));
+        y = Math.max(RegionTab.EDGE, Math.min(y, h - ch - RegionTab.EDGE));
 
-        gg.fill(x, y, x + cw, y + ch, 0xF0141414);
+        gg.fill(x, y, x + cw, y + ch, RegionTab.BACK);
         gg.renderOutline(x, y, cw, ch, 0xFF4AA8B8);
         final NameEdit.Target target = target(i, j, index);
         final RegionTab.Box titleBox = NameEdit.title(gg, font, target, river.name(), mine, x + PAD, y + 4,

@@ -85,17 +85,12 @@ final class ContinentTab {
         final int ch = 4 + 11 + 11 + 4 + stats.size() * 10 + 6 + 11 + rows.size() * 22 + 2;
 
         // Scale down to fit; never up.
-        final float scale = Math.min(1f, Math.min((h - 4f) / ch, (w - 2f * SIDE) / cw));
+        final float scale = Math.min(1f, Math.min((h - 2f * RegionTab.EDGE) / ch, (w - 2f * SIDE) / cw));
         final int sw = (int) Math.ceil(cw * scale);
         final int sh = (int) Math.ceil(ch * scale);
-        int x = ax + 8;
-        int y = ay + 8;
-        if (x + sw > w - 2) {
-            x = ax - 8 - sw;
-        }
-        // Clear of Xaero's button columns down both sides, which draw over anything under them.
-        x = Math.max(SIDE, Math.min(x, w - sw - SIDE));
-        y = Math.max(2, Math.min(y, h - sh - 2));
+        final int[] at = RegionTab.place(ax, ay, sw, sh, w, h);
+        final int x = at[0];
+        final int y = at[1];
         final double mx = x + (mouseX - x) / scale;
         final double my = y + (mouseY - y) / scale;
 
@@ -104,7 +99,7 @@ final class ContinentTab {
         gg.pose().scale(scale, scale, 1);
         gg.pose().translate(-x, -y, 0);
 
-        gg.fill(x, y, x + cw, y + ch, 0xF0141414);
+        gg.fill(x, y, x + cw, y + ch, RegionTab.BACK);
         gg.renderOutline(x, y, cw, ch, 0xFFB89A4A);
         final NameEdit.Target target = new NameEdit.Target(true, plate.i(), plate.j(), 0);
         final RegionTab.Box titleBox = NameEdit.title(gg, font, target, title, mine, x + PAD, y + 4,

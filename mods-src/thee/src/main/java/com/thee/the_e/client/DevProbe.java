@@ -41,6 +41,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 //   map [zoom]            open Xaero's World Map on the player, at that zoom if given
 //   move <fx> <fy>        put the game's idea of the cursor at a fraction of the window
 //   click <fx> <fy>       a real left click there, through MouseHandler, so every mod sees it
+//   rclick <fx> <fy>      the same with the right button (Xaero's right-click menu)
 //   guiclick <gx> <gy>    the same at a GUI point; negative counts back from the right or bottom
 //   gui <n>               GUI scale n (0 is auto)
 //   size <w> <h>          the window's size
@@ -159,12 +160,13 @@ public final class DevProbe {
                 holdY = Double.parseDouble(w[2]) * mc.getWindow().getScreenHeight();
                 setCursor(mc, holdX, holdY);
             }
-            case "click" -> {
+            case "click", "rclick" -> {
                 // Moved first and given two frames, so Xaero's frame knows the block under it.
+                final String button = w[0].equals("rclick") ? "1" : "0";
                 QUEUE.addFirst(new String[] {"wait", "2"});
-                QUEUE.addFirst(new String[] {"press", "0"});
+                QUEUE.addFirst(new String[] {"press", "0", button});
                 QUEUE.addFirst(new String[] {"wait", "1"});
-                QUEUE.addFirst(new String[] {"press", "1"});
+                QUEUE.addFirst(new String[] {"press", "1", button});
                 QUEUE.addFirst(new String[] {"wait", "3"});
                 QUEUE.addFirst(new String[] {"move", w[1], w[2]});
             }
@@ -181,7 +183,8 @@ public final class DevProbe {
                 final Method press = mc.mouseHandler.getClass().getDeclaredMethod("onPress", long.class, int.class,
                         int.class, int.class);
                 press.setAccessible(true);
-                press.invoke(mc.mouseHandler, mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_LEFT,
+                press.invoke(mc.mouseHandler, mc.getWindow().getWindow(),
+                        w.length > 2 ? Integer.parseInt(w[2]) : GLFW.GLFW_MOUSE_BUTTON_LEFT,
                         Integer.parseInt(w[1]) == 1 ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
             }
             case "gui" -> {
