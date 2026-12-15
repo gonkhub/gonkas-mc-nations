@@ -22,6 +22,17 @@ public class theEClient {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         // Nation territories drawn on (and drawn ON) Xaero's World Map. Guarded inside.
         com.thee.the_e.client.XaeroIntegration.initTerritoryLayer();
+        // Fair and frontier-camp rings belong to one server: without this they carried over into
+        // the next server or world joined in the same game.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+                (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut out) -> {
+                    com.thee.the_e.client.ClientFestivals.accept(java.util.List.of());
+                    com.thee.the_e.client.ClientFrontierCamps.accept(java.util.List.of());
+                });
+        // The development client's probe (runClient -Pxaero); never on in a player's game.
+        if (Boolean.getBoolean("thee.probe")) {
+            net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(com.thee.the_e.client.DevProbe::onTick);
+        }
     }
 
     @SubscribeEvent

@@ -57,6 +57,11 @@ neoForge {
 
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            // `-Pxaero`: the probe on (client/DevProbe), so a test can drive the world map and
+            // take pictures with nobody at the keyboard. Never set in a player's game.
+            if (project.hasProperty("xaero")) {
+                systemProperty 'thee.probe', 'true'
+            }
         }
 
         server {
@@ -302,6 +307,15 @@ dependencies {
     if (project.hasProperty("sable")) {
         localRuntime files("${nations_mods_dir}/sable-neoforge-1.21.1-2.0.6.jar",
                 "${nations_mods_dir}/create-aeronautics-bundled-1.21.1-1.3.2.jar")
+    }
+    // `-Pxaero`: Xaero's maps and atlas (built from mods-src/atlas), so the colony trade panel
+    // and atlas's region card can be looked at together on a real world map.
+    if (project.hasProperty("xaero")) {
+        var atlasVersion = new Properties()
+        file("../atlas/gradle.properties").withInputStream { atlasVersion.load(it) }
+        localRuntime files("${nations_mods_dir}/xaerominimap-neoforge-1.21.1-26.6.0.jar",
+                "${nations_mods_dir}/xaeroworldmap-neoforge-1.21.1-1.47.0.jar",
+                "../atlas/build/libs/atlas-${atlasVersion.mod_version}.jar")
     }
 
     // Example optional mod dependency with JEI
