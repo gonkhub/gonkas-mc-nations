@@ -15,6 +15,8 @@
   "effect.thee.featherfall": "Featherfall",
   "effect.thee.wayfarer": "Wayfarer",
   "effect.thee.cleansing": "Cleansing",
+  "effect.thee.fellowship": "Fellowship",
+  "effect.thee.fellowship.description": "From a toast drunk together: heals half a heart every six seconds, and you do not grow hungry.",
   "item.minecraft.potion.effect.featherfall": "Potion of Featherfall",
   "item.minecraft.splash_potion.effect.featherfall": "Splash Potion of Featherfall",
   "item.minecraft.lingering_potion.effect.featherfall": "Lingering Potion of Featherfall",

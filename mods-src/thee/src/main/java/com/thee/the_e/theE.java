@@ -200,6 +200,8 @@ public class theE {
         com.thee.the_e.sculk.ResonantHeart.init(modEventBus);
         // Regional specialties at the brewing stand.
         com.thee.the_e.brewing.SpecialtyBrewing.init(modEventBus);
+        // Drinking together at the tavern: Fellowship (#129).
+        com.thee.the_e.brewing.Toasts.init(modEventBus);
         com.thee.the_e.outpost.OutpostProtection.register();
         // What reaches into either kind of claim from outside it (#110).
         com.thee.the_e.settlement.ClaimBorders.register();

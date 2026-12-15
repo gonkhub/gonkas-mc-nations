@@ -85,6 +85,7 @@ final class TestScenarios {
         register.accept("resonant-heart", ResonantHeartScenario::run);
         register.accept("specialty-brewing", SpecialtyBrewingScenario::run);
         register.accept("cocktail-potions", CocktailScenario::run);
+        register.accept("toast", ToastScenario::run);
         register.accept("heart-anchors", HeartAnchorsScenario::run);
         register.accept("sculk-routes", SculkRoutesScenario::run);
         register.accept("outpost", OutpostScenario::run);
