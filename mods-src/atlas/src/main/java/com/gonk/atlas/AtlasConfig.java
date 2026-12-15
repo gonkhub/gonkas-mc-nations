@@ -67,6 +67,8 @@ public final class AtlasConfig {
     public static final ModConfigSpec.BooleanValue REACH;
     public static final ModConfigSpec.IntValue REACH_STEP;
     public static final ModConfigSpec.IntValue REACH_MINIMUM;
+    public static final ModConfigSpec.BooleanValue REGION_TITLES;
+    public static final ModConfigSpec.IntValue REGION_TITLE_COOLDOWN;
 
     static {
         final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -374,6 +376,15 @@ public final class AtlasConfig {
                 .defineInRange("recordStep", 1000, 100, 100000);
         REACH_MINIMUM = b.comment("No record is said in chat below this many blocks out.")
                 .defineInRange("recordMinimum", 5000, 0, 1000000);
+        b.pop();
+
+        // Experimental features, each off-switchable here and kept in the proto package.
+        b.push("prototypes");
+        REGION_TITLES = b.comment(
+                "PROTOTYPE. Crossing into a region puts its name up as a title, with the continent and",
+                "preset under it. Not again for the same region within regionTitleCooldown seconds.")
+                .define("regionTitles", true);
+        REGION_TITLE_COOLDOWN = b.defineInRange("regionTitleCooldown", 600, 0, 86400);
         b.pop();
 
         SPEC = b.build();

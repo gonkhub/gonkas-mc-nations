@@ -179,9 +179,12 @@ public final class RegionTicker {
         s.effects = effects;
         s.specialty = specialty;
         s.stone = stone;
-        s.regionName = sample != null && sample.plate() != null && sample.d() < 1.05
-                ? RegionInfoService.info(p.server, sample.plate(), sample.region()).name()
-                : sea != null && WorldgenState.seas() != null ? RegionInfoService.sea(p.server, sea).name() : "";
+        final com.gonk.atlas.net.RegionInfo info = sample != null && sample.plate() != null && sample.d() < 1.05
+                ? RegionInfoService.info(p.server, sample.plate(), sample.region())
+                : sea != null && WorldgenState.seas() != null ? RegionInfoService.sea(p.server, sea) : null;
+        s.regionName = info == null ? "" : info.name();
+        // PROTOTYPE (#142): the region's name as a title on arriving.
+        com.gonk.atlas.proto.RegionTitles.entered(p, key, info);
         s.freezing = false;
         s.scorch = 0;
         Boons.changed(p, before, effects);
@@ -274,6 +277,7 @@ public final class RegionTicker {
         if (e.getEntity() instanceof ServerPlayer p) {
             Boons.changed(p, effectsOf(p), Effects.NONE);
             STATES.remove(p.getUUID());
+            com.gonk.atlas.proto.RegionTitles.forget(p.getUUID());
         }
     }
 
