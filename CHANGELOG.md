@@ -21,6 +21,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **The Gazette.** Each morning everyone online gets a short dispatch about the day before: roads, sea lanes and railways that opened, new colonies and outposts, the biggest delivery and the most wanted good. The first time a road, sea lane or railway joins two places, everyone hears about it straight away. `/gazette` reads the latest; `/gazette roads` lists the routes opened lately.
 - **Message in a bottle.** Fishing and trawl nets can bring up a rare sealed bottle. Open it for a map to a cache farther from spawn; the farther out you fished, the more common the bottles and the richer the cache, with regional specialties inside.
 - **Specialties in the kitchen.** Regional specialties nothing used before now work as stand-ins in food and drink you already make: truffle mushroom rice and cheese, salt-cured kippers, resin wine, ghost-apple brandy and cider, orchid flower tea and more. The usual recipes still work.
+- **Toasts.** Finish a tavern drink within 30 seconds and a few blocks of a friend and you all get Fellowship: slow healing and no hunger, for 5 minutes, longer the more of you there are.
 
 
 ## 0.26.0 - 2026-12-14
