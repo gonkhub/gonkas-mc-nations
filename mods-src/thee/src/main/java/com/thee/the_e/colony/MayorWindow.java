@@ -46,6 +46,7 @@ public class MayorWindow extends AbstractWindowTownHall {
     public void onOpened() {
         super.onOpened();
         ClientMayor.listen(this::accept);
+        ClientMayor.listenMood(this::mood);
         text("next", "Asking the town hall...");
         PacketDistributor.sendToServer(new MayorNetwork.Ask(hall.getPosition()));
     }
@@ -53,6 +54,7 @@ public class MayorWindow extends AbstractWindowTownHall {
     @Override
     public void onClosed() {
         ClientMayor.listen(null);
+        ClientMayor.listenMood(null);
         super.onClosed();
     }
 
@@ -85,6 +87,13 @@ public class MayorWindow extends AbstractWindowTownHall {
         text("next", status.on() ? "Next: " + status.next() : "");
         text("note", !status.note().isEmpty() ? status.note()
                 : status.mine() || status.unowned() ? "" : "Only the colony's owner can change this.");
+    }
+
+    // The colony's temperament (#134). A server without it sends none and the line stays empty.
+    private void mood(MayorNetwork.Mood mood) {
+        if (mood.hall().equals(hall.getPosition())) {
+            text("temperament", mood.line());
+        }
     }
 
     private void text(String id, String line) {

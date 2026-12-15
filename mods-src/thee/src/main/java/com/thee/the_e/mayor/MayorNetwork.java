@@ -84,18 +84,39 @@ public final class MayorNetwork {
         }
     }
 
+    // The colony's temperament (#134), sent beside Status rather than inside it: Status cannot grow
+    // a field without breaking a client and server one version apart. Its own optional channel, so
+    // an older client simply shows no temperament line.
+    public record Mood(BlockPos hall, String line) implements CustomPacketPayload {
+        public static final Type<Mood> TYPE = new Type<>(ResourceLocation.fromNamespaceAndPath(theE.MODID,
+                "mayor_temperament"));
+        public static final StreamCodec<RegistryFriendlyByteBuf, Mood> STREAM_CODEC = StreamCodec.of(
+                (buf, mood) -> {
+                    buf.writeBlockPos(mood.hall());
+                    buf.writeUtf(mood.line());
+                },
+                buf -> new Mood(buf.readBlockPos(), buf.readUtf()));
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
     public static void register(final RegisterPayloadHandlersEvent event) {
         final net.neoforged.neoforge.network.registration.PayloadRegistrar registrar = event.registrar(VERSION).optional();
         registrar.playToServer(Ask.TYPE, Ask.STREAM_CODEC, MayorNetwork::handleAsk);
         registrar.playToServer(Set.TYPE, Set.STREAM_CODEC, MayorNetwork::handleSet);
         registrar.playToClient(Status.TYPE, Status.STREAM_CODEC,
                 (payload, context) -> context.enqueueWork(() -> com.thee.the_e.client.ClientMayor.accept(payload)));
+        registrar.playToClient(Mood.TYPE, Mood.STREAM_CODEC,
+                (payload, context) -> context.enqueueWork(() -> com.thee.the_e.client.ClientMayor.accept(payload)));
     }
 
     private static void handleAsk(final Ask payload, final IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() instanceof ServerPlayer player && near(player, payload.hall())) {
-                PacketDistributor.sendToPlayer(player, status(player.server, player, payload.hall(), ""));
+                answer(player, status(player.server, player, payload.hall(), ""));
             }
         });
     }
@@ -115,9 +136,29 @@ public final class MayorNetwork {
             if (change == Mayor.Change.OK && payload.budget() >= 0L) {
                 change = Mayor.setBudget(server, player, ref, payload.budget());
             }
-            PacketDistributor.sendToPlayer(player, status(server, player, payload.hall(),
+            answer(player, status(server, player, payload.hall(),
                     change == Mayor.Change.OK ? "" : Mayor.explain(change)));
         });
+    }
+
+    // Status, and the temperament line first where the client has the channel for it.
+    private static void answer(ServerPlayer player, Status status) {
+        if (player.connection.hasChannel(Mood.TYPE)) {
+            final Mood mood = mood(player.server, player, status.hall());
+            if (mood != null) {
+                PacketDistributor.sendToPlayer(player, mood);
+            }
+        }
+        PacketDistributor.sendToPlayer(player, status);
+    }
+
+    // "Temperament: Trader - keen to sell." for the colony at `hall`, or null when it is not on the
+    // books. Public for the scenario.
+    @org.jetbrains.annotations.Nullable
+    public static Mood mood(MinecraftServer server, ServerPlayer player, BlockPos hall) {
+        final ColonyIntegration.ColonyRef ref = ColonyIntegration.colonyAt(server, player.serverLevel().dimension(), hall);
+        final Settlement record = ref == null ? null : SettlementData.get(server).byId(SettlementData.idForColony(ref));
+        return record == null ? null : new Mood(hall, "Temperament: " + Mayor.temperament(record).describe());
     }
 
     // The page is opened at the Town Hall; a request from across the world is not answered.
@@ -133,7 +174,8 @@ public final class MayorNetwork {
         }
         final long now = server.overworld().getGameTime();
         final MayorPlan.Census census = ColonyIntegration.mayorCensus(ref);
-        final String next = census == null ? "" : MayorPlan.next(census, key -> record.mayor().isBlocked(key, now)).describe();
+        final String next = census == null ? "" : MayorPlan.next(census, key -> record.mayor().isBlocked(key, now),
+                Mayor.temperament(record)).describe();
         return new Status(hall, ColonyIntegration.isUnowned(ref), player.getUUID().equals(ColonyIntegration.ownerOf(ref)),
                 Mayor.runs(ref, record), Mayor.budget(record), record.mayor().spentOn(MayorBudget.day(server)), next, note);
     }

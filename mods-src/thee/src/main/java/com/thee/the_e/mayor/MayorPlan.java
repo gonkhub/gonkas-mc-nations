@@ -40,29 +40,69 @@ public final class MayorPlan {
         }
     }
 
-    // A null entry is the housing line, which is worked out from the citizens.
-    public static final List<List<Goal>> LINES = List.of(
+    // The pieces of the list. A null entry is the housing line, worked out from the citizens.
+    private static final List<List<Goal>> BASICS = List.of(
             List.of(Goal.of(BUILDER, 1, 1)),
             List.of(Goal.of(STATION, 1, 1)),
             java.util.Collections.singletonList(null),
             List.of(Goal.of("minecolonies:farmer", 1, 1), Goal.of("minecolonies:lumberjack", 1, 1),
                     Goal.of("minecolonies:cook", 1, 1), Goal.of("minecolonies:warehouse", 1, 1),
-                    Goal.of("minecolonies:deliveryman", 1, 1)),
-            // Only where there is water to put it on (4.4); an inland town has none and is
-            // finished without it.
-            List.of(new Goal(FISHERMAN, 1, 1, true)),
-            List.of(Goal.of("minecolonies:gatehouse", 1, 1)),
-            List.of(Goal.of(BUILDER, 1, 2), Goal.of(TOWN_HALL, 1, 2)),
-            List.of(Goal.of("minecolonies:university", 1, 1), Goal.of("minecolonies:hospital", 1, 1)),
-            List.of(Goal.of("minecolonies:miner", 1, 2), Goal.of("minecolonies:smeltery", 1, 1)),
-            List.of(Goal.of(BUILDER, 1, 3), Goal.of("minecolonies:lumberjack", 1, 3),
-                    Goal.of("minecolonies:sawmill", 1, 1)),
-            List.of(Goal.of("minecolonies:miner", 1, 3), Goal.of("minecolonies:stonemason", 1, 1),
-                    Goal.of("minecolonies:blacksmith", 1, 1)),
-            List.of(Goal.of("minecolonies:guardtower", 2, 1), Goal.of("minecolonies:farmer", 2, 1),
-                    Goal.of("minecolonies:deliveryman", 2, 1), Goal.of("minecolonies:warehouse", 1, 2)));
+                    Goal.of("minecolonies:deliveryman", 1, 1)));
+    // Only where there is water to put it on (4.4); an inland town has none and is finished
+    // without it.
+    private static final List<Goal> FISH = List.of(new Goal(FISHERMAN, 1, 1, true));
+    private static final List<Goal> GATE = List.of(Goal.of("minecolonies:gatehouse", 1, 1));
+    private static final List<Goal> HALL2 = List.of(Goal.of(BUILDER, 1, 2), Goal.of(TOWN_HALL, 1, 2));
+    private static final List<Goal> LEARN = List.of(Goal.of("minecolonies:university", 1, 1),
+            Goal.of("minecolonies:hospital", 1, 1));
+    private static final List<Goal> SMELT = List.of(Goal.of("minecolonies:miner", 1, 2),
+            Goal.of("minecolonies:smeltery", 1, 1));
+    private static final List<Goal> BUILDER3 = List.of(Goal.of(BUILDER, 1, 3));
+    private static final List<Goal> SAW = List.of(Goal.of("minecolonies:lumberjack", 1, 3),
+            Goal.of("minecolonies:sawmill", 1, 1));
+    private static final List<Goal> STONE = List.of(Goal.of("minecolonies:miner", 1, 3),
+            Goal.of("minecolonies:stonemason", 1, 1), Goal.of("minecolonies:blacksmith", 1, 1));
+    private static final List<Goal> GUARDS = List.of(Goal.of("minecolonies:guardtower", 2, 1));
+    private static final List<Goal> FIELDS = List.of(Goal.of("minecolonies:farmer", 2, 1));
+    private static final List<Goal> COURIERS = List.of(Goal.of("minecolonies:deliveryman", 2, 1),
+            Goal.of("minecolonies:warehouse", 1, 2));
+    // Extras (#134): optional, so a town is finished without them; built when they can be.
+    private static final List<Goal> SECOND_DOCK = List.of(new Goal(FISHERMAN, 2, 1, true));
+    private static final List<Goal> KITCHEN = List.of(new Goal("minecolonies:cook", 1, 2, true));
 
-    // Every hut type the list names, for the bridge to read research gates for.
+    // The list as it stood before temperaments (docs/PUPPET-MAYOR.md 3.2).
+    public static final List<List<Goal>> LINES = lines(BASICS, FISH, GATE, HALL2, LEARN, SMELT, BUILDER3, SAW, STONE,
+            GUARDS, FIELDS, COURIERS);
+
+    // THE TEMPERAMENTS (#134). The shared basics come first for every one; after them each takes
+    // the SAME remaining lines in its own order, so every one ends as the same finished town (Q1),
+    // and only a fisher's second dock and a farmer's bigger kitchen are extra.
+    private static final Map<Temperament, List<List<Goal>>> BY_TEMPERAMENT = Map.of(
+            Temperament.BUILDER, lines(BASICS, HALL2, BUILDER3, GATE, FISH, LEARN, SMELT, SAW, STONE, GUARDS,
+                    FIELDS, COURIERS),
+            Temperament.TRADER, lines(BASICS, GATE, COURIERS, FISH, HALL2, LEARN, SMELT, BUILDER3, SAW, STONE,
+                    FIELDS, GUARDS),
+            Temperament.FISHER, lines(BASICS, FISH, SECOND_DOCK, GATE, HALL2, LEARN, SMELT, BUILDER3, SAW, STONE,
+                    GUARDS, FIELDS, COURIERS),
+            Temperament.FARMER, lines(BASICS, FIELDS, KITCHEN, FISH, GATE, HALL2, LEARN, SMELT, BUILDER3, SAW,
+                    STONE, GUARDS, COURIERS),
+            Temperament.SCHOLAR, lines(BASICS, LEARN, HALL2, FISH, GATE, SMELT, BUILDER3, SAW, STONE, GUARDS,
+                    FIELDS, COURIERS));
+
+    @SafeVarargs
+    private static List<List<Goal>> lines(List<List<Goal>> basics, List<Goal>... rest) {
+        final List<List<Goal>> out = new ArrayList<>(basics);
+        out.addAll(List.of(rest));
+        return java.util.Collections.unmodifiableList(out);
+    }
+
+    // The list a colony of this temperament walks; null for the plain one.
+    public static List<List<Goal>> lines(@Nullable Temperament temperament) {
+        return temperament == null ? LINES : BY_TEMPERAMENT.get(temperament);
+    }
+
+    // Every hut type the list names, for the bridge to read research gates for. The temperaments
+    // name the same types.
     public static List<String> types() {
         final List<String> out = new ArrayList<>();
         for (List<Goal> line : LINES) {
@@ -144,6 +184,10 @@ public final class MayorPlan {
     }
 
     public static Step next(Census census, Cooling cooling) {
+        return next(census, cooling, null);
+    }
+
+    public static Step next(Census census, Cooling cooling, @Nullable Temperament temperament) {
         if (census.project() != null) {
             return new Busy(census.project());
         }
@@ -156,7 +200,7 @@ public final class MayorPlan {
         }
         String reason = null;
         boolean unmet = false;
-        for (List<Goal> line : LINES) {
+        for (List<Goal> line : lines(temperament)) {
             for (Goal goal : line) {
                 final Outcome outcome = goal == null ? housing(census, cooling) : goal(census, goal, cooling);
                 if (outcome == null) {

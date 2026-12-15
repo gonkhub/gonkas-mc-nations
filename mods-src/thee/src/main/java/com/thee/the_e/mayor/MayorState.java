@@ -45,7 +45,10 @@ public final class MayorState {
             Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("blocked", Map.of())
                     .forGetter(MayorState::blocked),
             Codec.unboundedMap(Codec.STRING, Codec.STRING.listOf()).optionalFieldOf("taught", Map.of())
-                    .forGetter(MayorState::taught)
+                    .forGetter(MayorState::taught),
+            // #134. Absent in a save from before temperaments: rolled again from the settlement id
+            // (Mayor.temperament), which gives the same one.
+            Codec.STRING.optionalFieldOf("temperament").forGetter(state -> Optional.ofNullable(state.temperament))
     ).apply(instance, MayorState::new));
 
     private boolean enabled;
@@ -58,13 +61,17 @@ public final class MayorState {
     // What the mayor taught each crafter (hut key to item ids). A recipe on this list the hut no
     // longer holds was removed by the owner, and is never taught again.
     private final Map<String, java.util.List<String>> taught = new HashMap<>();
+    // The colony's temperament (#134), by its id; null until first rolled. Kept for good: a
+    // hand-over does not change it.
+    @Nullable
+    private String temperament;
 
     public MayorState() {
-        this(false, -1L, 0L, 0L, Optional.empty(), Map.of(), Map.of());
+        this(false, -1L, 0L, 0L, Optional.empty(), Map.of(), Map.of(), Optional.empty());
     }
 
     private MayorState(boolean enabled, long budget, long spentDay, long spent, Optional<Project> started,
-            Map<String, Long> blocked, Map<String, java.util.List<String>> taught) {
+            Map<String, Long> blocked, Map<String, java.util.List<String>> taught, Optional<String> temperament) {
         this.enabled = enabled;
         this.budget = budget;
         this.spentDay = spentDay;
@@ -72,6 +79,23 @@ public final class MayorState {
         this.started = started.orElse(null);
         this.blocked.putAll(blocked);
         taught.forEach((hut, items) -> this.taught.put(hut, new java.util.ArrayList<>(items)));
+        this.temperament = Temperament.byId(temperament.orElse(null)) == null ? null : temperament.get();
+    }
+
+    // The saved temperament, or null when none was saved yet.
+    @Nullable
+    public Temperament temperament() {
+        return Temperament.byId(temperament);
+    }
+
+    // Rolls the temperament from the settlement id and keeps it, if there is none yet. True when it
+    // was just rolled, so the caller saves.
+    public boolean settleTemperament(java.util.UUID settlement) {
+        if (temperament() != null) {
+            return false;
+        }
+        temperament = Temperament.roll(settlement).id();
+        return true;
     }
 
     public boolean enabled() {

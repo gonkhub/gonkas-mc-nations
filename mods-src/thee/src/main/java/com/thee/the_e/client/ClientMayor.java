@@ -11,6 +11,9 @@ public final class ClientMayor {
 
     @Nullable
     private static volatile java.util.function.Consumer<MayorNetwork.Status> listener;
+    // The temperament line (#134), on its own optional channel.
+    @Nullable
+    private static volatile java.util.function.Consumer<MayorNetwork.Mood> moodListener;
 
     private ClientMayor() {
     }
@@ -23,6 +26,17 @@ public final class ClientMayor {
         final java.util.function.Consumer<MayorNetwork.Status> current = listener;
         if (current != null) {
             current.accept(status);
+        }
+    }
+
+    public static void listenMood(@Nullable java.util.function.Consumer<MayorNetwork.Mood> next) {
+        moodListener = next;
+    }
+
+    public static void accept(MayorNetwork.Mood mood) {
+        final java.util.function.Consumer<MayorNetwork.Mood> current = moodListener;
+        if (current != null) {
+            current.accept(mood);
         }
     }
 }

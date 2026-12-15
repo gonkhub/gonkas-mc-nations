@@ -9,15 +9,16 @@
             label="Mayor" textalign="MIDDLE_LEFT" textoffset="35 2" textcolor="White" textdisabledcolor="DarkGray"/>
     <button id="theemayor" size="17 17" pos="62 239" source="minecolonies:textures/gui/red_wax_home.png"/>
 
-    <text id="state" pos="100 70" size="300 11" color="black"/>
+    <text id="state" pos="100 66" size="300 11" color="black"/>
+    <text id="temperament" pos="100 78" size="300 11" color="black"/>
 
-    <view id="puppet" size="148 16" pos="100 90">
+    <view id="puppet" size="148 16" pos="100 92">
         <text id="puppetlabel" label="Puppet mayor" pos="0 3" size="148 11" color="black"/>
         <button id="puppettoggle" size="29 16" pos="120 0" label="Off" color="black"
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
     </view>
 
-    <view id="budget" size="250 16" pos="100 112">
+    <view id="budget" size="250 16" pos="100 114">
         <text id="budgetlabel" label="Daily budget" pos="0 3" size="80 11" color="black"/>
         <button id="budgetdown" size="29 16" pos="80 0" label="-500" color="black"
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
@@ -26,7 +27,7 @@
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
     </view>
 
-    <text id="spent" pos="100 134" size="300 11" color="black"/>
+    <text id="spent" pos="100 136" size="300 11" color="black"/>
     <text id="next" pos="100 156" size="320 22" color="black" wrap="true"/>
     <text id="note" pos="100 190" size="300 22" color="red" wrap="true"/>
 </window>

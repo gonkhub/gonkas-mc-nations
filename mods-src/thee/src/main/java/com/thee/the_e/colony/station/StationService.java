@@ -116,6 +116,26 @@ public final class StationService {
         return item.builtInRegistryHolder().is(AUTO_EXPORT) || (mayor && item.builtInRegistryHolder().is(MAYOR_EXPORT));
     }
 
+    // THE MAYOR'S TEMPERAMENT (#134) shades what it sells. A trader keeps only one stack back; a
+    // fisher puts its catch first and a farmer its crops when the station's room is shared out.
+    // Builders and scholars sell as any mayor does.
+    private static final int TRADER_RESERVE = 64;
+
+    public static int autoReserve(boolean mayor, @org.jetbrains.annotations.Nullable com.thee.the_e.mayor.Temperament temperament) {
+        return mayor && temperament == com.thee.the_e.mayor.Temperament.TRADER ? TRADER_RESERVE : autoReserve(mayor);
+    }
+
+    // Does this temperament offer `item` before anything else?
+    public static boolean favoured(Item item, @org.jetbrains.annotations.Nullable com.thee.the_e.mayor.Temperament temperament) {
+        if (temperament == com.thee.the_e.mayor.Temperament.FISHER) {
+            return item.builtInRegistryHolder().is(MAYOR_EXPORT);
+        }
+        if (temperament == com.thee.the_e.mayor.Temperament.FARMER) {
+            return item.builtInRegistryHolder().is(net.neoforged.neoforge.common.Tags.Items.CROPS);
+        }
+        return false;
+    }
+
     private StationService() {
     }
 
@@ -321,10 +341,12 @@ public final class StationService {
                 ? List.of() : com.thee.the_e.colony.ColonyDemand.wants(server, settlement);
         final boolean mayor = settlement != null && com.thee.the_e.mayor.Mayor.runs(
                 new com.thee.the_e.colony.ColonyIntegration.ColonyRef(ledger.colonyId(), ledger.dimension()), settlement);
-        final int reserve = autoReserve(mayor);
+        final com.thee.the_e.mayor.Temperament temperament = mayor
+                ? com.thee.the_e.mayor.Mayor.temperament(settlement) : null;
+        final int reserve = autoReserve(mayor, temperament);
 
         // Biggest surplus first, so when the station's share of room runs out it is the goods the
-        // colony has most of that are on offer.
+        // colony has most of that are on offer. A mayor's favoured goods (#134) go ahead of that.
         final List<Map.Entry<Item, Integer>> candidates = new ArrayList<>();
         for (Map.Entry<Item, Integer> entry : held.entrySet()) {
             final Item item = entry.getKey();
@@ -342,7 +364,9 @@ public final class StationService {
                 candidates.add(Map.entry(item, entry.getValue() - reserve));
             }
         }
-        candidates.sort(Map.Entry.<Item, Integer>comparingByValue().reversed());
+        candidates.sort(java.util.Comparator.<Map.Entry<Item, Integer>, Boolean>comparing(
+                entry -> !favoured(entry.getKey(), temperament))
+                .thenComparing(Map.Entry.<Item, Integer>comparingByValue().reversed()));
         int room = (int) Math.floor(stock.capacity() * AUTO_CAPACITY_SHARE);
         final Map<Item, Integer> next = new java.util.HashMap<>();
         for (Map.Entry<Item, Integer> entry : candidates) {

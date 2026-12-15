@@ -277,6 +277,11 @@ final class MayorScenario {
                     && page.mine() && !page.unowned() && page.budget() == 900L, page.toString());
             report.check("a stranger sees it, but not as theirs", !com.thee.the_e.mayor.MayorNetwork.status(server,
                     stranger, hall, "").mine(), "");
+            // #134: and its temperament, the one rolled from its id, on a line of its own.
+            final com.thee.the_e.mayor.MayorNetwork.Mood mood = com.thee.the_e.mayor.MayorNetwork.mood(server, mayor, hall);
+            report.check("the Mayor page is told the colony's temperament", mood != null && mood.line().equals(
+                    "Temperament: " + com.thee.the_e.mayor.Temperament.roll(record.id()).describe()),
+                    String.valueOf(mood));
             // The daily budget (slice 7): what the network charges it as a buyer, owner's orders aside.
             report.check("within its budget it may buy", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 900L), "");
             report.check("past it, not", com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 901L), "");
@@ -293,6 +298,17 @@ final class MayorScenario {
                             && com.thee.the_e.colony.station.StationService.autoExportable(net.minecraft.world.item.Items.COD, true)
                             && !com.thee.the_e.colony.station.StationService.autoExportable(net.minecraft.world.item.Items.COD, false)
                             && com.thee.the_e.colony.station.StationService.autoExportable(net.minecraft.world.item.Items.COBBLESTONE, false),
+                    "");
+            // #134: the temperament shades it.
+            report.check("a trader keeps one stack back, other mayors two, a player's colony four",
+                    com.thee.the_e.colony.station.StationService.autoReserve(true, com.thee.the_e.mayor.Temperament.TRADER) == 64
+                            && com.thee.the_e.colony.station.StationService.autoReserve(true, com.thee.the_e.mayor.Temperament.BUILDER) == 128
+                            && com.thee.the_e.colony.station.StationService.autoReserve(false, null) == 256, "");
+            report.check("a fisher sells its catch first, a farmer its crops, a scholar neither",
+                    com.thee.the_e.colony.station.StationService.favoured(net.minecraft.world.item.Items.COD, com.thee.the_e.mayor.Temperament.FISHER)
+                            && !com.thee.the_e.colony.station.StationService.favoured(net.minecraft.world.item.Items.COD, com.thee.the_e.mayor.Temperament.FARMER)
+                            && com.thee.the_e.colony.station.StationService.favoured(net.minecraft.world.item.Items.WHEAT, com.thee.the_e.mayor.Temperament.FARMER)
+                            && !com.thee.the_e.colony.station.StationService.favoured(net.minecraft.world.item.Items.WHEAT, com.thee.the_e.mayor.Temperament.SCHOLAR),
                     "");
             Mayor.setPuppet(server, mayor, ref, false);
             report.check("switched off, nothing is capped", !com.thee.the_e.mayor.MayorBudget.refuses(server, data, record, 5000L), "");

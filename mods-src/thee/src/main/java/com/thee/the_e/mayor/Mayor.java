@@ -59,6 +59,14 @@ public final class Mayor {
         return ColonyIntegration.isUnowned(ref) || (ColonyIntegration.ownerOf(ref) != null && record.mayor().enabled());
     }
 
+    // The colony's temperament (#134): rolled once from its settlement id, then kept.
+    public static Temperament temperament(Settlement record) {
+        if (record.mayor().settleTemperament(record.id())) {
+            record.markMayorDirty();
+        }
+        return record.mayor().temperament();
+    }
+
     public static long budget(Settlement record) {
         final long set = record.mayor().budgetSetting();
         return set >= 0L ? set : DEFAULT_BUDGET;
@@ -98,7 +106,7 @@ public final class Mayor {
         state.expire(now);
         settleStarted(ref, record, census, now);
 
-        final MayorPlan.Step step = MayorPlan.next(census, key -> state.isBlocked(key, now));
+        final MayorPlan.Step step = MayorPlan.next(census, key -> state.isBlocked(key, now), temperament(record));
         if (step instanceof MayorPlan.Busy || step instanceof MayorPlan.Waiting || step instanceof MayorPlan.Finished) {
             // Nothing to start: the think's one action, if any, is research, else teaching a
             // crafter. Neither is a "project": the one-project rule is about builds.
@@ -408,10 +416,10 @@ public final class Mayor {
         final long day = source.getServer().overworld().getGameTime() / 24000L;
         final MayorPlan.Census census = ColonyIntegration.mayorCensus(ref);
         final String next = census == null ? "no town hall"
-                : MayorPlan.next(census, key -> record.mayor().isBlocked(key, source.getServer().overworld().getGameTime()))
-                        .describe();
+                : MayorPlan.next(census, key -> record.mayor().isBlocked(key, source.getServer().overworld().getGameTime()),
+                        temperament(record)).describe();
         source.sendSuccess(() -> Component.literal((runs ? "Puppet mayor: on" : "Puppet mayor: off")
-                + ". Budget " + budget(record) + " spurs a day, " + record.mayor().spentOn(day) + " spent today. "
+                + ". Temperament: " + temperament(record).describe() + " Budget " + budget(record) + " spurs a day, " + record.mayor().spentOn(day) + " spent today. "
                 + (runs ? "Next: " + next : "")), false);
         return 1;
     }

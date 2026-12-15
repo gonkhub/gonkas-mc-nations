@@ -7,6 +7,7 @@ import java.util.Map;
 import com.mojang.serialization.JsonOps;
 import com.thee.the_e.mayor.MayorPlan;
 import com.thee.the_e.mayor.MayorState;
+import com.thee.the_e.mayor.Temperament;
 
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,10 @@ import net.minecraft.core.BlockPos;
 //   - a builder may raise itself one level
 //   - the finished town (Q1): every line met, and the fisherman not needed where there is no water
 //   - the mayor's saved state comes back the same
+//   - temperaments (#134): every one finishes the same town from nothing, in its own order; the
+//     roll is the same for one colony and spread over all five; it is saved, and an old save
+//     without it rolls the same one again; a trader keeps less back, a fisher and farmer sell
+//     their own goods first (MayorScenario: it needs Minecolonies)
 final class MayorPlanScenario {
 
     private static final BlockPos HALL = new BlockPos(0, 64, 0);
@@ -126,6 +131,115 @@ final class MayorPlanScenario {
         back.handOver();
         report.check("a hand-over switches it off and unsets the budget",
                 !back.enabled() && back.budgetSetting() == -1L && back.started() == null, "");
+
+        temperaments(report);
+    }
+
+    // ---- temperaments (#134) ------------------------------------------------------------------
+
+    private record Sim(java.util.TreeMap<String, List<Integer>> town, List<String> order, String end) {
+    }
+
+    // Grows a colony from a town hall and one builder, doing whatever the planner says, with every
+    // citizen housed as soon as there is room and nothing locked or cooling, until it is finished.
+    private static Sim grow(Temperament temperament) {
+        final List<MayorPlan.Hut> huts = new ArrayList<>(List.of(hut(MayorPlan.TOWN_HALL, 0, 1),
+                hut(MayorPlan.BUILDER, 10, 1)));
+        final List<String> order = new ArrayList<>();
+        int placed = 0;
+        String end = "ran out of steps";
+        for (int i = 0; i < 400; i++) {
+            int housing = 0;
+            for (MayorPlan.Hut each : huts) {
+                housing += each.type().equals(MayorPlan.RESIDENCE) ? each.level() : 0;
+            }
+            final MayorPlan.Step step = MayorPlan.next(new MayorPlan.Census(huts, housing, housing, null, Map.of(), HALL),
+                    key -> false, temperament);
+            if (step instanceof MayorPlan.Build build) {
+                huts.add(new MayorPlan.Hut(build.type(), new BlockPos((placed % 10) * 6, 64, 6 + (placed / 10) * 6), 1, 5,
+                        true));
+                placed++;
+                order.add(build.type() + " 1");
+            } else if (step instanceof MayorPlan.Upgrade upgrade) {
+                final MayorPlan.Hut was = upgrade.hut();
+                huts.set(huts.indexOf(was), new MayorPlan.Hut(was.type(), was.pos(), upgrade.target(), was.max(), true));
+                order.add(was.type() + " " + upgrade.target());
+            } else {
+                end = step instanceof MayorPlan.Finished ? "finished" : step.describe();
+                break;
+            }
+        }
+        final java.util.TreeMap<String, List<Integer>> town = new java.util.TreeMap<>();
+        for (MayorPlan.Hut each : huts) {
+            town.computeIfAbsent(each.type(), key -> new ArrayList<>()).add(each.level());
+        }
+        town.values().forEach(levels -> levels.sort(null));
+        return new Sim(town, order, end);
+    }
+
+    private static void temperaments(TheeTest.Report report) {
+        final Sim plain = grow(null);
+        report.equal("from nothing, the plain list finishes", "finished", plain.end());
+        report.check("as the Q1 town: town hall 2, builder 3, housing 22",
+                plain.town().get(MayorPlan.TOWN_HALL).equals(List.of(2)) && plain.town().get(MayorPlan.BUILDER).equals(List.of(3))
+                        && plain.town().get(MayorPlan.RESIDENCE).stream().mapToInt(Integer::intValue).sum() == 22,
+                plain.town().toString());
+        final java.util.Set<List<String>> orders = new java.util.HashSet<>();
+        for (Temperament temperament : Temperament.values()) {
+            final Sim sim = grow(temperament);
+            report.equal("a " + temperament.id() + " finishes from nothing", "finished", sim.end());
+            // Its extras, then the rest must be the plain town exactly.
+            final java.util.TreeMap<String, List<Integer>> core = new java.util.TreeMap<>(sim.town());
+            if (temperament == Temperament.FISHER) {
+                report.equal("a fisher builds a second dock", List.of(1, 1), core.get(MayorPlan.FISHERMAN));
+                core.put(MayorPlan.FISHERMAN, List.of(1));
+            }
+            if (temperament == Temperament.FARMER) {
+                report.equal("a farmer raises its dining hall", List.of(2), core.get("minecolonies:cook"));
+                core.put("minecolonies:cook", List.of(1));
+            }
+            report.equal("a " + temperament.id() + " finishes the same town", plain.town(), core);
+            orders.add(sim.order());
+        }
+        report.equal("all five build in a different order", 5, orders.size());
+        final List<String> builder = grow(Temperament.BUILDER).order();
+        final List<String> trader = grow(Temperament.TRADER).order();
+        report.check("the basics come first for all: the station before anything a temperament moves",
+                builder.indexOf(MayorPlan.STATION + " 1") < builder.indexOf(MayorPlan.BUILDER + " 2")
+                        && trader.indexOf(MayorPlan.STATION + " 1") < trader.indexOf("minecolonies:gatehouse 1"), "");
+        report.check("a builder raises its builder before its gatehouse, a trader the other way round",
+                builder.indexOf(MayorPlan.BUILDER + " 2") < builder.indexOf("minecolonies:gatehouse 1")
+                        && trader.indexOf("minecolonies:gatehouse 1") < trader.indexOf(MayorPlan.BUILDER + " 2"),
+                builder + " / " + trader);
+
+        // The roll.
+        final java.util.UUID one = java.util.UUID.fromString("6f1c2a4e-9b3d-4c7e-8a21-0d5e6f7a8b9c");
+        report.check("one colony always rolls the same", Temperament.roll(one) == Temperament.roll(
+                java.util.UUID.fromString(one.toString())), "");
+        final Map<Temperament, Integer> spread = new java.util.EnumMap<>(Temperament.class);
+        for (int i = 0; i < 1000; i++) {
+            spread.merge(Temperament.roll(java.util.UUID.nameUUIDFromBytes(("colony " + i).getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8))), 1, Integer::sum);
+        }
+        report.check("a thousand colonies spread over all five", spread.size() == 5
+                && spread.values().stream().allMatch(count -> count >= 120), spread.toString());
+
+        // Saved with it, and an old save without it.
+        final MayorState rolled = new MayorState();
+        report.check("rolled once, then kept", rolled.settleTemperament(one) && !rolled.settleTemperament(one)
+                && rolled.temperament() == Temperament.roll(one), "");
+        final com.google.gson.JsonElement saved = MayorState.CODEC.encodeStart(JsonOps.INSTANCE, rolled).getOrThrow();
+        final MayorState withIt = MayorState.CODEC.parse(JsonOps.INSTANCE, saved).getOrThrow();
+        report.check("the temperament is saved and comes back", withIt.temperament() == Temperament.roll(one)
+                && !withIt.settleTemperament(one), saved.toString());
+        final com.google.gson.JsonElement old = MayorState.CODEC.encodeStart(JsonOps.INSTANCE, new MayorState()).getOrThrow();
+        final MayorState without = MayorState.CODEC.parse(JsonOps.INSTANCE, old).getOrThrow();
+        report.check("a save from before temperaments loads, and rolls the same one", !old.toString().contains("temperament")
+                && without.temperament() == null && without.settleTemperament(one)
+                && without.temperament() == Temperament.roll(one), old.toString());
+        withIt.handOver();
+        report.check("a hand-over keeps it", withIt.temperament() == Temperament.roll(one), "");
+        report.equal("the Mayor page's line", "Trader \u2014 keen to sell.", Temperament.TRADER.describe());
     }
 
     private static MayorPlan.Hut hut(String type, int x, int level) {
