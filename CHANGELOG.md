@@ -25,6 +25,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Frontier camps.** An outpost 30,000 blocks or more from the middle of the world is a frontier camp: it does not raise the price of your next outpost, it joins a road from 192 blocks away, everyone's map shows it with its distance, and the Gazette reports it.
 - **Envoys.** A colony that runs itself now and then sends a gift from its surplus to the nearest player colony it can reach. It travels like any shipment, arrives at your Caravan Station, and the Gazette mentions it.
 - **Festivals.** When a colony's Town Hall reaches a new level it holds a fair for a day: its counter pays visitors 10% more, the world map marks it, and the Gazette announces it.
+- **Farthest reach.** The server remembers how far from the middle of the world each player has gone. A new record is announced, and so is the first player across 30,000, 60,000 and 100,000 blocks; the ten farthest are flags on the web map, and `/atlas reach` shows the standings.
 
 
 ## 0.26.0 - 2026-12-14
