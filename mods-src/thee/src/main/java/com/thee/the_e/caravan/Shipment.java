@@ -56,7 +56,10 @@ public final class Shipment {
             Codec.LONG.optionalFieldOf("feesHeld", 0L).forGetter(Shipment::feesHeld),
             UUIDUtil.CODEC.listOf().optionalFieldOf("visited", List.of()).forGetter(Shipment::visited),
             Held.CODEC.listOf().optionalFieldOf("held", List.of()).forGetter(Shipment::held),
-            Codec.LONG.fieldOf("created").forGetter(Shipment::createdTick)
+            Codec.LONG.fieldOf("created").forGetter(Shipment::createdTick),
+            // A gift from a colony that runs itself (#131, mayor/Envoys): no money, and the gift it
+            // is part of. Optional, so every save from before it loads as a sale.
+            UUIDUtil.CODEC.optionalFieldOf("gift").forGetter(Shipment::gift)
     ).apply(instance, Shipment::new));
 
     private final UUID id;
@@ -71,9 +74,12 @@ public final class Shipment {
     private final List<UUID> visited;
     private final List<Held> held;
     private final long createdTick;
+    private final java.util.Optional<UUID> gift;
 
     Shipment(UUID id, UUID sellerId, UUID buyerId, Item item, int remaining, long payment, long freight,
-            long feeEach, long feesHeld, List<UUID> visited, List<Held> held, long createdTick) {
+            long feeEach, long feesHeld, List<UUID> visited, List<Held> held, long createdTick,
+            java.util.Optional<UUID> gift) {
+        this.gift = gift;
         this.id = id;
         this.sellerId = sellerId;
         this.buyerId = buyerId;
@@ -91,7 +97,18 @@ public final class Shipment {
     static Shipment create(UUID sellerId, UUID buyerId, Item item, int amount, long payment, long freight,
             long feeEach, int waypoints, long gameTime) {
         return new Shipment(UUID.randomUUID(), sellerId, buyerId, item, amount, payment, freight, feeEach,
-                feeEach * Math.max(0, waypoints), List.of(), List.of(), gameTime);
+                feeEach * Math.max(0, waypoints), List.of(), List.of(), gameTime, java.util.Optional.empty());
+    }
+
+    // Part of gift `gift`: carried like a sale, with no money on it at all.
+    static Shipment gift(UUID giftId, UUID senderId, UUID receiverId, Item item, int amount, long gameTime) {
+        return new Shipment(UUID.randomUUID(), senderId, receiverId, item, amount, 0L, 0L, 0L, 0L, List.of(),
+                List.of(), gameTime, java.util.Optional.of(giftId));
+    }
+
+    // The gift this is part of, if it is one (#131).
+    public java.util.Optional<UUID> gift() {
+        return gift;
     }
 
     public UUID id() {

@@ -36,14 +36,14 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
         SculkTerrain sculkTerrain, SculkPressure sculkPressure,
         SculkStamina sculkStamina, SculkBloom sculkBloom, Invasions invasions,
         Freight freight, Economy economy, Generators generators, Claims claims, Gazette gazette,
-        Toasts toasts, Map<Item, ItemPrice> items) {
+        Toasts toasts, Envoys envoys, Map<Item, ItemPrice> items) {
     public static final MarketConfig EMPTY = new MarketConfig(Defaults.FALLBACK, Treasury.FALLBACK,
             Charter.FALLBACK, Unlisted.FALLBACK, Staleness.FALLBACK, Caravans.FALLBACK,
             CaravanStaging.FALLBACK, CaravanTravel.FALLBACK, FoodNeeds.FALLBACK, Tiers.FALLBACK,
             Nations.FALLBACK, Sculk.FALLBACK, SculkTerrain.FALLBACK, SculkPressure.FALLBACK,
             SculkStamina.FALLBACK, SculkBloom.FALLBACK,
             Invasions.FALLBACK, Freight.FALLBACK, Economy.FALLBACK, Generators.FALLBACK, Claims.FALLBACK,
-            Gazette.FALLBACK, Toasts.FALLBACK, Map.of());
+            Gazette.FALLBACK, Toasts.FALLBACK, Envoys.FALLBACK, Map.of());
 
     // The price table is decoded ENTRY BY ENTRY, and an unresolvable item id costs only its
     // own line.
@@ -106,7 +106,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // The on/off switches, grouped for the same reason as the sculk sections: the top-level
     // group would otherwise pass 16 fields. Flat in JSON - `economy`, `generators` and `claims`
     // stay top-level keys.
-    private record Switches(Economy economy, Generators generators, Claims claims, Gazette gazette, Toasts toasts) {
+    private record Switches(Economy economy, Generators generators, Claims claims, Gazette gazette, Toasts toasts,
+            Envoys envoys) {
     }
 
     private static final MapCodec<Switches> SWITCHES =
@@ -120,7 +121,9 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                     Gazette.CODEC.optionalFieldOf("gazette", Gazette.FALLBACK)
                             .forGetter(Switches::gazette),
                     Toasts.CODEC.optionalFieldOf("toasts", Toasts.FALLBACK)
-                            .forGetter(Switches::toasts)
+                            .forGetter(Switches::toasts),
+                    Envoys.CODEC.optionalFieldOf("envoys", Envoys.FALLBACK)
+                            .forGetter(Switches::envoys)
             ).apply(instance, Switches::new));
 
     public static final Codec<MarketConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -145,7 +148,7 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                     .forGetter(MarketConfig::invasions),
             Freight.CODEC.optionalFieldOf("freight", Freight.FALLBACK).forGetter(MarketConfig::freight),
             SWITCHES.forGetter(config -> new Switches(config.economy(), config.generators(), config.claims(),
-                    config.gazette(), config.toasts())),
+                    config.gazette(), config.toasts(), config.envoys())),
             LENIENT_ITEMS.optionalFieldOf("items", Map.<Item, ItemPrice>of()).forGetter(MarketConfig::items)
     ).apply(instance, (defaults, treasury, charter, unlisted, staleness, caravans,
             caravanStaging, caravanTravel, foodNeeds, tiers, nations, sculk, invasions,
@@ -153,7 +156,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                     staleness, caravans, caravanStaging, caravanTravel, foodNeeds, tiers, nations,
                     sculk.sculk(), sculk.sculkTerrain(), sculk.sculkPressure(),
                     sculk.sculkStamina(), sculk.sculkBloom(), invasions, freight, switches.economy(),
-                    switches.generators(), switches.claims(), switches.gazette(), switches.toasts(), items)));
+                    switches.generators(), switches.claims(), switches.gazette(), switches.toasts(),
+                    switches.envoys(), items)));
 
     // THE MONEY SWITCH (thee 1.47.0, #11). Treasuries and money are SHELVED, not deleted.
     //
@@ -316,6 +320,19 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
         public static final Codec<Toasts> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled).forGetter(Toasts::enabled)
         ).apply(instance, Toasts::new));
+    }
+
+    // ENVOYS (thee 1.73.0, gonkhub/gonkas-mc-nations#131; mayor/Envoys): a colony that runs itself
+    // sends the nearest player colony it can reach a gift from its surplus, at most once every
+    // `every_days` game days. True by default; false stops new gifts with a /reload (gifts already
+    // on the road still arrive).
+    public record Envoys(boolean enabled, int everyDays) {
+        public static final Envoys FALLBACK = new Envoys(true, 7);
+
+        public static final Codec<Envoys> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled).forGetter(Envoys::enabled),
+                Codec.INT.optionalFieldOf("every_days", FALLBACK.everyDays).forGetter(Envoys::everyDays)
+        ).apply(instance, Envoys::new));
     }
 
     // THE GENERATOR SWITCH (thee 1.49.0, gonkhub/gonkas-mc-nations#31). Inert cobblestone is
@@ -1109,7 +1126,7 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 other.tiers, other.nations, other.sculk, other.sculkTerrain,
                 other.sculkPressure, other.sculkStamina, other.sculkBloom,
                 other.invasions, other.freight, other.economy, other.generators, other.claims, other.gazette,
-                other.toasts, mergedItems);
+                other.toasts, other.envoys, mergedItems);
     }
 
     // Settlement coin economy (§6.3). Settlements earn from player purchases, caravan

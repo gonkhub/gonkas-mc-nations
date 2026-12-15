@@ -30,6 +30,7 @@ public final class GazetteData extends SavedData {
     // How many routes one day's news keeps. A day that opens more says "and N more".
     private static final int ROUTES_KEPT = 8;
     private static final int FOUNDED_KEPT = 8;
+    private static final int GIFTS_KEPT = 8;
 
     // A road, sea lane or railway between two places, opened on `day`.
     public record Route(String a, String b, String mode, long day) {
@@ -58,6 +59,10 @@ public final class GazetteData extends SavedData {
     public record Founding(String name, boolean outpost, int camp) {
     }
 
+    // A colony that runs itself sent a gift to a player colony (#131, mayor/Envoys).
+    public record Gift(String from, String to) {
+    }
+
     // One day's news. `issue` is 0 while the day is still going, and the dispatch's number once
     // it is printed.
     public static final class Day {
@@ -70,6 +75,7 @@ public final class GazetteData extends SavedData {
         @Nullable
         private Wanted wanted;
         private final List<Founding> founded = new ArrayList<>();
+        private final List<Gift> gifts = new ArrayList<>();
 
         Day(long day) {
             this.day = day;
@@ -105,10 +111,14 @@ public final class GazetteData extends SavedData {
             return founded;
         }
 
+        public List<Gift> gifts() {
+            return gifts;
+        }
+
         // Worth printing. What is wanted is said every day somebody is online, so on its own it
         // is not news; it rides along with something that is.
         public boolean newsworthy() {
-            return !routes.isEmpty() || biggest != null || !founded.isEmpty();
+            return !routes.isEmpty() || biggest != null || !founded.isEmpty() || !gifts.isEmpty();
         }
 
         CompoundTag save() {
@@ -145,6 +155,16 @@ public final class GazetteData extends SavedData {
                 foundings.add(entry);
             }
             tag.put("founded", foundings);
+            if (!gifts.isEmpty()) {
+                final ListTag giftList = new ListTag();
+                for (Gift gift : gifts) {
+                    final CompoundTag entry = new CompoundTag();
+                    entry.putString("from", gift.from());
+                    entry.putString("to", gift.to());
+                    giftList.add(entry);
+                }
+                tag.put("gifts", giftList);
+            }
             return tag;
         }
 
@@ -168,6 +188,11 @@ public final class GazetteData extends SavedData {
                 final CompoundTag founding = (CompoundTag) entry;
                 day.founded.add(new Founding(founding.getString("name"), founding.getBoolean("outpost"),
                         founding.getInt("camp")));
+            }
+            // Absent in a day saved before #131: no gifts.
+            for (Tag entry : tag.getList("gifts", Tag.TAG_COMPOUND)) {
+                final CompoundTag gift = (CompoundTag) entry;
+                day.gifts.add(new Gift(gift.getString("from"), gift.getString("to")));
             }
             return day;
         }
@@ -269,6 +294,13 @@ public final class GazetteData extends SavedData {
     public void founded(String name, boolean outpost, int camp) {
         if (today.founded.size() < FOUNDED_KEPT) {
             today.founded.add(new Founding(name, outpost, Math.max(0, camp)));
+            setDirty();
+        }
+    }
+
+    public void gifted(String from, String to) {
+        if (today.gifts.size() < GIFTS_KEPT) {
+            today.gifts.add(new Gift(from, to));
             setDirty();
         }
     }

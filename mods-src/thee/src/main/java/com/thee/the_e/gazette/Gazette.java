@@ -104,6 +104,18 @@ public final class Gazette {
         }
     }
 
+    // `from`, a colony that runs itself, sent `to` a gift and it arrived (#131).
+    public static void gifted(MinecraftServer server, String from, String to) {
+        if (from != null && to != null && enabled()) {
+            GazetteData.get(server).gifted(from, to);
+        }
+    }
+
+    // "Banana sent a gift to Subwayn."
+    public static String giftLine(GazetteData.Gift gift) {
+        return gift.from() + " sent a gift to " + gift.to() + ".";
+    }
+
     // `camp`: blocks out, for an outpost that is a frontier camp (#130); 0 otherwise.
     public static void founded(MinecraftServer server, String name, boolean outpost, int camp) {
         if (enabled()) {
@@ -193,6 +205,9 @@ public final class Gazette {
         for (GazetteData.Founding founding : day.founded()) {
             lines.add(line(foundingLine(founding)));
         }
+        for (GazetteData.Gift gift : day.gifts()) {
+            lines.add(line(giftLine(gift)));
+        }
         final GazetteData.Delivery biggest = day.biggest();
         if (biggest != null) {
             lines.add(line("The biggest delivery: " + biggest.count() + " ").append(item(biggest.item()))
@@ -218,6 +233,8 @@ public final class Gazette {
                     : founding.camp() > 0 ? "a frontier camp went up "
                             + com.thee.the_e.outpost.Outposts.campDistance(founding.camp()) + " blocks out."
                     : founding.name() + " went up."));
+        } else if (!day.gifts().isEmpty()) {
+            out.append(line(giftLine(day.gifts().get(0))));
         } else if (day.biggest() != null) {
             out.append(line(day.biggest().count() + " ").append(item(day.biggest().item()))
                     .append(" delivered to " + day.biggest().to() + "."));

@@ -280,6 +280,8 @@ public class theE {
             com.thee.the_e.caravan.CounterNetwork.tick(event.getServer());
             // The Gazette's dispatch, at each overworld dawn (#126).
             com.thee.the_e.gazette.Gazette.tick(event.getServer());
+            // Colonies that run themselves send gifts to their neighbours, once a day at most (#131).
+            com.thee.the_e.mayor.Envoys.tick(event.getServer());
             com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
             com.thee.the_e.outpost.FrontierCampNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).

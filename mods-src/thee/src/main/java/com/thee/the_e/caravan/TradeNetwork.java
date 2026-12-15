@@ -297,6 +297,37 @@ public final class TradeNetwork {
                 CaravanService.footTicks(pathDistance(path)), due);
     }
 
+    // ---- a gift (thee 1.73.0, #131) ---------------------------------------------------
+
+    // Sends `amount` of `item` from path[0] to path[last] as part of gift `giftId`: a Shipment like
+    // a routed sale's, with no money on it, so it goes leg by leg with real carriers and real travel
+    // time, even between neighbours. The goods leave path[0]'s station now. Returns how many left,
+    // 0 when nothing could be sent.
+    public static int stageGift(MinecraftServer server, SettlementData data, List<Settlement> path, UUID giftId,
+            Item item, int amount, long gameTime) {
+        if (path == null || path.size() < 2) {
+            return 0;
+        }
+        final Settlement from = path.get(0);
+        final Settlement to = path.get(path.size() - 1);
+        if (!data.hasStation(from) || !data.hasStation(to)) {
+            return 0;
+        }
+        final com.thee.the_e.stock.SettlementStock fromStock = data.stock(from);
+        final int shipped = fromStock.withdraw(item, Math.min(amount, fromStock.count(item)));
+        if (shipped <= 0) {
+            return 0;
+        }
+        fromStock.markFresh(item, gameTime);
+        final Shipment shipment = Shipment.gift(giftId, from.id(), to.id(), item, shipped, gameTime);
+        TradeNetworkData.get(server).addShipment(shipment);
+        if (!startLeg(server, data, shipment, from, path.get(1), shipped, gameTime)) {
+            shipment.hold(from.id(), shipped, gameTime);
+        }
+        data.setDirty();
+        return shipped;
+    }
+
     private static CaravanService.Dispatch refused(CaravanService.DispatchResult why, long payment) {
         return new CaravanService.Dispatch(why, 0, 0L, payment);
     }
@@ -372,7 +403,12 @@ public final class TradeNetwork {
         com.thee.the_e.stock.StationStats.received(data, buyer.id(), item, accepted);
         final long[] money = shipment.close(accepted);
         final Settlement seller = data.byId(shipment.sellerId());
-        com.thee.the_e.gazette.Gazette.delivered(server, item, accepted, seller, buyer);
+        if (shipment.gift().isPresent()) {
+            // A gift is its own news (Envoys), not a delivery for the Gazette's biggest-sale line.
+            com.thee.the_e.mayor.Envoys.received(server, shipment.gift().get(), item, accepted);
+        } else {
+            com.thee.the_e.gazette.Gazette.delivered(server, item, accepted, seller, buyer);
+        }
         if (seller != null && (money[0] > 0L || money[1] > 0L)) {
             final long paid = com.thee.the_e.market.Economy.settleSale(server, data, seller, money[0], money[1],
                     gameTime);
@@ -506,6 +542,7 @@ public final class TradeNetwork {
         }
         refundBuyer(data, shipment, shipment.releaseFees());
         network.removeShipment(shipment);
+        shipment.gift().ifPresent(gift -> com.thee.the_e.mayor.Envoys.closed(server, gift));
     }
 
     private static void refundBuyer(SettlementData data, Shipment shipment, long amount) {
