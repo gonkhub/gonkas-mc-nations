@@ -1,0 +1,7 @@
+{
+  "_comment": "PROTOTYPE (#141). Caravan bells: porters within range blocks of a player ring a soft bell every every_ticks ticks, each on its own beat. Sound only. Set enabled to false to switch it off.",
+  "enabled": true,
+  "range": 32,
+  "every_ticks": 50,
+  "volume": 0.35
+}

@@ -97,6 +97,22 @@ final class TestScenarios {
         register.accept("station-platform", StationPlatformScenario::run);
         register.accept("roads", RoadNewsScenario::run);
         register.accept("postcards", PostcardScenario::run);
+        register.accept("caravan-bells", (source, report) -> {
+            final int every = 50;
+            int rang = 0;
+            for (long now = 0; now < every * 10L; now += 10L) {
+                rang += com.thee.the_e.proto.bells.CaravanBells.rings(7, now, every) ? 1 : 0;
+            }
+            report.equal("a porter rings once a beat", 10, rang);
+            int together = 0;
+            for (long now = 0; now < every; now += 10L) {
+                together += com.thee.the_e.proto.bells.CaravanBells.rings(1, now, every)
+                        && com.thee.the_e.proto.bells.CaravanBells.rings(2, now, every) ? 1 : 0;
+            }
+            report.equal("two porters side by side do not ring together", 0, together);
+            report.check("the shipped prototype file switches the bells on",
+                    com.thee.the_e.proto.Prototypes.on(com.thee.the_e.proto.bells.CaravanBells.NAME));
+        });
         register.accept("envoys", EnvoysScenario::run);
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
         register.accept("config", TestScenarios::config);

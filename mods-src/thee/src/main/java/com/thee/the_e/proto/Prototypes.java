@@ -39,6 +39,7 @@ public final class Prototypes extends SimpleJsonResourceReloadListener {
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent event) -> event.addListener(new Prototypes()));
         // One line per prototype.
         com.thee.the_e.proto.postcard.Postcards.init();
+        com.thee.the_e.proto.bells.CaravanBells.init();
     }
 
     @Override
