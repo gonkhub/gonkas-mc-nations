@@ -1,0 +1,19 @@
+{
+  "type": "kaleidoscope_tavern:barrel",
+  "carrier": {
+    "item": "kaleidoscope_tavern:empty_bottle"
+  },
+  "fluid": "minecraft:water",
+  "ingredients": [
+    {
+      "item": "minecraft:apple"
+    },
+    {
+      "item": "atlas:overgrowth_orchid"
+    }
+  ],
+  "result": {
+    "id": "kaleidoscope_world_liquor:strongbow"
+  },
+  "unit_time": 2400
+}
