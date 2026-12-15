@@ -31,6 +31,7 @@ public final class GazetteData extends SavedData {
     private static final int ROUTES_KEPT = 8;
     private static final int FOUNDED_KEPT = 8;
     private static final int GIFTS_KEPT = 8;
+    private static final int FAIRS_KEPT = 8;
 
     // A road, sea lane or railway between two places, opened on `day`.
     public record Route(String a, String b, String mode, long day) {
@@ -76,6 +77,8 @@ public final class GazetteData extends SavedData {
         private Wanted wanted;
         private final List<Founding> founded = new ArrayList<>();
         private final List<Gift> gifts = new ArrayList<>();
+        // Colonies that started a fair for a new Town Hall level (#133, festival/Festivals).
+        private final List<String> fairs = new ArrayList<>();
 
         Day(long day) {
             this.day = day;
@@ -115,10 +118,15 @@ public final class GazetteData extends SavedData {
             return gifts;
         }
 
+        public List<String> fairs() {
+            return fairs;
+        }
+
         // Worth printing. What is wanted is said every day somebody is online, so on its own it
         // is not news; it rides along with something that is.
         public boolean newsworthy() {
-            return !routes.isEmpty() || biggest != null || !founded.isEmpty() || !gifts.isEmpty();
+            return !routes.isEmpty() || biggest != null || !founded.isEmpty() || !gifts.isEmpty()
+                    || !fairs.isEmpty();
         }
 
         CompoundTag save() {
@@ -165,6 +173,15 @@ public final class GazetteData extends SavedData {
                 }
                 tag.put("gifts", giftList);
             }
+            if (!fairs.isEmpty()) {
+                final ListTag fairList = new ListTag();
+                for (String fair : fairs) {
+                    final CompoundTag entry = new CompoundTag();
+                    entry.putString("colony", fair);
+                    fairList.add(entry);
+                }
+                tag.put("fairs", fairList);
+            }
             return tag;
         }
 
@@ -193,6 +210,10 @@ public final class GazetteData extends SavedData {
             for (Tag entry : tag.getList("gifts", Tag.TAG_COMPOUND)) {
                 final CompoundTag gift = (CompoundTag) entry;
                 day.gifts.add(new Gift(gift.getString("from"), gift.getString("to")));
+            }
+            // Absent in a day saved before #133: no fairs.
+            for (Tag entry : tag.getList("fairs", Tag.TAG_COMPOUND)) {
+                day.fairs.add(((CompoundTag) entry).getString("colony"));
             }
             return day;
         }
@@ -301,6 +322,13 @@ public final class GazetteData extends SavedData {
     public void gifted(String from, String to) {
         if (today.gifts.size() < GIFTS_KEPT) {
             today.gifts.add(new Gift(from, to));
+            setDirty();
+        }
+    }
+
+    public void fair(String colony) {
+        if (today.fairs.size() < FAIRS_KEPT && !today.fairs.contains(colony)) {
+            today.fairs.add(colony);
             setDirty();
         }
     }

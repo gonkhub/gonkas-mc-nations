@@ -116,6 +116,18 @@ public final class Gazette {
         return gift.from() + " sent a gift to " + gift.to() + ".";
     }
 
+    // `colony` reached a new Town Hall level and started a fair (#133).
+    public static void fair(MinecraftServer server, String colony) {
+        if (colony != null && enabled()) {
+            GazetteData.get(server).fair(colony);
+        }
+    }
+
+    // "Banana is holding a fair for its new Town Hall - its counter pays more today."
+    public static String fairLine(String colony) {
+        return com.thee.the_e.festival.Festivals.line(colony);
+    }
+
     // `camp`: blocks out, for an outpost that is a frontier camp (#130); 0 otherwise.
     public static void founded(MinecraftServer server, String name, boolean outpost, int camp) {
         if (enabled()) {
@@ -208,6 +220,9 @@ public final class Gazette {
         for (GazetteData.Gift gift : day.gifts()) {
             lines.add(line(giftLine(gift)));
         }
+        for (String fair : day.fairs()) {
+            lines.add(line(fairLine(fair)));
+        }
         final GazetteData.Delivery biggest = day.biggest();
         if (biggest != null) {
             lines.add(line("The biggest delivery: " + biggest.count() + " ").append(item(biggest.item()))
@@ -235,6 +250,8 @@ public final class Gazette {
                     : founding.name() + " went up."));
         } else if (!day.gifts().isEmpty()) {
             out.append(line(giftLine(day.gifts().get(0))));
+        } else if (!day.fairs().isEmpty()) {
+            out.append(line(fairLine(day.fairs().get(0))));
         } else if (day.biggest() != null) {
             out.append(line(day.biggest().count() + " ").append(item(day.biggest().item()))
                     .append(" delivered to " + day.biggest().to() + "."));

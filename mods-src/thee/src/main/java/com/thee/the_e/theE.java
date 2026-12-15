@@ -237,6 +237,8 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.sculk.SculkMapNetwork::register);
         // Frontier camps, marked on everyone's world map with their distance (#130).
         modEventBus.addListener(com.thee.the_e.outpost.FrontierCampNetwork::register);
+        // Fairs, marked on everyone's world map while a colony holds one (#133).
+        modEventBus.addListener(com.thee.the_e.festival.FestivalNetwork::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
         // The Gazette (#126): /gazette, and the headline of an unread dispatch at login.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.gazette.Gazette::register);
@@ -284,6 +286,9 @@ public class theE {
             com.thee.the_e.mayor.Envoys.tick(event.getServer());
             com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
             com.thee.the_e.outpost.FrontierCampNetwork.tick(event.getServer());
+            // A colony whose Town Hall reaches a new level holds a fair for a day (#133).
+            com.thee.the_e.festival.Festivals.tick(event.getServer());
+            com.thee.the_e.festival.FestivalNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
             // Ground a dead city held goes back, a couple of chunks a tick (#118).

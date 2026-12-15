@@ -215,7 +215,8 @@ public final class Counter {
         final int own = Math.min(units, ownNeed(server, data, colony, item));
         final List<double[]> remote = units > own
                 ? remoteNeeds(server, data, colony, ledger, item, units - own) : List.of();
-        final Lot lot = lot(curve, units, own, remote, ledger, left);
+        final Lot lot = lot(curve, units, own, remote, ledger, left,
+                com.thee.the_e.festival.Festivals.multiplier(server, colony, gameTime));
         if (lot.filled() <= 0) {
             return Quote.refused(Result.BUDGET_SPENT, item, count);
         }
@@ -239,8 +240,12 @@ public final class Counter {
     // Prices `units` one at a time, until `left` spurs are spent: the first `own` as goods this
     // colony asks for, then through `remote` ({spurs a unit, units}, best first, used up as it
     // goes), then as goods nobody asks for.
+    //
+    // `festival` multiplies every price while the colony holds a fair (#133, festival/Festivals):
+    // 1 otherwise. Still under the ceiling, and still paid out of `left`. The new money a stranger
+    // may be paid is worked out on the price without it, so a fair creates no more than any day.
     private static Lot lot(PricingEngine.SaleCurve curve, int units, int own, List<double[]> remote,
-            StationLedger ledger, long left) {
+            StationLedger ledger, long left, double festival) {
         final MarketConfig.Economy config = MarketData.config().economy();
         final double margin = ledger.counterMargin() >= 0 ? ledger.counterMargin() / 100.0D
                 : clamp01(config.counterMargin());
@@ -270,7 +275,8 @@ public final class Counter {
                 }
             }
             final double ceiling = curve.ceiling(unit);
-            price = Math.max(0.0D, Math.min(price, ceiling));
+            final double everyday = Math.max(0.0D, Math.min(price, ceiling));
+            price = Math.max(0.0D, Math.min(price * festival, ceiling));
             // FLOOR, as MarketTransaction pays: rounding never favours the seller.
             if (Math.floor(total + price) > left) {
                 break;
@@ -282,7 +288,7 @@ public final class Counter {
             }
             if (unit < own) {
                 // New money sits on top of the price and under the same ceiling.
-                mintable += Math.max(0.0D, Math.min(price * mintFraction, ceiling - price));
+                mintable += Math.max(0.0D, Math.min(everyday * mintFraction, ceiling - price));
             }
         }
         return new Lot(filled, total, wanted, mintable);
@@ -386,7 +392,8 @@ public final class Counter {
             if (units < 1.0D) {
                 continue;
             }
-            final Lot first = lot(curve, 1, Math.min(1, own), remote, ledger, Long.MAX_VALUE);
+            final Lot first = lot(curve, 1, Math.min(1, own), remote, ledger, Long.MAX_VALUE,
+                    com.thee.the_e.festival.Festivals.multiplier(server, colony, server.overworld().getGameTime()));
             out.add(new Wanted(item, (int) Math.round(100.0D * (first.total() + first.mintable()) / curve.base()),
                     (int) Math.min(Integer.MAX_VALUE, Math.round(units))));
         }
