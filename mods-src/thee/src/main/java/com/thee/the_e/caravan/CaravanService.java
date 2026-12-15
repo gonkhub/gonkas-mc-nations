@@ -2136,6 +2136,8 @@ public final class CaravanService {
                 rememberDelivery(destination.id(), entry.getKey(), accepted, gameTime);
                 com.thee.the_e.stock.StationStats.received(data, destination.id(), entry.getKey(), accepted);
                 TradeNetwork.countOffOrders(data, destination, entry.getKey(), accepted);
+                com.thee.the_e.gazette.Gazette.delivered(server, entry.getKey(), accepted,
+                        data.byId(caravan.originId()), destination);
             }
         }
 

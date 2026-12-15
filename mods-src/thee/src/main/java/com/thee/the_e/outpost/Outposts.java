@@ -236,6 +236,7 @@ public final class Outposts {
                 server.overworld().getGameTime(), List.of());
         outposts.put(outpost);
         com.thee.the_e.caravan.TradeNetwork.invalidate();
+        com.thee.the_e.gazette.Gazette.founded(server, settlement.name(), true);
         theE.LOGGER.info("[{}] outpost founded by {} at {} in {}: \"{}\"", theE.MODID, ownerName,
                 pos.toShortString(), dimension.location(), settlement.name());
         return outpost;

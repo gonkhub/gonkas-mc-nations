@@ -150,6 +150,7 @@ public class SettlementData extends SavedData {
                         Settlement.Extras.EMPTY);
                 add(settlement);
                 added++;
+                com.thee.the_e.gazette.Gazette.founded(server, settlement.name(), false);
                 theE.LOGGER.info("[{}] settlement registered for colony {} in {}: {}",
                         theE.MODID, ref.id(), ref.dimension().location(), settlement.name());
             }

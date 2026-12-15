@@ -35,14 +35,15 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
         FoodNeeds foodNeeds, Tiers tiers, Nations nations, Sculk sculk,
         SculkTerrain sculkTerrain, SculkPressure sculkPressure,
         SculkStamina sculkStamina, SculkBloom sculkBloom, Invasions invasions,
-        Freight freight, Economy economy, Generators generators, Claims claims, Map<Item, ItemPrice> items) {
+        Freight freight, Economy economy, Generators generators, Claims claims, Gazette gazette,
+        Map<Item, ItemPrice> items) {
     public static final MarketConfig EMPTY = new MarketConfig(Defaults.FALLBACK, Treasury.FALLBACK,
             Charter.FALLBACK, Unlisted.FALLBACK, Staleness.FALLBACK, Caravans.FALLBACK,
             CaravanStaging.FALLBACK, CaravanTravel.FALLBACK, FoodNeeds.FALLBACK, Tiers.FALLBACK,
             Nations.FALLBACK, Sculk.FALLBACK, SculkTerrain.FALLBACK, SculkPressure.FALLBACK,
             SculkStamina.FALLBACK, SculkBloom.FALLBACK,
             Invasions.FALLBACK, Freight.FALLBACK, Economy.FALLBACK, Generators.FALLBACK, Claims.FALLBACK,
-            Map.of());
+            Gazette.FALLBACK, Map.of());
 
     // The price table is decoded ENTRY BY ENTRY, and an unresolvable item id costs only its
     // own line.
@@ -105,7 +106,7 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // The on/off switches, grouped for the same reason as the sculk sections: the top-level
     // group would otherwise pass 16 fields. Flat in JSON - `economy`, `generators` and `claims`
     // stay top-level keys.
-    private record Switches(Economy economy, Generators generators, Claims claims) {
+    private record Switches(Economy economy, Generators generators, Claims claims, Gazette gazette) {
     }
 
     private static final MapCodec<Switches> SWITCHES =
@@ -115,7 +116,9 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                     Generators.CODEC.optionalFieldOf("generators", Generators.FALLBACK)
                             .forGetter(Switches::generators),
                     Claims.CODEC.optionalFieldOf("claims", Claims.FALLBACK)
-                            .forGetter(Switches::claims)
+                            .forGetter(Switches::claims),
+                    Gazette.CODEC.optionalFieldOf("gazette", Gazette.FALLBACK)
+                            .forGetter(Switches::gazette)
             ).apply(instance, Switches::new));
 
     public static final Codec<MarketConfig> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -139,7 +142,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
             Invasions.CODEC.optionalFieldOf("sculk_invasions", Invasions.FALLBACK)
                     .forGetter(MarketConfig::invasions),
             Freight.CODEC.optionalFieldOf("freight", Freight.FALLBACK).forGetter(MarketConfig::freight),
-            SWITCHES.forGetter(config -> new Switches(config.economy(), config.generators(), config.claims())),
+            SWITCHES.forGetter(config -> new Switches(config.economy(), config.generators(), config.claims(),
+                    config.gazette())),
             LENIENT_ITEMS.optionalFieldOf("items", Map.<Item, ItemPrice>of()).forGetter(MarketConfig::items)
     ).apply(instance, (defaults, treasury, charter, unlisted, staleness, caravans,
             caravanStaging, caravanTravel, foodNeeds, tiers, nations, sculk, invasions,
@@ -147,7 +151,7 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                     staleness, caravans, caravanStaging, caravanTravel, foodNeeds, tiers, nations,
                     sculk.sculk(), sculk.sculkTerrain(), sculk.sculkPressure(),
                     sculk.sculkStamina(), sculk.sculkBloom(), invasions, freight, switches.economy(),
-                    switches.generators(), switches.claims(), items)));
+                    switches.generators(), switches.claims(), switches.gazette(), items)));
 
     // THE MONEY SWITCH (thee 1.47.0, #11). Treasuries and money are SHELVED, not deleted.
     //
@@ -276,6 +280,19 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Codec.INT.optionalFieldOf("wake_range", FALLBACK.wakeRange).forGetter(Claims::wakeRange),
                 Codec.BOOL.optionalFieldOf("borders", FALLBACK.borders).forGetter(Claims::borders)
         ).apply(instance, Claims::new));
+    }
+
+    // THE GAZETTE (thee 1.73.0, gonkhub/gonkas-mc-nations#126; gazette/Gazette): a short dispatch
+    // to everyone online at each dawn about what happened in the world the day before, and a road,
+    // sea lane or railway announced the first time it joins two places. True by default; false
+    // stops every message and the day's record, with a /reload. Routes that open while it is off
+    // are still remembered, silently, so turning it back on does not announce a backlog.
+    public record Gazette(boolean enabled) {
+        public static final Gazette FALLBACK = new Gazette(true);
+
+        public static final Codec<Gazette> CODEC = RecordCodecBuilder.create(instance -> instance.group(
+                Codec.BOOL.optionalFieldOf("enabled", FALLBACK.enabled).forGetter(Gazette::enabled)
+        ).apply(instance, Gazette::new));
     }
 
     // THE GENERATOR SWITCH (thee 1.49.0, gonkhub/gonkas-mc-nations#31). Inert cobblestone is
@@ -1068,7 +1085,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 other.staleness, other.caravans, other.caravanStaging, other.caravanTravel, other.foodNeeds,
                 other.tiers, other.nations, other.sculk, other.sculkTerrain,
                 other.sculkPressure, other.sculkStamina, other.sculkBloom,
-                other.invasions, other.freight, other.economy, other.generators, other.claims, mergedItems);
+                other.invasions, other.freight, other.economy, other.generators, other.claims, other.gazette,
+                mergedItems);
     }
 
     // Settlement coin economy (§6.3). Settlements earn from player purchases, caravan

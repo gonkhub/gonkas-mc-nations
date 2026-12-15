@@ -234,6 +234,9 @@ public class theE {
         // The ways the Sculk has cut, for the world map (#118). Sends nothing while it is off.
         modEventBus.addListener(com.thee.the_e.sculk.SculkMapNetwork::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
+        // The Gazette (#126): /gazette, and the headline of an unread dispatch at login.
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.gazette.Gazette::register);
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.gazette.Gazette::onLogin);
         NeoForge.EVENT_BUS.addListener(
                 (net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
                     if (event.getEntity() instanceof net.minecraft.server.level.ServerPlayer player) {
@@ -271,6 +274,8 @@ public class theE {
             com.thee.the_e.caravan.TradeMapNetwork.tick(event.getServer());
             // Every colony's wanted board, every half minute (#114).
             com.thee.the_e.caravan.CounterNetwork.tick(event.getServer());
+            // The Gazette's dispatch, at each overworld dawn (#126).
+            com.thee.the_e.gazette.Gazette.tick(event.getServer());
             com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
