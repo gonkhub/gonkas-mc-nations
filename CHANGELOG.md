@@ -18,6 +18,9 @@ record lives in `docs/`, which deliberately stays out of this repo.
 ## Unreleased
 
 - **Potions go in cocktails.** A potion from the brewing stand now adds its effect to a Signature Cocktail in the tavern's Shaker, the same as an aged drink: vanilla potions and the regional ones (Resistance, Absorption, Health Boost, Featherfall and the rest).
+- **The Gazette.** Each morning everyone online gets a short dispatch about the day before: roads, sea lanes and railways that opened, new colonies and outposts, the biggest delivery and the most wanted good. The first time a road, sea lane or railway joins two places, everyone hears about it straight away. `/gazette` reads the latest; `/gazette roads` lists the routes opened lately.
+- **Message in a bottle.** Fishing and trawl nets can bring up a rare sealed bottle. Open it for a map to a cache farther from spawn; the farther out you fished, the more common the bottles and the richer the cache, with regional specialties inside.
+- **Specialties in the kitchen.** Regional specialties nothing used before now work as stand-ins in food and drink you already make: truffle mushroom rice and cheese, salt-cured kippers, resin wine, ghost-apple brandy and cider, orchid flower tea and more. The usual recipes still work.
 
 
 ## 0.26.0 - 2026-12-14
