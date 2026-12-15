@@ -256,7 +256,6 @@ public class BrokerScreen extends AbstractContainerScreen<BrokerMenu> {
     // Broker on an empty account fail in completely different ways.
     private void drawFunds(GuiGraphics graphics, MechanicalBrokerBlockEntity broker) {
         Component till = Component.translatable("thee.broker.till", format(broker.coins()));
-        graphics.drawString(font, till, BrokerMenu.TILL_X, BrokerMenu.TILL_LABEL_Y, TEXT, false);
 
         // Three states, not two. cardFunds() answers -1 both for "no card at all" and for
         // "a card that names no usable account", and those need different words in front of a
@@ -267,8 +266,11 @@ public class BrokerScreen extends AbstractContainerScreen<BrokerMenu> {
                 : Component.translatable(broker.hasCardItem()
                         ? "thee.broker.card_unbound" : "thee.broker.card_none");
         int width = font.width(label);
-        graphics.drawString(font, label, BrokerMenu.IMAGE_WIDTH - 8 - width, BrokerMenu.TILL_LABEL_Y,
-                card < 0 ? TEXT_DIM : TEXT, false);
+        int cardX = BrokerMenu.IMAGE_WIDTH - 8 - width;
+        graphics.drawString(font, label, cardX, BrokerMenu.TILL_LABEL_Y, card < 0 ? TEXT_DIM : TEXT, false);
+        // Clipped short of the card: a big till and a big balance used to print over each other.
+        graphics.drawString(font, font.plainSubstrByWidth(till.getString(), cardX - 6 - BrokerMenu.TILL_X),
+                BrokerMenu.TILL_X, BrokerMenu.TILL_LABEL_Y, TEXT, false);
     }
 
     // Every line on this screen is server-authored and at least one of them (a settlement name

@@ -4,30 +4,34 @@
     <!-- thee's Mayor page (#121). Its own bookmark, ribbon and seal: the other pages get theirs
          from mixin/TownHallMayorTabMixin. AbstractWindowTownHall hides theemayor0 and theemayor
          and shows theemayor1 on this page. -->
-    <image id="theemayor0" pos="56 241" size="31 14" source="minecolonies:textures/gui/bookmark_short_ribbon_01.png"/>
+    <image id="theemayor0" pos="56 25" size="31 14" source="minecolonies:textures/gui/bookmark_short_ribbon_01.png"/>
     <button id="theemayor1" size="204 17" pos="58 43" source="minecolonies:textures/gui/bookmark_ribbon_01.png" visible="false"
             label="Mayor" textalign="MIDDLE_LEFT" textoffset="35 2" textcolor="White" textdisabledcolor="DarkGray"/>
-    <button id="theemayor" size="17 17" pos="62 239" source="minecolonies:textures/gui/red_wax_home.png"/>
+    <button id="theemayor" size="17 17" pos="62 23" source="minecolonies:textures/gui/red_wax_home.png"/>
 
-    <text id="state" pos="100 66" size="300 11" color="black"/>
-    <text id="temperament" pos="100 78" size="300 11" color="black"/>
+    <!-- The book's two pages, as Minecolonies' own layoutinfo.xml uses them: left 106..254,
+         right 276..424. Up to 1.72.0 every line was 300 wide from x 100 and ran across the
+         spine, and the seal sat at y 239, below the 243-tall window: on a 240-high GUI it was
+         two pixels on screen. It now sits ABOVE the title ribbon, the one free slot in the row. -->
+    <text id="state" pos="106 66" size="148 33" color="black" wrap="true"/>
+    <text id="temperament" pos="106 102" size="148 22" color="black" wrap="true"/>
 
-    <view id="puppet" size="148 16" pos="100 92">
-        <text id="puppetlabel" label="Puppet mayor" pos="0 3" size="148 11" color="black"/>
-        <button id="puppettoggle" size="29 16" pos="120 0" label="Off" color="black"
+    <view id="puppet" size="148 16" pos="106 128">
+        <text id="puppetlabel" label="Puppet mayor" pos="0 3" size="110 11" color="black"/>
+        <button id="puppettoggle" size="29 16" pos="119 0" label="Off" color="black"
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
     </view>
 
-    <view id="budget" size="250 16" pos="100 114">
-        <text id="budgetlabel" label="Daily budget" pos="0 3" size="80 11" color="black"/>
-        <button id="budgetdown" size="29 16" pos="80 0" label="-500" color="black"
+    <view id="budget" size="148 34" pos="276 66">
+        <text id="budgetlabel" label="Daily budget" pos="0 0" size="148 11" color="black" textalign="MIDDLE"/>
+        <button id="budgetdown" size="29 16" pos="0 15" label="-500" color="black"
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
-        <text id="budgetvalue" pos="114 3" size="100 11" color="black"/>
-        <button id="budgetup" size="29 16" pos="218 0" label="+500" color="black"
+        <text id="budgetvalue" pos="31 18" size="86 11" color="black" textalign="MIDDLE"/>
+        <button id="budgetup" size="29 16" pos="119 15" label="+500" color="black"
                 source="minecolonies:textures/gui/builderhut/builder_button_very_small.png"/>
     </view>
 
-    <text id="spent" pos="100 136" size="300 11" color="black"/>
-    <text id="next" pos="100 156" size="320 22" color="black" wrap="true"/>
-    <text id="note" pos="100 190" size="300 22" color="red" wrap="true"/>
+    <text id="spent" pos="276 104" size="148 11" color="black" textalign="MIDDLE"/>
+    <text id="next" pos="276 122" size="148 44" color="black" wrap="true"/>
+    <text id="note" pos="276 170" size="148 44" color="red" wrap="true"/>
 </window>

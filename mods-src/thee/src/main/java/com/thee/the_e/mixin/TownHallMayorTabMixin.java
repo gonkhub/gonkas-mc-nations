@@ -21,8 +21,9 @@ import net.minecraft.resources.ResourceLocation;
 // AbstractWindowTownHall. This adds an eighth under them, opening thee's Mayor page
 // (colony/MayorWindow), on every page that does not already have it (the Mayor page carries its
 // own, in its layout). Same textures and sizes as Minecolonies' own bookmarks
-// (assets/minecolonies/gui/townhall/windowtownhall.xml, minecolonies 1.1.1420), one step (24) below
-// the last.
+// (assets/minecolonies/gui/townhall/windowtownhall.xml, minecolonies 1.1.1420), in the free slot
+// ABOVE the first: up to 1.72.0 it went one step below the last, at y 239 in a 243-tall window,
+// and on a 240-high GUI only two pixels of it were on screen.
 //
 // CLIENT ONLY (thee.colony.mixins.json "client"). Optional like the rest of that config: should
 // a Minecolonies update move the constructor, the bookmark is simply missing, and /mayor puppet
@@ -38,14 +39,14 @@ public abstract class TownHallMayorTabMixin {
         }
         final Image ribbon = new Image();
         ribbon.setID(MayorWindow.ID + "0");
-        ribbon.setPosition(56, 241);
+        ribbon.setPosition(56, 25);
         ribbon.setSize(31, 14);
         ribbon.setImage(ResourceLocation.fromNamespaceAndPath("minecolonies", "textures/gui/bookmark_short_ribbon_01.png"), false);
         window.addChild(ribbon);
 
         final ButtonImage label = new ButtonImage();
         label.setID(MayorWindow.ID + "Ext");
-        label.setPosition(-17, 241);
+        label.setPosition(-17, 25);
         label.setSize(104, 14);
         label.setImage(ResourceLocation.fromNamespaceAndPath("minecolonies", "textures/gui/bookmark_medium_ribbon_01.png"));
         label.setText(Component.literal("Mayor"));
@@ -57,7 +58,7 @@ public abstract class TownHallMayorTabMixin {
 
         final ButtonImage seal = new ButtonImage();
         seal.setID(MayorWindow.ID);
-        seal.setPosition(62, 239);
+        seal.setPosition(62, 23);
         seal.setSize(17, 17);
         seal.setImage(ResourceLocation.fromNamespaceAndPath("minecolonies", "textures/gui/red_wax_home.png"));
         seal.setHoverPane(label);

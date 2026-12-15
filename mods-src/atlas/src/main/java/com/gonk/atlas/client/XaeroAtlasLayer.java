@@ -147,6 +147,11 @@ final class XaeroAtlasLayer {
         tab = null;
         // While thee's trade panel is up the card steps aside, still pinned, and comes back when
         // the panel closes: the two used to sit on top of each other.
+        if (TheeMapPanels.open() && NameEdit.active()) {
+            // A rename left open under the panel would still take every key, unseen: Esc, the
+            // order amount's digits, Enter and M all went to it.
+            NameEdit.cancel();
+        }
         if (pinned != null && !TheeMapPanels.open()) {
             // A little in front of the labels: text sits a hair above its own z, so at the same z
             // the region names showed through the tab. Still below Xaero's right-click menu, which

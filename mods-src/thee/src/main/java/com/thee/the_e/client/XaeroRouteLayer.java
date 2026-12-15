@@ -367,19 +367,18 @@ final class XaeroRouteLayer {
                     square(vc, matrix, x, z, NODE - 2f, DOCK);
                 }
                 buffers.endBatch(RenderType.gui());
+                // Labels in GUI units from just right of the square (see label()).
+                float labelY = -4f;
                 if (node == context.hovered) {
-                    gg.drawString(Minecraft.getInstance().font, node.name(), (int) (x + NODE + 4f), (int) (z - 4f),
-                            0xFFFFFFFF, true);
+                    label(gg, node.name(), x + NODE + 4f, z, 0f, labelY, 0xFFFFFFFF);
+                    labelY += 10f;
                 }
-                float labelY = node == context.hovered ? 6f : -4f;
                 if (camp != null) {
-                    gg.drawString(Minecraft.getInstance().font, camp.label(), (int) (x + NODE + 6f),
-                            (int) (z + labelY), CAMP, true);
+                    label(gg, camp.label(), x + NODE + 4f, z, 2f, labelY, CAMP);
                     labelY += 10f;
                 }
                 if (fair != null) {
-                    gg.drawString(Minecraft.getInstance().font, fair.label(), (int) (x + NODE + 8f),
-                            (int) (z + labelY), FAIR, true);
+                    label(gg, fair.label(), x + NODE + 4f, z, 4f, labelY, FAIR);
                 }
                 return false;
             }
@@ -396,9 +395,22 @@ final class XaeroRouteLayer {
                 final var font = Minecraft.getInstance().font;
                 final String label = marker.count() + " " + new ItemStack(marker.item()).getHoverName().getString()
                         + (marker.outbound() ? " > " : " < ") + marker.other() + ", " + eta(marker.eta());
-                gg.drawString(font, label, (int) (x + MARKER + 2), (int) (z - 4), colour, true);
+                label(gg, label, x + MARKER + 2, z, 0f, -4f, colour);
             }
             return false;
+        }
+
+        // Text at its normal GUI size. In here one unit is one SCREEN pixel (see
+        // XaeroTerritoryLayer's coordinate note), so a plain drawString came out at 1/guiScale:
+        // half size at GUI scale 2, a third at 3 - the map's names were the hardest thing in the
+        // pack to read. (ax, ay) is the anchor in screen pixels, (dx, dy) the offset in GUI units.
+        static void label(GuiGraphics gg, String text, float ax, float ay, float dx, float dy, int colour) {
+            final float gs = (float) Minecraft.getInstance().getWindow().getGuiScale();
+            gg.pose().pushPose();
+            gg.pose().translate(ax, ay, 0f);
+            gg.pose().scale(gs, gs, 1f);
+            gg.drawString(Minecraft.getInstance().font, text, (int) dx, (int) dy, colour, true);
+            gg.pose().popPose();
         }
 
         private static void square(VertexConsumer vc, Matrix4f m, float x, float z, float half, int colour) {

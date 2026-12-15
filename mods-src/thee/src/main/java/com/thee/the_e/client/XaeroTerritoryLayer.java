@@ -178,12 +178,20 @@ final class XaeroTerritoryLayer {
         final GuiGraphics gg = event.getGuiGraphics();
         final Minecraft mc = Minecraft.getInstance();
         final int width = event.getScreen().width;
-        gg.fill(0, 0, width, 24, 0xB0000000);
+        // Wrapped to the screen: on one line the hint is about 580 wide and lost both ends
+        // whenever the GUI was narrower (1280x720 at GUI scale 3 is 427).
+        final java.util.List<net.minecraft.util.FormattedCharSequence> hint = mc.font.split(Component.literal(
+                "Drag to draw a closed loop  -  Shift+drag to pan  -  Enter to save  -  Backspace to clear  -  Esc to cancel"),
+                width - 12);
+        gg.pose().pushPose();
+        gg.pose().translate(0f, 0f, 300f);
+        gg.fill(0, 0, width, 14 + 10 * hint.size(), 0xB0000000);
         gg.drawCenteredString(mc.font, "Drawing " + ClientTerritory.editingName() + "'s territory",
                 width / 2, 3, 0xFFFFE066);
-        gg.drawCenteredString(mc.font,
-                "Drag to draw a closed loop  -  Shift+drag to pan  -  Enter to save  -  Backspace to clear  -  Esc to cancel",
-                width / 2, 13, 0xFFDDDDDD);
+        for (int i = 0; i < hint.size(); i++) {
+            gg.drawCenteredString(mc.font, hint.get(i), width / 2, 13 + 10 * i, 0xFFDDDDDD);
+        }
+        gg.pose().popPose();
     }
 
     private static void submit() {
@@ -419,8 +427,9 @@ final class XaeroTerritoryLayer {
                 final float lz = (float) (partialY + (e.centreZ() - az) * scale);
                 final var font = Minecraft.getInstance().font;
                 final String label = e.name();
-                gg.drawString(font, label, (int) (lx - font.width(label) / 2f), (int) (lz - 4),
-                        0xFF000000 | rgb, true);
+                // At GUI size, not 1/guiScale (XaeroRouteLayer.label).
+                XaeroRouteLayer.Renderer.label(gg, label, lx, lz, -font.width(label) / 2f, -4f,
+                        0xFF000000 | rgb);
             }
             return false;
         }

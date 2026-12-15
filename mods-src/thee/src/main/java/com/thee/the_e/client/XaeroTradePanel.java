@@ -290,6 +290,13 @@ final class XaeroTradePanel {
                 || ClientTerritory.isEditing()) {
             return;
         }
+        if (overXaeroUi(event.getScreen(), event.getMouseX(), event.getMouseY())) {
+            // Xaero's: a button, its right-click menu (which may open over the panel), or the
+            // waypoint and player side menus. Up to 1.72.0 the panel took these presses and the
+            // release then closed it, or opened whatever colony lay under a menu entry.
+            pressX = Double.NaN;
+            return;
+        }
         if (over(event.getScreen(), event.getMouseX(), event.getMouseY())) {
             clicked(event.getScreen(), event.getMouseX(), event.getMouseY());
             // The panel swallows its own clicks: nothing under it pans or pins.
@@ -313,8 +320,12 @@ final class XaeroTradePanel {
         }
         if (my >= y + HEADER - 2 && my < y + HEADER + 10) {
             // For sale, Wanted, Orders (the player's own colony), Sell (the colony they stand in).
-            final int next = mx < x + 50 ? 0 : mx < x + 94 ? WANTED
-                    : mx < x + 158 ? (isHome(node) ? 1 : tab) : (isHere(node) ? SELL : tab);
+            int next = tab;
+            for (Tab t : tabs(node, Minecraft.getInstance().font, x)) {
+                if (mx >= t.x() - 3 && mx < t.x() + t.width() + 3) {
+                    next = t.id();
+                }
+            }
             if (next != tab) {
                 tab = next;
                 scroll = 0;
@@ -368,6 +379,64 @@ final class XaeroTradePanel {
             pending = node.sells().get(scroll + row).item();
             selling = false;
             setAmount(64);
+        }
+    }
+
+    private record Tab(int id, String label, int x, int width) {
+    }
+
+    // The tabs this colony's panel has, laid end to end from their own widths. Up to 1.72.0 they
+    // sat at fixed places, so "Orders (12)" ran into the Sell tab's click area and 100 orders
+    // ran into its label.
+    private static java.util.List<Tab> tabs(TradeMapNetwork.Node node, Font font, int x) {
+        final java.util.List<Tab> out = new java.util.ArrayList<>();
+        final java.util.List<Object[]> want = new java.util.ArrayList<>();
+        want.add(new Object[] {0, "For sale"});
+        want.add(new Object[] {WANTED, "Wanted"});
+        if (isHome(node)) {
+            final int n = ClientTradeMap.home().orders().size();
+            want.add(new Object[] {1, n > 99 ? "Orders (99+)" : "Orders (" + n + ")"});
+        }
+        if (isHere(node)) {
+            want.add(new Object[] {SELL, "Sell"});
+        }
+        int at = x + 6;
+        for (Object[] w : want) {
+            final String label = (String) w[1];
+            final int width = font.width(label);
+            out.add(new Tab((int) w[0], label, at, width));
+            at += width + 8;
+        }
+        return out;
+    }
+
+    // True when the mouse is on Xaero's own UI rather than the map: a button, the right-click
+    // menu, or the waypoint and player side menus. Private fields, looked up by name; a field
+    // that is gone just reads as "not open". Atlas's XaeroAtlasLayer does the same.
+    private static boolean overXaeroUi(Screen screen, double mx, double my) {
+        if (screen.getChildAt(mx, my).isPresent()) {
+            return true;
+        }
+        return peek(screen, "rightClickMenu") != null || Boolean.TRUE.equals(peek(screen, "overWaypointsMenu"))
+                || Boolean.TRUE.equals(peek(screen, "overPlayersMenu"));
+    }
+
+    private static final java.util.Map<String, java.lang.reflect.Field> FIELDS = new java.util.HashMap<>();
+
+    private static Object peek(Screen screen, String name) {
+        final java.lang.reflect.Field f = FIELDS.computeIfAbsent(name, n -> {
+            try {
+                final java.lang.reflect.Field found = GuiMap.class.getDeclaredField(n);
+                found.setAccessible(true);
+                return found;
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return null;
+            }
+        });
+        try {
+            return f == null ? null : f.get(screen);
+        } catch (ReflectiveOperationException e) {
+            return null;
         }
     }
 
@@ -525,17 +594,13 @@ final class XaeroTradePanel {
         gg.drawString(font, node.dock() ? "Dock" : "No dock", x + 6, y + 30, node.dock() ? BLUE : GREY, false);
         gg.fill(x + 4, y + HEADER - 4, x + WIDTH - 4, y + HEADER - 3, 0x60FFFFFF);
         final int count = rows(node);
-        gg.drawString(font, "For sale", x + 6, y + HEADER, orders || sell || asking ? GREY : 0xFFFFFFFF, false);
-        gg.drawString(font, "Wanted", x + 54, y + HEADER, asking ? 0xFFFFFFFF : GREY, false);
-        if (home) {
-            gg.drawString(font, "Orders (" + ClientTradeMap.home().orders().size() + ")", x + 98, y + HEADER,
-                    orders ? 0xFFFFFFFF : GREY, false);
+        final int shown = sell ? SELL : orders ? 1 : asking ? WANTED : 0;
+        for (Tab t : tabs(node, font, x)) {
+            gg.drawString(font, t.label(), t.x(), y + HEADER, t.id() == shown ? 0xFFFFFFFF : GREY, false);
+            if (t.id() == shown) {
+                gg.fill(t.x(), y + HEADER + 9, t.x() + t.width(), y + HEADER + 10, GOLD);
+            }
         }
-        if (here) {
-            gg.drawString(font, "Sell", x + 164, y + HEADER, sell ? 0xFFFFFFFF : GREY, false);
-        }
-        final int ux = sell ? x + 164 : orders ? x + 98 : asking ? x + 54 : x + 6;
-        gg.fill(ux, y + HEADER + 9, ux + (sell ? 22 : orders ? 56 : asking ? 36 : 42), y + HEADER + 10, GOLD);
         final int listTop = y + HEADER + 12;
         final int rowH = rowHeight(node);
         final int visible = visible(node, h);
