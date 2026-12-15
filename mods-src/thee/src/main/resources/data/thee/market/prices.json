@@ -117,6 +117,8 @@
     "outpost_spacing_blocks": 512,
     "outpost_price_step": 2500,
     "outpost_road_range": 96,
+    "frontier_camp_distance": 30000,
+    "frontier_camp_road_range": 192,
     "wake_villages": true,
     "wake_range": 64,
     "borders": true

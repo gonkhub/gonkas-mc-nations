@@ -165,7 +165,8 @@ public final class RoadRoute {
         final Settlement outpost = outward ? to : from;
         final int colonyId = (outward ? ledgerFrom : ledgerTo).colonyId();
         final List<BlockPos> walk = outpostWalk(roads(server), colony.dimension(), colonyId, outpost.center(),
-                com.thee.the_e.market.MarketData.config().claims().outpostRoadRange());
+                // A frontier camp reaches farther (#130): Outposts.roadRange.
+                com.thee.the_e.outpost.Outposts.roadRange(outpost.dimension(), outpost.center()));
         if (walk == null) {
             return null;
         }

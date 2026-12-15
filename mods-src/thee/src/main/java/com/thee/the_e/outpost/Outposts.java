@@ -113,12 +113,63 @@ public final class Outposts {
     }
 
     // What this player's NEXT outpost costs: nothing for the first, then a step for each one
-    // they hold. Nothing at all while money is switched off.
+    // they hold that is not a frontier camp. Nothing at all while money is switched off.
+    //
+    // The price does not ask where the next one goes: a camp costs what any outpost would, and
+    // only stops counting once it stands. So a player whose first outpost is a camp gets the
+    // second free too, and one who holds a near outpost pays a step for each camp, every camp the
+    // same step (#130: "a second outpost past 30k costs what the first one did").
     public static long price(MinecraftServer server, UUID owner) {
         if (!Economy.enabled()) {
             return 0L;
         }
-        return Math.max(0L, MarketData.config().claims().outpostPriceStep()) * OutpostData.get(server).heldBy(owner);
+        int counted = 0;
+        for (Outpost outpost : OutpostData.get(server).all()) {
+            if (outpost.owner().equals(owner) && !camp(outpost)) {
+                counted++;
+            }
+        }
+        return Math.max(0L, MarketData.config().claims().outpostPriceStep()) * counted;
+    }
+
+    // ---- frontier camps (thee 1.73.0, gonkhub/gonkas-mc-nations#130) -----------------------
+    //
+    // An outpost far out is a waypoint for everyone exploring past it. Past the first frontier
+    // line (`claims.frontier_camp_distance`, 30,000 blocks) it is a FRONTIER CAMP: it does not
+    // raise the price of its owner's next outpost, it is on a road from `frontier_camp_road_range`
+    // away instead of `outpost_road_range`, and everyone's world map marks it with its distance
+    // (FrontierCampNetwork). Nothing is saved: it is where the block stands.
+    //
+    // MEASURED AS ATLAS MEASURES ITS FRONTIER TIERS: straight-line blocks from x=0, z=0, in the
+    // overworld only. Atlas's frontier is a geography of the overworld, and a nether outpost
+    // 30,000 out would be a quarter of a million overworld blocks away.
+
+    // Whole blocks from x=0, z=0 to here.
+    public static int distanceOut(BlockPos pos) {
+        return (int) Math.min(Integer.MAX_VALUE, Math.floor(Math.hypot(pos.getX(), pos.getZ())));
+    }
+
+    // Would an outpost here be a frontier camp?
+    public static boolean camp(ResourceKey<Level> dimension, BlockPos pos) {
+        final int line = MarketData.config().claims().frontierCampDistance();
+        return line > 0 && dimension == Level.OVERWORLD && Math.hypot(pos.getX(), pos.getZ()) >= line;
+    }
+
+    public static boolean camp(Outpost outpost) {
+        return camp(outpost.dimension(), outpost.pos());
+    }
+
+    // How near a signposted road has to pass an outpost here for it to be on that road.
+    public static int roadRange(ResourceKey<Level> dimension, BlockPos pos) {
+        final MarketConfig.Claims config = MarketData.config().claims();
+        return camp(dimension, pos) ? Math.max(config.outpostRoadRange(), config.frontierCampRoadRange())
+                : config.outpostRoadRange();
+    }
+
+    // "Frontier camp - 34,200 blocks out": what the map and the Gazette call one. Rounded down to
+    // the hundred, as a traveller would give it.
+    public static String campDistance(int blocksOut) {
+        return String.format(java.util.Locale.ROOT, "%,d", blocksOut / 100 * 100);
     }
 
     // May an outpost go here, and what would it cost this player? Does not ask whether they can
@@ -236,7 +287,8 @@ public final class Outposts {
                 server.overworld().getGameTime(), List.of());
         outposts.put(outpost);
         com.thee.the_e.caravan.TradeNetwork.invalidate();
-        com.thee.the_e.gazette.Gazette.founded(server, settlement.name(), true);
+        com.thee.the_e.gazette.Gazette.founded(server, settlement.name(), true,
+                camp(dimension, pos) ? distanceOut(pos) : 0);
         theE.LOGGER.info("[{}] outpost founded by {} at {} in {}: \"{}\"", theE.MODID, ownerName,
                 pos.toShortString(), dimension.location(), settlement.name());
         return outpost;

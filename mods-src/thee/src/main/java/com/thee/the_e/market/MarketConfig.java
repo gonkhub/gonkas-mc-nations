@@ -253,6 +253,12 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // enough"). Measured on the ground to the line between signs. The number is this pack's own;
     // 96 reaches a road run along the edge of the 5x5-chunk claim, where a stranger can sign.
     //
+    // FRONTIER CAMPS (1.73.0, #130; outpost/Outposts.camp): an overworld outpost whose block stands
+    // frontier_camp_distance blocks or more from x=0, z=0 - atlas's first frontier line, measured
+    // as atlas measures it - is a frontier camp. It does not count toward outpost_price_step, it
+    // is on a road within frontier_camp_road_range instead of outpost_road_range, and everyone's
+    // world map shows it with its distance. Zero or less makes no outpost a camp.
+    //
     // STANDING COLONIES (1.72.0, #121; settlement/StandingColonies). wake_villages: a village
     // Minecolonies generated is made a colony with no mayor when a player comes within
     // wake_range blocks of its town hall. Off, such a village stays as Minecolonies left it,
@@ -264,8 +270,8 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
     // default; here so a /reload can turn it off if one of those hooks ever misbehaves.
     public record Claims(boolean fireproof, int outpostRadiusChunks, int outpostSpacingBlocks,
             long outpostPriceStep, int outpostRoadRange, boolean wakeVillages, int wakeRange,
-            boolean borders) {
-        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L, 96, true, 64, true);
+            boolean borders, int frontierCampDistance, int frontierCampRoadRange) {
+        public static final Claims FALLBACK = new Claims(true, 2, 512, 2_500L, 96, true, 64, true, 30_000, 192);
 
         public static final Codec<Claims> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.BOOL.optionalFieldOf("fireproof", FALLBACK.fireproof).forGetter(Claims::fireproof),
@@ -280,7 +286,11 @@ public record MarketConfig(Defaults defaults, Treasury treasury, Charter charter
                 Codec.BOOL.optionalFieldOf("wake_villages", FALLBACK.wakeVillages)
                         .forGetter(Claims::wakeVillages),
                 Codec.INT.optionalFieldOf("wake_range", FALLBACK.wakeRange).forGetter(Claims::wakeRange),
-                Codec.BOOL.optionalFieldOf("borders", FALLBACK.borders).forGetter(Claims::borders)
+                Codec.BOOL.optionalFieldOf("borders", FALLBACK.borders).forGetter(Claims::borders),
+                Codec.INT.optionalFieldOf("frontier_camp_distance", FALLBACK.frontierCampDistance)
+                        .forGetter(Claims::frontierCampDistance),
+                Codec.INT.optionalFieldOf("frontier_camp_road_range", FALLBACK.frontierCampRoadRange)
+                        .forGetter(Claims::frontierCampRoadRange)
         ).apply(instance, Claims::new));
     }
 

@@ -49,6 +49,8 @@ final class XaeroRouteLayer {
     private static final int OUTLINE = 0xB0000000;
     private static final int STATION = 0xFFE8B030;
     private static final int DOCK = 0xFF4FA0FF;
+    // A frontier camp's ring and label (#130).
+    private static final int CAMP = 0xFFE05A3A;
     private static final float NODE = 4f;
     // How near the cursor has to be to a colony's square, in screen pixels, to open its card.
     private static final double HOVER_PIXELS = 9.0D;
@@ -342,6 +344,14 @@ final class XaeroRouteLayer {
                 final TradeMapNetwork.Node node = e.node();
                 final float x = (float) partialX;
                 final float z = (float) partialY;
+                // A frontier camp (#130): a ring round its square and, at every zoom, how far out
+                // it is, so explorers can steer by them.
+                final com.thee.the_e.outpost.FrontierCampNetwork.Camp camp =
+                        ClientFrontierCamps.at(node.dimension(), node.x(), node.z());
+                if (camp != null) {
+                    square(vc, matrix, x, z, NODE + 4f, 0xFF000000);
+                    square(vc, matrix, x, z, NODE + 3f, CAMP);
+                }
                 square(vc, matrix, x, z, NODE + 1f, 0xFF000000);
                 square(vc, matrix, x, z, NODE, node.station() ? STATION : DOCK);
                 if (node.station() && node.dock()) {
@@ -351,6 +361,10 @@ final class XaeroRouteLayer {
                 if (node == context.hovered) {
                     gg.drawString(Minecraft.getInstance().font, node.name(), (int) (x + NODE + 4f), (int) (z - 4f),
                             0xFFFFFFFF, true);
+                }
+                if (camp != null) {
+                    gg.drawString(Minecraft.getInstance().font, camp.label(), (int) (x + NODE + 6f),
+                            (int) (z + (node == context.hovered ? 6f : -4f)), CAMP, true);
                 }
                 return false;
             }

@@ -104,10 +104,24 @@ public final class Gazette {
         }
     }
 
-    public static void founded(MinecraftServer server, String name, boolean outpost) {
+    // `camp`: blocks out, for an outpost that is a frontier camp (#130); 0 otherwise.
+    public static void founded(MinecraftServer server, String name, boolean outpost, int camp) {
         if (enabled()) {
-            GazetteData.get(server).founded(name, outpost);
+            GazetteData.get(server).founded(name, outpost, camp);
         }
+    }
+
+    // "A frontier camp went up 34,200 blocks out: Gonk's outpost." The distance rounded down to
+    // the hundred, as Outposts.campDistance gives it on the map.
+    public static String foundingLine(GazetteData.Founding founding) {
+        if (!founding.outpost()) {
+            return "A new colony was founded: " + founding.name() + ".";
+        }
+        if (founding.camp() > 0) {
+            return "A frontier camp went up " + com.thee.the_e.outpost.Outposts.campDistance(founding.camp())
+                    + " blocks out: " + founding.name() + ".";
+        }
+        return founding.name() + " went up in the wilds.";
     }
 
     // ---- dawn -------------------------------------------------------------------------------
@@ -177,8 +191,7 @@ public final class Gazette {
             lines.add(line("...and " + day.moreRoutes() + " more routes besides."));
         }
         for (GazetteData.Founding founding : day.founded()) {
-            lines.add(line(founding.outpost() ? founding.name() + " went up in the wilds."
-                    : "A new colony was founded: " + founding.name() + "."));
+            lines.add(line(foundingLine(founding)));
         }
         final GazetteData.Delivery biggest = day.biggest();
         if (biggest != null) {
@@ -201,8 +214,10 @@ public final class Gazette {
             out.append(line(capital(routeName(day.routes().get(0))) + " opened."));
         } else if (!day.founded().isEmpty()) {
             final GazetteData.Founding founding = day.founded().get(0);
-            out.append(line(founding.outpost() ? founding.name() + " went up."
-                    : "a new colony, " + founding.name() + ", was founded."));
+            out.append(line(!founding.outpost() ? "a new colony, " + founding.name() + ", was founded."
+                    : founding.camp() > 0 ? "a frontier camp went up "
+                            + com.thee.the_e.outpost.Outposts.campDistance(founding.camp()) + " blocks out."
+                    : founding.name() + " went up."));
         } else if (day.biggest() != null) {
             out.append(line(day.biggest().count() + " ").append(item(day.biggest().item()))
                     .append(" delivered to " + day.biggest().to() + "."));

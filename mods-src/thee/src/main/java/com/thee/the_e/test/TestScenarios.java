@@ -89,6 +89,7 @@ final class TestScenarios {
         register.accept("heart-anchors", HeartAnchorsScenario::run);
         register.accept("sculk-routes", SculkRoutesScenario::run);
         register.accept("outpost", OutpostScenario::run);
+        register.accept("frontier-camp", FrontierCampScenario::run);
         register.accept("standing-colony", StandingColonyScenario::run);
         register.accept("standing-village", StandingVillageScenario::run);
         register.accept("mayor-plan", MayorPlanScenario::run);

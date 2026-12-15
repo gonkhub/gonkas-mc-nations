@@ -54,7 +54,8 @@ public final class GazetteData extends SavedData {
     public record Wanted(String item, int units, String where) {
     }
 
-    public record Founding(String name, boolean outpost) {
+    // `camp` is how many blocks out a frontier camp went up (#130); 0 for anything else.
+    public record Founding(String name, boolean outpost, int camp) {
     }
 
     // One day's news. `issue` is 0 while the day is still going, and the dispatch's number once
@@ -138,6 +139,9 @@ public final class GazetteData extends SavedData {
                 final CompoundTag entry = new CompoundTag();
                 entry.putString("name", founding.name());
                 entry.putBoolean("outpost", founding.outpost());
+                if (founding.camp() > 0) {
+                    entry.putInt("camp", founding.camp());
+                }
                 foundings.add(entry);
             }
             tag.put("founded", foundings);
@@ -162,7 +166,8 @@ public final class GazetteData extends SavedData {
             }
             for (Tag entry : tag.getList("founded", Tag.TAG_COMPOUND)) {
                 final CompoundTag founding = (CompoundTag) entry;
-                day.founded.add(new Founding(founding.getString("name"), founding.getBoolean("outpost")));
+                day.founded.add(new Founding(founding.getString("name"), founding.getBoolean("outpost"),
+                        founding.getInt("camp")));
             }
             return day;
         }
@@ -261,9 +266,9 @@ public final class GazetteData extends SavedData {
         }
     }
 
-    public void founded(String name, boolean outpost) {
+    public void founded(String name, boolean outpost, int camp) {
         if (today.founded.size() < FOUNDED_KEPT) {
-            today.founded.add(new Founding(name, outpost));
+            today.founded.add(new Founding(name, outpost, Math.max(0, camp)));
             setDirty();
         }
     }

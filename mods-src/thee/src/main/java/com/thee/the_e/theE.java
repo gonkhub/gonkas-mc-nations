@@ -235,6 +235,8 @@ public class theE {
         modEventBus.addListener(com.thee.the_e.mayor.MayorNetwork::register);
         // The ways the Sculk has cut, for the world map (#118). Sends nothing while it is off.
         modEventBus.addListener(com.thee.the_e.sculk.SculkMapNetwork::register);
+        // Frontier camps, marked on everyone's world map with their distance (#130).
+        modEventBus.addListener(com.thee.the_e.outpost.FrontierCampNetwork::register);
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
         // The Gazette (#126): /gazette, and the headline of an unread dispatch at login.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.gazette.Gazette::register);
@@ -279,6 +281,7 @@ public class theE {
             // The Gazette's dispatch, at each overworld dawn (#126).
             com.thee.the_e.gazette.Gazette.tick(event.getServer());
             com.thee.the_e.sculk.SculkMapNetwork.tick(event.getServer());
+            com.thee.the_e.outpost.FrontierCampNetwork.tick(event.getServer());
             // Cosmetic sculk conversion, rate-limited per tick (SCULK.md budget).
             com.thee.the_e.sculk.SculkTerrain.tick(event.getServer());
             // Ground a dead city held goes back, a couple of chunks a tick (#118).
