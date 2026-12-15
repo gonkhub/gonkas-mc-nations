@@ -139,12 +139,15 @@ final class XaeroAtlasLayer {
         drawCurrents(gg, mc.font, k, ox, oz, w, h);
         drawLabels(gg, mc.font, g, k, ox, oz, w, h);
         final boolean overTab = pinned != null && tab != null && tab.tab().contains(mx, my);
-        if (!overTab) {
+        // Nothing by the mouse on top of thee's colony trade panel (TheeMapPanels).
+        if (!overTab && !TheeMapPanels.covers(mx, my)) {
             drawHoverName(gg, mc.font, g, f.mouseX, f.mouseZ, mx, my, w, h);
         }
         gg.pose().popPose();
         tab = null;
-        if (pinned != null) {
+        // While thee's trade panel is up the card steps aside, still pinned, and comes back when
+        // the panel closes: the two used to sit on top of each other.
+        if (pinned != null && !TheeMapPanels.open()) {
             // A little in front of the labels: text sits a hair above its own z, so at the same z
             // the region names showed through the tab. Still below Xaero's right-click menu, which
             // has to stay on top.
@@ -194,6 +197,10 @@ final class XaeroAtlasLayer {
         final double my = event.getMouseY();
         pressOnTab = false;
         pressOnMap = false;
+        if (TheeMapPanels.busy() || TheeMapPanels.covers(mx, my)) {
+            // thee's: a press on its trade panel, or the pen while a nation border is drawn.
+            return;
+        }
         if (pinned != null && tab != null && tab.tab().contains(mx, my)) {
             // The tab swallows its own clicks, so pressing on it never starts a pan.
             pressOnTab = true;
@@ -239,7 +246,9 @@ final class XaeroAtlasLayer {
         }
         final double mx = event.getMouseX();
         final double my = event.getMouseY();
-        if (pressOnMap && Math.abs(mx - pressX) <= CLICK_SLOP && Math.abs(my - pressY) <= CLICK_SLOP) {
+        // A click inside a colony opens thee's trade panel there and pins nothing (TheeMapPanels).
+        if (pressOnMap && Math.abs(mx - pressX) <= CLICK_SLOP && Math.abs(my - pressY) <= CLICK_SLOP
+                && !TheeMapPanels.claimsClick()) {
             pinAt(mx, my);
         }
         // Never cancelled: Xaero ends its pan on this release.
@@ -264,7 +273,7 @@ final class XaeroAtlasLayer {
             return;
         }
         if (event.getScreen() instanceof GuiMap && pinned != null && event.getKeyCode() == GLFW.GLFW_KEY_ESCAPE
-                && XAERO_RIGHT_CLICK_MENU.get(event.getScreen()) == null) {
+                && XAERO_RIGHT_CLICK_MENU.get(event.getScreen()) == null && !TheeMapPanels.open()) {
             // The first Esc closes the tab, the next one closes the map as usual. An open
             // right-click menu is Xaero's and goes first.
             unpin();

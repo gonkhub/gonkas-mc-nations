@@ -15,6 +15,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -107,11 +108,15 @@ final class XaeroTradePanel {
 
     static void init() {
         NeoForge.EVENT_BUS.addListener(XaeroTradePanel::onPressed);
-        NeoForge.EVENT_BUS.addListener(XaeroTradePanel::onReleased);
+        // LOW, so a click that atlas's region card swallows (it cancels the release) never also
+        // opens the colony under the card.
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOW, XaeroTradePanel::onReleased);
         NeoForge.EVENT_BUS.addListener(XaeroTradePanel::onScrolled);
         NeoForge.EVENT_BUS.addListener(XaeroTradePanel::onKey);
         NeoForge.EVENT_BUS.addListener(XaeroTradePanel::onRender);
         NeoForge.EVENT_BUS.addListener(XaeroTradePanel::onClosing);
+        MapPanels.install(() -> !ClientTerritory.isEditing() && XaeroRouteLayer.colonyUnderCursor() != null,
+                ClientTerritory::isEditing);
     }
 
     private static TradeMapNetwork.Node open() {
@@ -128,6 +133,7 @@ final class XaeroTradePanel {
 
     private static void close() {
         openName = null;
+        MapPanels.hidden();
         pending = null;
         selling = false;
         tab = 0;
@@ -452,8 +458,11 @@ final class XaeroTradePanel {
         }
         final TradeMapNetwork.Node node = open();
         if (node == null) {
+            MapPanels.hidden();
             return;
         }
+        MapPanels.shown(left(event.getScreen().width) - 1, MARGIN - 1, left(event.getScreen().width) + WIDTH + 1,
+                MARGIN + height(event.getScreen().height) + 1);
         if (System.currentTimeMillis() >= lookDue) {
             lookDue = System.currentTimeMillis() + LOOK_EVERY_MS;
             // Not on a server older than the counter: there the Sell tab never appears, and
@@ -502,8 +511,11 @@ final class XaeroTradePanel {
         final java.util.List<Counter.Wanted> wantedLines = asking ? wanted(node) : java.util.List.of();
         final CounterNetwork.Offers counter = ClientCounter.offers();
         gg.pose().pushPose();
-        // Above the map and its labels, below Xaero's own menus.
-        gg.pose().translate(0f, 0f, 300f);
+        // Above the map and its labels, below Xaero's own menus. 305, not 300: atlas writes its
+        // region names at 300 and text sits a hair above its own z, so at 300 they showed
+        // through the panel. Flushed first so the names are down before the panel covers them.
+        gg.flush();
+        gg.pose().translate(0f, 0f, 305f);
         gg.fill(x - 1, y - 1, x + WIDTH + 1, y + h + 1, GOLD);
         gg.fill(x, y, x + WIDTH, y + h, 0xF0101018);
         gg.drawString(font, font.plainSubstrByWidth(node.name(), WIDTH - 24), x + 6, y + 6, 0xFFFFFFFF, true);
