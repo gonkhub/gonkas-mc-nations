@@ -1165,21 +1165,28 @@ public final class CaravanService {
     private static void promoteToTransit(MinecraftServer server, SettlementData data, CaravanJob job, long gameTime) {
         data.removeStagingJob(job);
         Settlement origin = data.byId(job.originId());
-        if (origin == null) {
-            theE.LOGGER.error("[{}] staged job {} lost: origin settlement no longer exists, {} item(s) dropped",
-                    theE.MODID, job.id(), job.amount());
-            return;
-        }
         Settlement destination = data.byId(job.destinationId());
-        if (destination == null) {
-            // Mirrors returnToOrigin(): goods go back, payment is not credited - it was
-            // withdrawn from a buyer whose destination no longer exists to have paid it.
-            int accepted = data.stock(origin).deposit(job.item(), job.amount());
-            if (accepted < job.amount()) {
-                theE.LOGGER.warn("[{}] staged job {} lost {} item(s): origin at capacity, destination gone",
-                        theE.MODID, job.id(), job.amount() - accepted);
+        // A colony at either end gone while the job was staging - an outpost its owner broke,
+        // most often. Up to 1.72.0 the goods were dropped or shelved at the leg's origin and
+        // the money never came back: a leg of a routed sale was never reported to its Shipment,
+        // so the sale sat "coming" for good with the buyer's payment held; a relay whose bridge
+        // went refunded nobody.
+        if (job.shipmentId().isPresent() && (origin == null || destination == null)) {
+            if (origin == null) {
+                // The goods were at the colony that is gone: lost, and the buyer refunded.
+                TradeNetwork.lost(server, job.shipmentId().get(), job.amount(), "the colony it left from is gone");
+            } else {
+                // They wait where they are for another way on, as any stalled leg does.
+                TradeNetwork.legStalled(server, job.shipmentId().get(), origin.id(), job.amount(),
+                        "the next stop is gone");
             }
             data.setDirty();
+            return;
+        }
+        if (origin == null || destination == null) {
+            // Goods back to the origin's shelf if it is still there, everything the buyer was
+            // charged back to the buyer if it is (refundJob, the same as a job that expires).
+            refundJob(server, data, job, origin == null ? "origin gone" : "destination gone");
             return;
         }
 

@@ -372,7 +372,8 @@ public final class TradeMapNetwork {
             final SettlementData data = SettlementData.get(server);
             final Item item = BuiltInRegistries.ITEM.get(payload.item());
             final StationLedger ledger = homeLedger(server, data, player);
-            if (ledger == null || item == net.minecraft.world.item.Items.AIR) {
+            if (ledger == null || item == net.minecraft.world.item.Items.AIR
+                    || !PacketThrottle.allow(player, PacketThrottle.QUOTE)) {
                 return;
             }
             final int amount = Math.max(1, Math.min(payload.amount(), MAX_ORDER));
@@ -392,7 +393,14 @@ public final class TradeMapNetwork {
             final SettlementData data = SettlementData.get(server);
             final Item item = BuiltInRegistries.ITEM.get(payload.item());
             final StationLedger ledger = homeLedger(server, data, player);
-            if (ledger == null || item == net.minecraft.world.item.Items.AIR || payload.amount() <= 0) {
+            if (ledger == null || item == net.minecraft.world.item.Items.AIR || payload.amount() <= 0
+                    || !PacketThrottle.allow(player, PacketThrottle.ORDER)) {
+                return;
+            }
+            if (!PacketThrottle.roomForOrder(ledger)) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "Your colony already has " + PacketThrottle.MAX_OPEN_ORDERS
+                                + " open orders. Cancel some, or wait for them to fill."));
                 return;
             }
             final int amount = Math.min(payload.amount(), MAX_ORDER);

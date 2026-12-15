@@ -514,16 +514,27 @@ public final class TradeNetwork {
 
     // Goods that cannot reach the buyer go back to the seller's shelf, and the buyer is refunded
     // for them. Used when they have sat with no way onward too long, or the buyer is gone.
-    private static void giveBack(MinecraftServer server, SettlementData data, Shipment shipment, int count,
+    private static void giveBack(MinecraftServer server, SettlementData data, Shipment shipment, int asked,
             String why) {
+        int taken = asked;
         final Settlement seller = data.byId(shipment.sellerId());
         if (seller != null) {
-            final int accepted = data.stock(seller).deposit(shipment.item(), count);
-            if (accepted < count) {
-                theE.LOGGER.warn("[{}] sale {}: {} x {} could not be returned, {} is full", theE.MODID,
-                        shipment.id(), count - accepted, path(shipment.item()), seller.name());
+            final int accepted = data.stock(seller).deposit(shipment.item(), asked);
+            if (accepted < asked) {
+                // What the full shelf will not take stays the sale's, held at the seller, and goes
+                // back (or on) when there is room. Up to 1.72.0 it was destroyed while the buyer
+                // was refunded for it, so the seller simply lost the goods.
+                shipment.hold(seller.id(), asked - accepted, server.overworld().getGameTime());
+                TradeNetworkData.get(server).setDirty();
+                theE.LOGGER.info("[{}] sale {}: {} x {} held at {} until its shelf has room", theE.MODID,
+                        shipment.id(), asked - accepted, path(shipment.item()), seller.name());
+                taken = accepted;
+                if (taken <= 0) {
+                    return;
+                }
             }
         }
+        final int count = taken;
         final long[] money = shipment.close(count);
         refundBuyer(data, shipment, money[0] + money[1]);
         DebugLog.log(server, DebugLog.Channel.CARAVAN, () -> String.format(Locale.ROOT,

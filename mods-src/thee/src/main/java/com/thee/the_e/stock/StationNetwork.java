@@ -248,7 +248,8 @@ public final class StationNetwork {
             }
             final Item item = BuiltInRegistries.ITEM.get(payload.item());
             final StationLedger ledger = ledgerFor(player, payload.hut());
-            if (item == null || ledger == null || ledger.settlementId().isEmpty()) {
+            if (item == null || ledger == null || ledger.settlementId().isEmpty()
+                    || !com.thee.the_e.caravan.PacketThrottle.allow(player, com.thee.the_e.caravan.PacketThrottle.QUOTE)) {
                 return;
             }
             final SettlementData data = SettlementData.get(player.serverLevel().getServer());
@@ -271,7 +272,14 @@ public final class StationNetwork {
             }
             final Item item = BuiltInRegistries.ITEM.get(payload.item());
             final StationLedger ledger = ledgerFor(player, payload.hut());
-            if (item == null || item == net.minecraft.world.item.Items.AIR || ledger == null || payload.amount() <= 0) {
+            if (item == null || item == net.minecraft.world.item.Items.AIR || ledger == null || payload.amount() <= 0
+                    || !com.thee.the_e.caravan.PacketThrottle.allow(player, com.thee.the_e.caravan.PacketThrottle.ORDER)) {
+                return;
+            }
+            if (!com.thee.the_e.caravan.PacketThrottle.roomForOrder(ledger)) {
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
+                        "This station already has " + com.thee.the_e.caravan.PacketThrottle.MAX_OPEN_ORDERS
+                                + " open orders. Cancel some, or wait for them to fill."));
                 return;
             }
             final int amount = Math.min(payload.amount(), MAX_ORDER);

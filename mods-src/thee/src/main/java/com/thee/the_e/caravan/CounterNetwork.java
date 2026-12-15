@@ -564,7 +564,8 @@ public final class CounterNetwork {
             final SettlementData data = SettlementData.get(server);
             final Item item = BuiltInRegistries.ITEM.get(payload.item());
             final Settlement colony = here(server, data, player);
-            if (colony == null || item == Items.AIR || payload.amount() <= 0) {
+            if (colony == null || item == Items.AIR || payload.amount() <= 0
+                    || !PacketThrottle.allow(player, PacketThrottle.QUOTE)) {
                 return;
             }
             final int carried = Counter.sellableCount(new Pack(player.getInventory()), item);
