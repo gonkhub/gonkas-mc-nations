@@ -216,6 +216,7 @@ public final class SelfTest {
             out.addAll(ChitinSelfTest.run(level));
             out.addAll(SpecialtySelfTest.run(level));
             out.addAll(ExplorerSelfTest.run(level));
+            out.addAll(BottleSelfTest.run(level));
 
             // Scorching: catches fire after 10 exposed seconds, never with a helmet. Noon, so the test
             // does not depend on the hour the server happens to be at.

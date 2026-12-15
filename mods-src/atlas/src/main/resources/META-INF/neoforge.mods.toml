@@ -4,7 +4,7 @@ license = "All Rights Reserved"
 
 [[mods]]
 modId = "atlas"
-version = "1.38.0"
+version = "1.39.0"
 displayName = "Atlas"
 authors = "gonk"
 description = '''

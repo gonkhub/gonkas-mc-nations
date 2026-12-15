@@ -186,7 +186,11 @@ public final class TrawlNet {
         int landed = 0;
         for (int i = 0; i < catches; i++) {
             // The sea's specialty (#104) takes the place of some catches in a sea that has one.
-            ItemStack stack = Specialties.trawl(seaType, rand);
+            // Rarely, a message in a bottle (#127).
+            ItemStack stack = MessageBottles.caught(level, at, rand);
+            if (stack.isEmpty()) {
+                stack = Specialties.trawl(seaType, rand);
+            }
             if (stack.isEmpty()) {
                 final String pool = dredge && rand.nextDouble() < l.dredgeShare ? "seabed"
                         : TrawlLoot.CATEGORIES[l.category(tier, treasure, rand)];

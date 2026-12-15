@@ -59,6 +59,11 @@ public final class AtlasConfig {
     public static final ModConfigSpec.DoubleValue MONSTER_CAP_SCALE;
     public static final ModConfigSpec.BooleanValue CURRENTS;
     public static final ModConfigSpec.DoubleValue CURRENT_SPEED;
+    public static final ModConfigSpec.DoubleValue BOTTLE_CHANCE_NEAR;
+    public static final ModConfigSpec.DoubleValue BOTTLE_CHANCE_FAR;
+    public static final ModConfigSpec.IntValue BOTTLE_FAR_DISTANCE;
+    public static final ModConfigSpec.IntValue BOTTLE_AWAY_MIN;
+    public static final ModConfigSpec.IntValue BOTTLE_AWAY_MAX;
 
     static {
         final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -338,6 +343,21 @@ public final class AtlasConfig {
                 .define("enabled", true);
         CURRENT_SPEED = b.comment("Blocks a second in the middle of a current.")
                 .defineInRange("speed", 3.0, 0.5, 10.0);
+        b.pop();
+
+        b.push("bottles");
+        BOTTLE_CHANCE_NEAR = b.comment(
+                "Message in a bottle: the chance that one fishing-rod or trawl-net catch is also a",
+                "sealed bottle, at the world's centre. 0.0033 is about one catch in 300.")
+                .defineInRange("chanceNear", 0.0033, 0.0, 1.0);
+        BOTTLE_CHANCE_FAR = b.comment("The same chance at farDistance blocks from the centre and beyond;",
+                "straight between the two in between.")
+                .defineInRange("chanceFar", 0.02, 0.0, 1.0);
+        BOTTLE_FAR_DISTANCE = b.defineInRange("farDistance", 100000, 1000, 1000000);
+        BOTTLE_AWAY_MIN = b.comment(
+                "How much farther from the centre than where it was opened a bottle's cache lies.")
+                .defineInRange("cacheFartherMin", 1000, 100, 20000);
+        BOTTLE_AWAY_MAX = b.defineInRange("cacheFartherMax", 3000, 100, 20000);
         b.pop();
 
         SPEC = b.build();

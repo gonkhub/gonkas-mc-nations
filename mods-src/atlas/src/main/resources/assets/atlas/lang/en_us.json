@@ -109,5 +109,17 @@
   "item.atlas.halcyon_feather": "Halcyon Feather",
   "item.atlas.halcyon_feather.desc": "Specialty of a Halcyon Sea. Found only there.",
   "item.atlas.storm_pearl": "Storm Pearl",
-  "item.atlas.storm_pearl.desc": "Specialty of a Maelstrom. Found only there."
+  "item.atlas.storm_pearl.desc": "Specialty of a Maelstrom. Found only there.",
+  "item.atlas.message_bottle": "Message in a Bottle",
+  "item.atlas.message_bottle.hint": "Use to break the seal",
+  "item.atlas.message_bottle.nowhere": "The ink has run. It only reads under an Overworld sky.",
+  "item.atlas.message_bottle.note.0": "\"If you find this, I got further than they said I would. Left what I couldn't carry.\"",
+  "item.atlas.message_bottle.note.1": "\"Day 40. This coast is on no map. Buried the chest above the tideline, will come back for it.\"",
+  "item.atlas.message_bottle.note.2": "\"To whoever finds this - the X is true. Mind the water.\"",
+  "item.atlas.message_bottle.note.3": "\"We were three when we set out. Take it. We won't be needing it.\"",
+  "item.atlas.message_bottle.note.4": "\"Not the treasure you were promised. Better.\"",
+  "item.atlas.message_bottle.note.5": "\"Sealed with wax and bad luck. Keep going outward.\"",
+  "item.atlas.message_bottle.note.6": "\"Mother - if this reaches you, the voyage paid. Half is yours, it's waiting where I marked.\"",
+  "item.atlas.message_bottle.note.7": "\"Whoever reads this owes me a drink. Go and fetch it yourself.\"",
+  "item.atlas.bottle_map": "Bottle Map"
 }

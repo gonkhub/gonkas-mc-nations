@@ -71,6 +71,10 @@ public final class Atlas {
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onServerAboutToStart);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrawlNet::onLevelTick);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.TrenchMaps::onLevelTick);
+        // Messages in bottles (#127): a rare catch, and the caches their maps lead to.
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,
+                com.gonk.atlas.content.MessageBottles::onFished);
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.content.MessageBottles::onLevelTick);
         // Rough seas toss and slow ships (#60).
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.effects.ShipSeas::onLevelTick);
         if (net.neoforged.fml.ModList.get().isLoaded("sable")) {

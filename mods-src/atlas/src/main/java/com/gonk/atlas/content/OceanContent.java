@@ -72,6 +72,10 @@ public final class OceanContent {
     public static final DeferredItem<BlockItem> REINFORCED_GLASS_ITEM = ITEMS.registerSimpleBlockItem(REINFORCED_GLASS);
     public static final DeferredItem<BlockItem> ABYSSAL_LAMP_ITEM = ITEMS.registerSimpleBlockItem(ABYSSAL_LAMP);
     public static final DeferredItem<BlockItem> TRAWL_NET_ITEM = ITEMS.registerSimpleBlockItem(TRAWL_NET);
+    // A rare catch that opens into a map to a cache farther out (#127, MessageBottles).
+    public static final DeferredItem<MessageBottles.BottleItem> MESSAGE_BOTTLE = ITEMS.register("message_bottle",
+            () -> new MessageBottles.BottleItem(new Item.Properties().stacksTo(16)
+                    .rarity(net.minecraft.world.item.Rarity.UNCOMMON)));
 
     public static final DeferredHolder<Feature<?>, ChitinDepositFeature> CHITIN_DEPOSIT = FEATURES.register(
             "chitin_deposit", () -> new ChitinDepositFeature(NoneFeatureConfiguration.CODEC));
@@ -110,6 +114,8 @@ public final class OceanContent {
         } else if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) {
             e.accept(TRAWL_NET_ITEM.get());
             e.accept(ABYSSAL_LAMP_ITEM.get());
+        } else if (e.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
+            e.accept(MESSAGE_BOTTLE.get());
         }
     }
 }
