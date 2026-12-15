@@ -33,6 +33,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 // /atlas here              the region you are standing in (anyone)
 // /atlas at <x> <z>        the region at a position (anyone)
+// /atlas reach             your farthest point from the middle, the ten farthest players and the
+//                          first across each frontier line (anyone, #132)
 // /atlas survey <radius>   ore, log and wild-plant blocks in the chunks around you, generating
 //                          them (operators) - the way to check a region's rolls actually show up
 // /atlas presets <plates>  every region near the origin that rolled a region preset (operators)
@@ -60,6 +62,7 @@ public final class AtlasCommand {
                                 .then(Commands.argument("z", IntegerArgumentType.integer())
                                         .executes(c -> describe(c, IntegerArgumentType.getInteger(c, "x"),
                                                 IntegerArgumentType.getInteger(c, "z"))))))
+                .then(Commands.literal("reach").executes(AtlasCommand::reach))
                 .then(Commands.literal("list").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("plates", IntegerArgumentType.integer(0, 4))
                                 .executes(c -> list(c, IntegerArgumentType.getInteger(c, "plates")))))
@@ -203,6 +206,41 @@ public final class AtlasCommand {
                                                 .executes(c -> survey(c, IntegerArgumentType.getInteger(c, "radius"),
                                                         new BlockPos(IntegerArgumentType.getInteger(c, "x"), 64,
                                                                 IntegerArgumentType.getInteger(c, "z")))))))));
+    }
+
+    // Farthest reach (#132): your own farthest point, then the ten farthest, then who was first
+    // across each frontier line. Only your own point is given as coordinates; the others' flags
+    // are on the web map.
+    private static int reach(CommandContext<CommandSourceStack> c) {
+        final Reach reach = Reach.get(c.getSource().getServer());
+        final StringBuilder text = new StringBuilder();
+        final var player = c.getSource().getPlayer();
+        if (player != null) {
+            final Reach.Mark mine = reach.of(player.getUUID());
+            text.append(mine == null ? "You have no farthest point yet: it is kept as you travel the overworld."
+                    : "Your farthest: " + Reach.blocks(mine.distance()) + " blocks out, at " + mine.x() + ", "
+                            + mine.z() + ".");
+            text.append('\n');
+        }
+        final List<Reach.Mark> top = reach.top(Reach.TOP);
+        if (top.isEmpty()) {
+            text.append("Nobody has a farthest point yet.");
+        } else {
+            text.append("Farthest reach:");
+            int rank = 0;
+            for (Reach.Mark m : top) {
+                text.append("\n  ").append(++rank).append(". ").append(m.name()).append(" - ")
+                        .append(Reach.blocks(m.distance())).append(" blocks");
+            }
+        }
+        reach.firsts().forEach((line, m) -> text.append(String.format(java.util.Locale.ROOT,
+                "\nFirst across %,d blocks: %s", line, m.name())));
+        if (!com.gonk.atlas.AtlasConfig.REACH.get()) {
+            text.append("\n(Farthest reach is switched off on this server: nothing new is kept.)");
+        }
+        final String said = text.toString();
+        c.getSource().sendSuccess(() -> Component.literal(said), false);
+        return top.size();
     }
 
     // Where the generator puts the sea floor (#59), without generating anything: a grid of columns

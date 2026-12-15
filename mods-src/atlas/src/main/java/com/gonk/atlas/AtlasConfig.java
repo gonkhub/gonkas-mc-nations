@@ -64,6 +64,9 @@ public final class AtlasConfig {
     public static final ModConfigSpec.IntValue BOTTLE_FAR_DISTANCE;
     public static final ModConfigSpec.IntValue BOTTLE_AWAY_MIN;
     public static final ModConfigSpec.IntValue BOTTLE_AWAY_MAX;
+    public static final ModConfigSpec.BooleanValue REACH;
+    public static final ModConfigSpec.IntValue REACH_STEP;
+    public static final ModConfigSpec.IntValue REACH_MINIMUM;
 
     static {
         final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -358,6 +361,19 @@ public final class AtlasConfig {
                 "How much farther from the centre than where it was opened a bottle's cache lies.")
                 .defineInRange("cacheFartherMin", 1000, 100, 20000);
         BOTTLE_AWAY_MAX = b.defineInRange("cacheFartherMax", 3000, 100, 20000);
+        b.pop();
+
+        b.push("reach");
+        REACH = b.comment(
+                "Farthest reach: the world keeps each player's farthest point from the middle of the",
+                "overworld (the Nether does not count), shows the ten farthest on the web map and in",
+                "/atlas reach, and says in chat when someone sets a new record for the server or is",
+                "the first across 30,000, 60,000 or 100,000 blocks.")
+                .define("enabled", true);
+        REACH_STEP = b.comment("How far past the last record said in chat a player must go for a new one to be said.")
+                .defineInRange("recordStep", 1000, 100, 100000);
+        REACH_MINIMUM = b.comment("No record is said in chat below this many blocks out.")
+                .defineInRange("recordMinimum", 5000, 0, 1000000);
         b.pop();
 
         SPEC = b.build();

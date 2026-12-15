@@ -108,6 +108,8 @@ public final class Atlas {
         // Names and discoverers on the web map (#120); does nothing without BlueMap.
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.WebMap::onServerStarted);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.WebMap::onServerTick);
+        // Farthest reach (#132): records, the first across each frontier line, the top ten.
+        NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Reach::onPlayerTick);
         // Discovery advancements (#106).
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Explorer::onLogin);
         NeoForge.EVENT_BUS.addListener(com.gonk.atlas.server.Explorer::onLogout);

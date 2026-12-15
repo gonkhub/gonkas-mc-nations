@@ -15,6 +15,7 @@ import de.bluecolored.bluemap.api.BlueMapMap;
 import de.bluecolored.bluemap.api.BlueMapWorld;
 import de.bluecolored.bluemap.api.markers.HtmlMarker;
 import de.bluecolored.bluemap.api.markers.MarkerSet;
+import de.bluecolored.bluemap.api.markers.POIMarker;
 
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
@@ -41,6 +42,7 @@ import net.minecraft.world.level.Level;
 final class AtlasBlueMap {
     private static final String FAR_SET = "atlas_far";
     private static final String NEAR_SET = "atlas_near";
+    private static final String REACH_SET = "atlas_reach";
     // The label's height: sea level, where BlueMap's own examples put flat markers.
     private static final double Y = 64.0D;
     // Camera distances, in blocks. Continents are 14,000 apart, so their names want to appear
@@ -57,7 +59,10 @@ final class AtlasBlueMap {
     static void init() {
         // BlueMap calls this on its own thread, and again after every reload: only a flag is set,
         // and the server thread does the drawing.
-        BlueMapAPI.onEnable(api -> WebMap.changed());
+        BlueMapAPI.onEnable(api -> {
+            WebMap.changed();
+            WebMap.reachChanged();
+        });
     }
 
     // False when BlueMap is not up, so the caller keeps the redraw pending.
@@ -90,6 +95,37 @@ final class AtlasBlueMap {
             sets.put(NEAR_SET, near);
         }
         Atlas.LOGGER.debug("[atlas] drew {} names on the web map", labels.size());
+        return true;
+    }
+
+    // The farthest reach (#132): a flag at each of the ten farthest players' farthest point, the
+    // farthest first in BlueMap's list. False when BlueMap is not up.
+    static boolean drawReach(MinecraftServer server) {
+        final BlueMapAPI api = BlueMapAPI.getInstance().orElse(null);
+        if (api == null) {
+            return false;
+        }
+        final BlueMapWorld world = api.getWorld(Level.OVERWORLD).orElse(null);
+        if (world == null) {
+            return true;
+        }
+        final List<Reach.Mark> top = Reach.get(server).top(Reach.TOP);
+        for (BlueMapMap map : world.getMaps()) {
+            final MarkerSet set = new MarkerSet("Farthest reach", true, false);
+            int rank = 0;
+            for (Reach.Mark m : top) {
+                rank++;
+                final String blocks = Reach.blocks(m.distance());
+                set.getMarkers().put("reach_" + m.id(), POIMarker.builder()
+                        .label(m.name() + " \u2014 " + blocks + " blocks")
+                        .detail("<b>" + rank + ". " + escape(m.name()) + "</b><br>" + blocks
+                                + " blocks from the middle of the world")
+                        .position(m.x() + 0.5D, m.y(), m.z() + 0.5D)
+                        .sorting(rank)
+                        .build());
+            }
+            map.getMarkerSets().put(REACH_SET, set);
+        }
         return true;
     }
 
