@@ -22,6 +22,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Message in a bottle.** Fishing and trawl nets can bring up a rare sealed bottle. Open it for a map to a cache farther from spawn; the farther out you fished, the more common the bottles and the richer the cache, with regional specialties inside.
 - **Specialties in the kitchen.** Regional specialties nothing used before now work as stand-ins in food and drink you already make: truffle mushroom rice and cheese, salt-cured kippers, resin wine, ghost-apple brandy and cider, orchid flower tea and more. The usual recipes still work.
 - **Toasts.** Finish a tavern drink within 30 seconds and a few blocks of a friend and you all get Fellowship: slow healing and no hunger, for 5 minutes, longer the more of you there are.
+- **Frontier camps.** An outpost 30,000 blocks or more from the middle of the world is a frontier camp: it does not raise the price of your next outpost, it joins a road from 192 blocks away, everyone's map shows it with its distance, and the Gazette reports it.
 
 
 ## 0.26.0 - 2026-12-14
