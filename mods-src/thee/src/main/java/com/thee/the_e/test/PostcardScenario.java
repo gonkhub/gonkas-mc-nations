@@ -26,7 +26,7 @@ final class PostcardScenario {
 
     static void run(CommandSourceStack source, TheeTest.Report report) {
         final MinecraftServer server = source.getServer();
-        report.check("the shipped prototype file switches postcards on", Prototypes.on(Postcards.NAME));
+        report.check("postcards ship switched off until approved", !Prototypes.on(Postcards.NAME));
 
         final UUID alice = TestFixtures.ALICE;
         final ItemStack card = Postcards.write("Alice", alice, "Wish you were here. The dunes go on forever and "

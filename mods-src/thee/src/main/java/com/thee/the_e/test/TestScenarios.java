@@ -110,8 +110,8 @@ final class TestScenarios {
                         && com.thee.the_e.proto.bells.CaravanBells.rings(2, now, every) ? 1 : 0;
             }
             report.equal("two porters side by side do not ring together", 0, together);
-            report.check("the shipped prototype file switches the bells on",
-                    com.thee.the_e.proto.Prototypes.on(com.thee.the_e.proto.bells.CaravanBells.NAME));
+            report.check("the bells ship switched off until approved",
+                    !com.thee.the_e.proto.Prototypes.on(com.thee.the_e.proto.bells.CaravanBells.NAME));
         });
         register.accept("envoys", EnvoysScenario::run);
         register.accept("sculk-terrain", TestScenarios::sculkTerrain);
