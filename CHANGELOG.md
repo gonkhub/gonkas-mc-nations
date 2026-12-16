@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.27.0 - 2026-12-16
+
 - **Potions go in cocktails.** A potion from the brewing stand now adds its effect to a Signature Cocktail in the tavern's Shaker, the same as an aged drink: vanilla potions and the regional ones (Resistance, Absorption, Health Boost, Featherfall and the rest).
 - **Road openings.** The first time a road, sea lane or railway joins two places, everyone online is told. `/roads` lists the routes opened lately.
 - **Message in a bottle.** Fishing and trawl nets can bring up a rare sealed bottle. Open it for a map to a cache farther from spawn; the farther out you fished, the more common the bottles and the richer the cache, with regional specialties inside.
