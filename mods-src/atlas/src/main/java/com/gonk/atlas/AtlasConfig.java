@@ -383,7 +383,7 @@ public final class AtlasConfig {
         REGION_TITLES = b.comment(
                 "PROTOTYPE. Crossing into a region puts its name up as a title, with the continent and",
                 "preset under it. Not again for the same region within regionTitleCooldown seconds.")
-                .define("regionTitles", true);
+                .define("regionTitles", false);
         REGION_TITLE_COOLDOWN = b.defineInRange("regionTitleCooldown", 600, 0, 86400);
         b.pop();
 
