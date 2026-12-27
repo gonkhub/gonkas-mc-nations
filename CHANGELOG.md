@@ -18,6 +18,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 ## Unreleased
 
 - **Colonies with no mayor say so.** The first time you walk into one, a message tells you it can be yours and how to take it.
+- **More ready-built colonies in new land**, now about one to a continent. There were fewer than that.
 
 
 ## 0.28.0 - 2026-12-26
