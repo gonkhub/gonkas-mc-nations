@@ -35,13 +35,14 @@ public final class LocalWeather {
     public static final int FOG = 4;
 
     // Daily weather (#90). Every dawn (day time 0) each region and sea rolls once for the day:
-    // thunderstorms, rain, fog, or (most days) nothing of its own. A storm day thunders in most
+    // thunderstorms, rain, fog, or nothing of its own: three days in four since 1.40.0 (#149, the
+    // user's figure; it was two in three). A storm day thunders in most
     // spells and rains in the lulls; a rain day rains in most spells; fog lies all day. A place
     // with storms of its own (thunderheads, corrosive rain, sandstorms) keeps those on top, and
     // calm waters and hallowed ground never get any.
-    private static final double DAY_STORM = 0.08;
-    private static final double DAY_RAIN = 0.12;
-    private static final double DAY_FOG = 0.12;
+    private static final double DAY_STORM = 0.06;
+    private static final double DAY_RAIN = 0.10;
+    private static final double DAY_FOG = 0.09;
     private static final long NO_DAY = Long.MIN_VALUE;
 
     static final long SPELL = 4800;
@@ -49,9 +50,12 @@ public final class LocalWeather {
     private static final double SQUALLS = 0.35;
     private static final double SANDSTORMS = 0.3;
 
-    // chunk -> sky, for the current spell; isRainingAt is asked for every mob every tick.
+    // chunk -> sky, for the current spell of the current day; isRainingAt is asked for every mob
+    // every tick. The day has to be part of it: spells run on game time and dawn falls inside one,
+    // so chunks looked at before dawn kept yesterday's roll beside chunks that had today's (#149).
     private static final Map<Long, Integer> CACHE = new ConcurrentHashMap<>();
     private static volatile long cachedSpell = Long.MIN_VALUE;
+    private static volatile long cachedDay = NO_DAY;
 
     private LocalWeather() {
     }
@@ -61,9 +65,11 @@ public final class LocalWeather {
             return NONE;
         }
         final long spell = Math.floorDiv(level.getGameTime(), SPELL);
-        if (spell != cachedSpell || CACHE.size() > 65536) {
+        final long day = day(level);
+        if (spell != cachedSpell || day != cachedDay || CACHE.size() > 65536) {
             CACHE.clear();
             cachedSpell = spell;
+            cachedDay = day;
         }
         return packed(level, x, z, spell) & 0xFF;
     }
@@ -91,6 +97,15 @@ public final class LocalWeather {
         final int value = compute(x >> 4, z >> 4, spell, day(level));
         CACHE.put(chunk, value);
         return value;
+    }
+
+    // What a place is to the weather: every roll above is a hash of this and the time.
+    static long place(AtlasGeometry g, AtlasGeometry.Sample s) {
+        return Hash.of(g.seed, s.plate().i(), s.plate().j(), s.region());
+    }
+
+    static long place(AtlasGeometry g, AtlasGeometry.Sea sea) {
+        return Hash.of(g.seed ^ 0x5EA, sea.i(), sea.j());
     }
 
     // The day's roll for a place: NONE, THUNDER, RAIN or FOG.
@@ -122,7 +137,7 @@ public final class LocalWeather {
                 return NONE;
             }
             fx = rolls.roll(s.plate(), s.region()).effects();
-            place = Hash.of(g.seed, s.plate().i(), s.plate().j(), s.region());
+            place = place(g, s);
         } else {
             final AtlasGeometry.Sea sea = RegionLookup.sea(g, cx, cz);
             final SeaRolls seas = WorldgenState.seas();
@@ -130,7 +145,7 @@ public final class LocalWeather {
                 return NONE;
             }
             fx = seas.roll(sea).effects();
-            place = Hash.of(g.seed ^ 0x5EA, sea.i(), sea.j());
+            place = place(g, sea);
         }
         return sky(fx, place, spell, day) | daily(fx, place, day) << 8;
     }

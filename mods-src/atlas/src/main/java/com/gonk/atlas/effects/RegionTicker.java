@@ -57,8 +57,9 @@ public final class RegionTicker {
         int seconds;
         // The local weather last sent to the player's client (#61); -1 until the first send.
         int sky = -1;
-        // The day and kind of daily weather the player was last told about (#90).
-        long weatherNote = Long.MIN_VALUE;
+        // The place whose daily weather the player is in (LocalWeather.place), and whether it is one.
+        long weatherPlace;
+        boolean hasWeather;
         boolean freezing;
         boolean hurtThisSecond;
         final Set<String> warned = new HashSet<>();
@@ -119,18 +120,16 @@ public final class RegionTicker {
             PacketDistributor.sendToPlayer(p, new AtlasNetwork.Sky(sky));
         }
         // Daily weather (#90): said once when the player meets it, at dawn or on arriving.
-        final int daily = LocalWeather.dailyAt(level, p.getBlockX(), p.getBlockZ());
-        final String where = s.regionName == null || s.regionName.isEmpty() ? "here" : s.regionName;
-        final long note = daily == LocalWeather.NONE ? Long.MIN_VALUE
-                : java.util.Objects.hash(LocalWeather.day(level), daily, where);
-        if (note != s.weatherNote) {
-            s.weatherNote = note;
-            if (daily != LocalWeather.NONE) {
-                final String text = daily == LocalWeather.THUNDER ? "Thunderstorms are rolling over " + where + " today"
-                        : daily == LocalWeather.RAIN ? "Rain has set in over " + where + " today"
-                        : "Fog lies over " + where + " today";
-                p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.GRAY), false);
-            }
+        // Asked of the region the player is named as being in, not of the chunk, whose middle can be
+        // over the border; and once a day for each place however often they come back (#149).
+        final long day = LocalWeather.day(level);
+        final int daily = s.hasWeather ? LocalWeather.daily(s.effects, s.weatherPlace, day) : LocalWeather.NONE;
+        if (daily != LocalWeather.NONE && WeatherNews.firstToday(p.getUUID(), day, s.weatherPlace)) {
+            final String where = s.regionName == null || s.regionName.isEmpty() ? "here" : s.regionName;
+            final String text = daily == LocalWeather.THUNDER ? "Thunderstorms are rolling over " + where + " today"
+                    : daily == LocalWeather.RAIN ? "Rain has set in over " + where + " today"
+                    : "Fog lies over " + where + " today";
+            p.displayClientMessage(Component.literal(text).withStyle(ChatFormatting.GRAY), false);
         }
         Boons.tick(p, level, s);
         Wanderers.tick(p, level, s.effects);
@@ -177,6 +176,9 @@ public final class RegionTicker {
         final Effects before = s.effects;
         s.regionKey = key;
         s.effects = effects;
+        s.hasWeather = key != Long.MIN_VALUE + 1;
+        s.weatherPlace = !s.hasWeather ? 0L
+                : sea != null ? LocalWeather.place(g, sea) : LocalWeather.place(g, sample);
         s.specialty = specialty;
         s.stone = stone;
         final com.gonk.atlas.net.RegionInfo info = sample != null && sample.plate() != null && sample.d() < 1.05

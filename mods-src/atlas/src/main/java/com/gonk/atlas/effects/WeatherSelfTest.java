@@ -65,6 +65,46 @@ final class WeatherSelfTest {
                 "a thunderhead sea storms " + thunder * 100 / 4000 + "% of spells (expect ~45%)"));
         out.add(check(fair == 4000, "a calm sea is fair every spell (" + fair + "/4000)"));
 
+        // One day in four has weather (#149), over ordinary places at a day number like the server's.
+        int weather = 0;
+        for (long day = 50000; day < 50400; day++) {
+            for (long place = 0; place < 100; place++) {
+                weather += LocalWeather.daily(Effects.NONE, com.gonk.atlas.geo.Hash.of(99L, place), day)
+                        != LocalWeather.NONE ? 1 : 0;
+            }
+        }
+        out.add(check(weather > 9400 && weather < 10600, weather / 400.0 + "% of days have weather (expect ~25%)"));
+
+        // Dawn changes a whole place at once: a chunk looked at just before dawn has the new day's roll.
+        final long stormSea = LocalWeather.place(g, RegionLookup.sea(g, storm[0] >> 4, storm[1] >> 4));
+        final long clock = level.getDayTime();
+        int days = 0;
+        int split = 0;
+        try {
+            for (int d = 0; d < 60; d++) {
+                level.setDayTime((50000L + d) * 24000L - 1);
+                LocalWeather.dailyAt(level, storm[0], storm[1]);
+                level.setDayTime((50000L + d) * 24000L);
+                final int today = LocalWeather.daily(stormFx, stormSea, 50000L + d);
+                days += today != LocalWeather.NONE ? 1 : 0;
+                split += LocalWeather.dailyAt(level, storm[0], storm[1]) != today ? 1 : 0;
+            }
+        } finally {
+            level.setDayTime(clock);
+        }
+        out.add(check(split == 0 && days > 0, "a chunk still had the day before's weather after dawn on " + split
+                + " of 60 days (" + days + " with weather)"));
+
+        final java.util.UUID who = new java.util.UUID(149, 149);
+        final boolean first = WeatherNews.firstToday(who, 7, 1);
+        final boolean again = WeatherNews.firstToday(who, 7, 1);
+        final boolean other = WeatherNews.firstToday(who, 7, 2);
+        final boolean back = WeatherNews.firstToday(who, 7, 1);
+        final boolean tomorrow = WeatherNews.firstToday(who, 8, 1);
+        WeatherNews.forget(who);
+        out.add(check(first && !again && other && !back && tomorrow,
+                "a place's weather is told once a day, also after going away and back"));
+
         // The server's rain answers the local sky. Open water at each sea, weather clear, then rain.
         final boolean wasRaining = level.isRaining();
         try {

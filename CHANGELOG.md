@@ -22,6 +22,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Operators: `/tick rate` goes up to 100 at most, and the server goes back to normal speed when the last player leaves. To pass time quickly use `/tick sprint`.
 - Slurs and the like are refused in the names players give continents, regions, seas and rivers.
 - Operators: `/atlas names` lists who named what and when, puts back every name a player gave (`revert`), and stops a player naming places (`bar`, `allow`).
+- **Weather is rarer.** A region or sea has weather of its own about one day in four.
+- **Fixed: the daily weather message repeated**, flipping between rain and fog just after dawn, and coming again when you left a region and returned or reconnected. Each place's weather is told once a day.
 - A Mechanical Broker buys only what a colony has put up for sale, not its deliveries or goods marked never to export.
 - The Hall of Fame credits a world first to the player who really did it first, as chat does.
 - Operators: `/economy [days]` shows how much money was made and destroyed, what changed hands, and who holds it: colonies, sales on the way, bank accounts and players.
