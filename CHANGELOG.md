@@ -17,6 +17,11 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
+- _nothing yet_
+
+
+## 0.28.0 - 2026-12-26
+
 - **Fixed: neighbouring towns never sent gifts while the server's time of day was stopped.** Gifts now go by days played, whatever the sun is doing.
 - `/roads` gives the real date a route opened.
 - Operators: `/tick rate` goes up to 100 at most, and the server goes back to normal speed when the last player leaves. To pass time quickly use `/tick sprint`.
