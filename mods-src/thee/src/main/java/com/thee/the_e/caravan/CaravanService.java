@@ -1749,11 +1749,8 @@ public final class CaravanService {
     // genuinely surplus terracotta — the thing the village-theming pass exists to route
     // outward — never reached the front of the queue.
     //
-    // CURRENTLY UNUSED, AND KEPT ON PURPOSE. Its one caller was the Trading Hall's sell leg,
-    // cut 2026-08-22, and the hall itself was deleted 2026-11-19. This is the
-    // hook that leg would need back, and the ratio-scoring argument above is the part that
-    // took a live run to get right — deleting it would throw that away to save nine lines.
-    // Do not "tidy" it, and do not wire a sell leg back up without being asked.
+    // Its first caller was the Trading Hall's sell leg, cut 2026-08-22. Since thee 1.74.0 (#111) the
+    // Mechanical Broker's buy leg asks it what is for sale; the score is still used by nobody.
     public static Appetite doorstepSurplus(MinecraftServer server, Settlement settlement, Item item) {
         MarketConfig.Caravans config = MarketData.config().caravans();
         int spare = surplus(server, config, settlement, item);

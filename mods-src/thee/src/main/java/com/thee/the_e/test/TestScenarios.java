@@ -81,6 +81,7 @@ final class TestScenarios {
         register.accept("counter", CounterScenario::run);
         register.accept("economy-book", EconomyBookScenario::run);
         register.accept("same-owner-sales", SameOwnerSalesScenario::run);
+        register.accept("broker", BrokerScenario::run);
         register.accept("claim-fire", ClaimFireScenario::run);
         register.accept("claim-borders", ClaimBordersScenario::run);
         register.accept("hush", HushScenario::run);

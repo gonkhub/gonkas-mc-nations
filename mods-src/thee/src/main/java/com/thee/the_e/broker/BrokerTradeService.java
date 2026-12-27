@@ -371,7 +371,8 @@ public final class BrokerTradeService {
     // ------------------------------------------------------------------------------------
     // Buy: the Broker tops itself up to its target out of the settlement's surplus.
 
-    private static void buy(MinecraftServer server, MechanicalBrokerBlockEntity broker, Settlement settlement) {
+    // Public for test/BrokerScenario, which has no water wheel to turn one with.
+    public static void buy(MinecraftServer server, MechanicalBrokerBlockEntity broker, Settlement settlement) {
         Item good = broker.filteredItem();
         if (good == Items.AIR) {
             finish(broker, BrokerStatus.NO_FILTER, "");
@@ -382,9 +383,19 @@ public final class BrokerTradeService {
             finish(broker, BrokerStatus.STOCKED, "");
             return;
         }
+        // ONLY WHAT IS FOR SALE (thee 1.74.0, #111), the same answer the trade network gets: the
+        // export target, not the whole shelf. The rest of what a station holds is the colony's own -
+        // deliveries it has paid for on their way to its Warehouse, and goods its owner marked never
+        // to be exported - and a Broker used to buy those too. It also keeps goods a colony paid its
+        // request premium for from being bought back at the ordinary price once the request closes.
+        final int forSale = CaravanService.doorstepSurplus(server, settlement, good).amount();
+        if (forSale <= 0) {
+            finish(broker, BrokerStatus.NO_STOCK, "");
+            return;
+        }
         // Capped at the settlement's own doorstep load, so one Broker cannot strip a shelf in
         // a single tick just because its target is large. It will come back next scan.
-        int wanted = Math.min(shortfall, CaravanService.doorstepLoadCap(server, settlement));
+        int wanted = Math.min(Math.min(shortfall, forSale), CaravanService.doorstepLoadCap(server, settlement));
 
         // Possession of the card is the authorisation on this path — see BankBridge.accountOf
         // on why no player is consulted. Coins in the till are still spent first;
