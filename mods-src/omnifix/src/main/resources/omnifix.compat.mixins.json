@@ -28,7 +28,8 @@
     "SablePhysicsChunkWaitMixin",
     "CrabbersFishingSpotChunkWaitMixin",
     "TideInfoScanChunkWaitMixin",
-    "CataclysmArenaDistanceMixin"
+    "CataclysmArenaDistanceMixin",
+    "TickRateCapMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",

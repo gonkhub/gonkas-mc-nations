@@ -41,6 +41,8 @@ public final class OmniFixConfig {
    public static final ModConfigSpec.BooleanValue FFH_TOOL_WEAR;
    public static final ModConfigSpec.BooleanValue ARENA_DISTANCE_ENABLED;
    public static final ModConfigSpec.ConfigValue<List<? extends String>> ARENA_MIN_DISTANCE;
+   public static final ModConfigSpec.IntValue TICK_RATE_MAX;
+   public static final ModConfigSpec.BooleanValue TICK_RATE_RESET_WHEN_EMPTY;
 
    static {
       final ModConfigSpec.Builder b = new ModConfigSpec.Builder();
@@ -280,6 +282,23 @@ public final class OmniFixConfig {
                         "cataclysm:soul_black_smith=3750"),
                   () -> "cataclysm:cursed_pyramid=30000",
                   o -> o instanceof String s && s.matches("\\s*[a-z0-9_.-]+:[a-z0-9_./-]+\\s*=\\s*\\d+\\s*"));
+
+      b.pop();
+
+      // 1.18.0 (gonkhub/gonkas-mc-nations#143): see TickRateGuard.
+      b.comment("The /tick command on a dedicated server. A rate the server cannot reach leaves it",
+            "forever behind its own clock: the watchdog stops it after max-tick-time, or it runs",
+            "flat out with nobody able to log in while the world clock races ahead.")
+            .push("tickRate");
+
+      TICK_RATE_MAX = b
+            .comment("The highest rate /tick rate accepts. 20 is normal speed. /tick sprint is not",
+                  "limited: it is the safe way to run fast. 0 leaves the command alone.")
+            .defineInRange("max", 100, 0, 10000);
+
+      TICK_RATE_RESET_WHEN_EMPTY = b
+            .comment("When nobody is online, put a raised rate back to 20 and end a sprint.")
+            .define("resetWhenEmpty", true);
 
       b.pop();
       SPEC = b.build();

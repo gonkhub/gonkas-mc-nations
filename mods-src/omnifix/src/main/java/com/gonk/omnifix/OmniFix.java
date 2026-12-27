@@ -2,6 +2,7 @@ package com.gonk.omnifix;
 
 import com.gonk.omnifix.support.IdlePlayers;
 import com.gonk.omnifix.support.MonsterJoin;
+import com.gonk.omnifix.support.TickRateGuard;
 
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
@@ -39,5 +40,7 @@ public class OmniFix {
       // 1.13.0 (#50): where each player has been standing, for the idle-player champion rule.
       NeoForge.EVENT_BUS.addListener(IdlePlayers::onTick);
       NeoForge.EVENT_BUS.addListener(IdlePlayers::onLogout);
+      // 1.18.0 (#143): a raised tick rate ends when the last player leaves.
+      NeoForge.EVENT_BUS.addListener(TickRateGuard::onServerTick);
    }
 }
