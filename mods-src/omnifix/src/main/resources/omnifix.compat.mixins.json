@@ -29,7 +29,8 @@
     "CrabbersFishingSpotChunkWaitMixin",
     "TideInfoScanChunkWaitMixin",
     "CataclysmArenaDistanceMixin",
-    "TickRateCapMixin"
+    "TickRateCapMixin",
+    "TimelineWorldFirstMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",

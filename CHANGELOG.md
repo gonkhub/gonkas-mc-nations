@@ -22,6 +22,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - Operators: `/tick rate` goes up to 100 at most, and the server goes back to normal speed when the last player leaves. To pass time quickly use `/tick sprint`.
 - Slurs and the like are refused in the names players give continents, regions, seas and rivers.
 - Operators: `/atlas names` lists who named what and when, puts back every name a player gave (`revert`), and stops a player naming places (`bar`, `allow`).
+- The Hall of Fame credits a world first to the player who really did it first, as chat does.
 - Operators: `/economy [days]` shows how much money was made and destroyed, what changed hands, and who holds it: colonies, sales on the way, bank accounts and players.
 
 
