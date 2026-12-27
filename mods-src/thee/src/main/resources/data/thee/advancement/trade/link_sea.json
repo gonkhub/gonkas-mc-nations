@@ -8,7 +8,7 @@
       "text": "By Sea"
     },
     "description": {
-      "text": "Join your colony to another by water: a Fisher's Hut in each, once somebody has sailed the way between"
+      "text": "Sail between two colonies that both have a Fisher's Hut"
     },
     "frame": "task",
     "show_toast": true,

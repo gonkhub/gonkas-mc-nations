@@ -8,7 +8,7 @@
       "text": "A Place to Stand"
     },
     "description": {
-      "text": "Place an outpost, to claim a spot and trade from it without a colony"
+      "text": "Claim a spot with an outpost"
     },
     "frame": "task",
     "show_toast": true,

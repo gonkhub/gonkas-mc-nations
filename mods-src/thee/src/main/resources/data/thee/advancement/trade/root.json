@@ -7,7 +7,7 @@
       "text": "Trade"
     },
     "description": {
-      "text": "Colonies and outposts can buy from each other and sell to each other, however far apart they are."
+      "text": "Buy and sell between colonies"
     },
     "frame": "task",
     "show_toast": false,

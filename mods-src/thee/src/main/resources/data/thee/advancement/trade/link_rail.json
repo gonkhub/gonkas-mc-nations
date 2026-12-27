@@ -8,7 +8,7 @@
       "text": "By Rail"
     },
     "description": {
-      "text": "Join your colony to another by railway, with a train station near each Caravan Station"
+      "text": "Connect two colonies by train, with a station near each Caravan Station"
     },
     "frame": "goal",
     "show_toast": true,

@@ -8,7 +8,7 @@
       "text": "Special Delivery"
     },
     "description": {
-      "text": "Have goods from another colony arrive at yours"
+      "text": "Get a delivery from another colony"
     },
     "frame": "task",
     "show_toast": true,

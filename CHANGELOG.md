@@ -18,8 +18,8 @@ record lives in `docs/`, which deliberately stays out of this repo.
 ## Unreleased
 
 - **Colonies with no mayor say so.** The first time you walk into one, a message tells you it can be yours and how to take it. Once found, it is on the world map, marked "No mayor".
-- **Goals for colonies and trade.** The advancements screen has a Trade page: a first Caravan Station, joining colonies by road, sea and rail, first sale and delivery, selling at a counter, taking over a colony, outposts and frontier camps. Each one says how. What you already have counts, and goals earned while you are away are given when you join.
-- **More ready-built colonies in new land**, now about one to a continent. There were fewer than that.
+- **Goals for colonies and trade.** The advancements screen has a Trade page: a first Caravan Station, joining colonies by road, sea and rail, first sale and delivery, selling at a counter, taking over a colony, outposts and frontier camps.
+- **More ready-built colonies in new land**, about one per continent
 
 
 ## 0.28.0 - 2026-12-26

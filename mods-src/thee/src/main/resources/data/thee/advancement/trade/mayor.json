@@ -8,7 +8,7 @@
       "text": "New Mayor in Town"
     },
     "description": {
-      "text": "Find a colony with no mayor and take it over: stand in it and type /mayor volunteer"
+      "text": "Take over a colony that has no mayor by typing /mayor volunteer inside it"
     },
     "frame": "goal",
     "show_toast": true,
