@@ -169,6 +169,10 @@ public final class AtlasNames extends SavedData {
         put(rivers, regionKey(i, j, index), name);
     }
 
+    public Map<String, String> rivers() {
+        return Collections.unmodifiableMap(rivers);
+    }
+
     public Map<String, String> continents() {
         return Collections.unmodifiableMap(continents);
     }

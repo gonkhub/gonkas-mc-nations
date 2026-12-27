@@ -46,6 +46,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 // /atlas rename reset continent|region <x z>   world, shown to everyone at once; reset brings
 //                                              back the generated name
 // /atlas rename sea <x z> <name>, /atlas rename reset sea <x z>   the same for the sea there (#58)
+// /atlas names log|revert|bar|allow   who named what, and what to do about it (#146; NameCommand)
 // /atlas seas <cells>      every sea within that many sea cells of the origin, with its type, and
 //                          how many of each type turned up (operators)
 public final class AtlasCommand {
@@ -102,6 +103,7 @@ public final class AtlasCommand {
                                 .then(Commands.literal("region")
                                         .then(Commands.argument("pos", ColumnPosArgument.columnPos())
                                                 .executes(c -> rename(c, false, null))))))
+                .then(NameCommand.tree())
                 .then(Commands.literal("seamap").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("radius", IntegerArgumentType.integer(2000, 200000))
                                 .then(Commands.argument("layout", IntegerArgumentType.integer(1, 2))
@@ -465,8 +467,8 @@ public final class AtlasCommand {
                     + " - that is land or a coast's shelf"));
             return 0;
         }
-        final Renames.Result r = Renames.applySea(c.getSource().getServer(), g, sea, raw, c.getSource().getTextName(),
-                ocean);
+        final Renames.Result r = Renames.applySea(c.getSource().getServer(), g, sea, raw,
+                Renames.By.operator(c.getSource().getTextName()), ocean);
         if (!r.ok()) {
             c.getSource().sendFailure(Component.literal(r.message()));
             return 0;
@@ -781,7 +783,7 @@ public final class AtlasCommand {
             return 0;
         }
         final Renames.Result r = Renames.apply(c.getSource().getServer(), g, s.plate(), s.region(), continent, raw,
-                c.getSource().getTextName());
+                Renames.By.operator(c.getSource().getTextName()));
         if (!r.ok()) {
             c.getSource().sendFailure(Component.literal(r.message()));
             return 0;

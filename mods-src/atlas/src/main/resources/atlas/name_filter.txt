@@ -1,0 +1,29 @@
+# Words no player may put in a place name (gonkhub/gonkas-mc-nations#146, server/NameFilter).
+# ROT13, so the repository and the jar are not a page of slurs. One a line:
+#   =word  a whole word, or its plural    *word  anywhere inside a word
+# A server's own additions go in atlas-common.toml, [names] blockedWords, in plain text.
+*avttre
+=avttn
+*snttbg
+=snt
+=xvxr
+=fcvp
+=puvax
+=genaal
+=pbba
+=phag
+*shpx
+=encvfg
+=encr
+*uvgyre
+=anmv
+*cbea
+=xxx
+=crqb
+*crqbcuvyr
+=ergneq
+=ornare
+=jrgonpx
+=tbbx
+=cnxv
+*ubybpnhfg

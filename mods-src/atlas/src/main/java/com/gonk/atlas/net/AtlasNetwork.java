@@ -250,6 +250,15 @@ public final class AtlasNetwork {
         return new RiverNames(plate.i(), plate.j(), network != null, names);
     }
 
+    // A river's name changed: everyone gets the continent's rivers again.
+    public static void pushRivers(net.minecraft.server.MinecraftServer server, AtlasGeometry g,
+            AtlasGeometry.Plate plate) {
+        final com.gonk.atlas.roll.RegionRolls rolls = WorldgenState.rolls();
+        if (rolls != null) {
+            PacketDistributor.sendToAllPlayers(riverNames(server, g, rolls, plate));
+        }
+    }
+
     // A river renamed from its card on the map (1.38.0, #100) by the player who discovered its
     // continent. Rivers are not discovered one by one, so the continent's discoverer holds them.
     private static void renameRiver(ServerPlayer player, AtlasGeometry g, int i, int j, int index, String name) {
@@ -273,9 +282,9 @@ public final class AtlasNetwork {
             current.add(n.name());
         }
         final Renames.Result r = Renames.applyRiver(player.server, plate, index, current, name,
-                player.getGameProfile().getName());
+                Renames.By.player(player));
         if (r.ok()) {
-            PacketDistributor.sendToAllPlayers(riverNames(player.server, g, rolls, plate));
+            pushRivers(player.server, g, plate);
         }
         PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
@@ -490,7 +499,7 @@ public final class AtlasNetwork {
             PacketDistributor.sendToPlayer(player, new Notice(false, "Only the first player to sail there can rename it"));
             return;
         }
-        final Renames.Result r = Renames.applySea(player.server, g, sea, name, player.getGameProfile().getName());
+        final Renames.Result r = Renames.applySea(player.server, g, sea, name, Renames.By.player(player));
         PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
 
@@ -506,7 +515,7 @@ public final class AtlasNetwork {
             PacketDistributor.sendToPlayer(player, new Notice(false, "Only the first player to sail there can rename it"));
             return;
         }
-        final Renames.Result r = Renames.applySea(player.server, g, sea, name, player.getGameProfile().getName(),
+        final Renames.Result r = Renames.applySea(player.server, g, sea, name, Renames.By.player(player),
                 true);
         PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
@@ -550,7 +559,7 @@ public final class AtlasNetwork {
             return;
         }
         final Renames.Result r = Renames.apply(player.server, g, plate, region, p.continent, p.name,
-                player.getGameProfile().getName());
+                Renames.By.player(player));
         PacketDistributor.sendToPlayer(player, new Notice(r.ok(), r.message()));
     }
 }

@@ -67,6 +67,8 @@ public final class AtlasConfig {
     public static final ModConfigSpec.BooleanValue REACH;
     public static final ModConfigSpec.IntValue REACH_STEP;
     public static final ModConfigSpec.IntValue REACH_MINIMUM;
+    public static final ModConfigSpec.BooleanValue NAME_FILTER;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> NAME_BLOCKED;
     public static final ModConfigSpec.BooleanValue REGION_TITLES;
     public static final ModConfigSpec.IntValue REGION_TITLE_COOLDOWN;
 
@@ -376,6 +378,18 @@ public final class AtlasConfig {
                 .defineInRange("recordStep", 1000, 100, 100000);
         REACH_MINIMUM = b.comment("No record is said in chat below this many blocks out.")
                 .defineInRange("recordMinimum", 5000, 0, 1000000);
+        b.pop();
+
+        b.push("names");
+        NAME_FILTER = b.comment(
+                "Refuse slurs and the like in the names players give places. The words are in the jar;",
+                "operators renaming with /atlas rename are not checked.")
+                .define("filter", true);
+        NAME_BLOCKED = b.comment(
+                "More words to refuse, in plain letters. word or =word is refused as a whole word (and its",
+                "plural), *word anywhere inside one. Capitals, accents, digits for letters, dots and",
+                "spelling it out with spaces make no difference.")
+                .defineListAllowEmpty("blockedWords", List.of(), () -> "", o -> o instanceof String);
         b.pop();
 
         // Experimental features, each off-switchable here and kept in the proto package.

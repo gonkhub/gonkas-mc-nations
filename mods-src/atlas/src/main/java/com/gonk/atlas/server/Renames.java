@@ -2,6 +2,8 @@ package com.gonk.atlas.server;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import com.gonk.atlas.Atlas;
 import com.gonk.atlas.geo.AtlasGeometry;
@@ -11,6 +13,7 @@ import com.gonk.atlas.roll.Names;
 import com.gonk.atlas.world.AtlasNames;
 
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 
 // Renaming a continent or region (#18), shared by the map card (the discoverer) and
 // /atlas rename (operators). Only AtlasNames changes - no chunk, roll or config - and every online
@@ -28,7 +31,30 @@ public final class Renames {
     public record Result(boolean ok, String message) {
     }
 
+    // Who is renaming. A player's own rename goes through the word filter and can be stopped
+    // (#146); an operator's (`id` null) is theirs to answer for.
+    public record By(UUID id, String name) {
+        public static By player(ServerPlayer p) {
+            return new By(p.getUUID(), p.getGameProfile().getName());
+        }
+
+        public static By operator(String name) {
+            return new By(null, name);
+        }
+    }
+
     private Renames() {
+    }
+
+    // Why this player may not give this name, or null.
+    private static String refused(MinecraftServer server, By by, String name) {
+        if (by.id() == null) {
+            return null;
+        }
+        if (NameLog.get(server).barred(by.id())) {
+            return "An operator has stopped you naming places";
+        }
+        return NameFilter.blocks(name) ? "That name is not allowed here" : null;
     }
 
     // Collapses runs of spaces and trims; what is stored and what problem() checks.
@@ -38,13 +64,16 @@ public final class Renames {
 
     // name == null resets to the generated name.
     public static Result apply(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Plate plate, int region,
-            boolean continent, String name, String who) {
+            boolean continent, String name, By by) {
         final RegionInfo before = RegionInfoService.info(server, plate, region);
         final String old = continent ? before.continent() : before.name();
         final String kind = continent ? "continent" : "region";
         if (name != null) {
             name = clean(name);
-            final String problem = problem(server, g, plate, region, continent, name);
+            String problem = problem(server, g, plate, region, continent, name);
+            if (problem == null) {
+                problem = refused(server, by, name);
+            }
             if (problem != null) {
                 return new Result(false, problem);
             }
@@ -60,7 +89,12 @@ public final class Renames {
         }
         final RegionInfo after = pushPlate(server, plate, continent ? -1 : region);
         final String now = continent ? after.continent() : after.name();
-        Atlas.LOGGER.info("{} renamed {} {} (plate {},{}{}) to {}", who, kind, old, plate.i(), plate.j(),
+        NameLog.get(server).add(by, continent ? NameLog.CONTINENT : NameLog.REGION,
+                continent ? AtlasNames.continentKey(plate.i(), plate.j())
+                        : AtlasNames.regionKey(plate.i(), plate.j(), region),
+                old, now, continent ? plate.cx() : plate.regionX(region),
+                continent ? plate.cz() : plate.regionZ(region));
+        Atlas.LOGGER.info("{} renamed {} {} (plate {},{}{}) to {}", by.name(), kind, old, plate.i(), plate.j(),
                 continent ? "" : " region " + region, now);
         return new Result(true, name == null
                 ? "The " + kind + " " + old + " is back to its generated name, " + now
@@ -71,14 +105,14 @@ public final class Renames {
     // every renamed sea and the generated names of the seas around this one. The name goes on the
     // cell the sea's name comes from (#70): its body's root, so the whole body is renamed.
     public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea at, String name,
-            String who) {
-        return applySea(server, g, at, name, who, false);
+            By by) {
+        return applySea(server, g, at, name, by, false);
     }
 
     // `ocean` renames the ocean the sea region lies in (#87), kept on its body's root cell; else
     // the sea region itself.
     public static Result applySea(MinecraftServer server, AtlasGeometry g, AtlasGeometry.Sea at, String name,
-            String who, boolean ocean) {
+            By by, boolean ocean) {
         if (ocean && !RegionInfoService.inOcean(g, at)) {
             return new Result(false, "That sea is not part of an ocean");
         }
@@ -91,6 +125,9 @@ public final class Renames {
             if (problem == null) {
                 problem = seaClash(server, g, sea, name);
             }
+            if (problem == null) {
+                problem = refused(server, by, name);
+            }
             if (problem != null) {
                 return new Result(false, problem);
             }
@@ -98,14 +135,18 @@ public final class Renames {
                 return new Result(false, "The sea is already called " + old);
             }
         }
-        if (ocean || !RegionInfoService.inOcean(g, at)) {
+        final boolean whole = ocean || !RegionInfoService.inOcean(g, at);
+        if (whole) {
             AtlasNames.get(server).setSea(sea.i(), sea.j(), name);
         } else {
             AtlasNames.get(server).setSeaRegion(sea.i(), sea.j(), name);
         }
         final RegionInfo after = pushSea(server, at);
         final String now = ocean ? after.continent() : after.name();
-        Atlas.LOGGER.info("{} renamed {} {} (cell {},{}) to {}", who, ocean ? "ocean" : "sea", old, sea.i(), sea.j(),
+        final double[] anchor = g.seaAnchor(sea.i(), sea.j());
+        NameLog.get(server).add(by, whole ? NameLog.SEA : NameLog.SEA_REGION,
+                AtlasNames.continentKey(sea.i(), sea.j()), old, now, anchor[0], anchor[1]);
+        Atlas.LOGGER.info("{} renamed {} {} (cell {},{}) to {}", by.name(), ocean ? "ocean" : "sea", old, sea.i(), sea.j(),
                 now);
         return new Result(true, name == null ? old + " is back to its generated name, " + now
                 : "Renamed " + old + " to " + now);
@@ -113,11 +154,14 @@ public final class Renames {
 
     // A river's rename (1.38.0, #100). `current` is every river name on the continent as it
     // stands, in order, `index` the one being renamed. Rivers have no finder of their own: the
-    // caller has checked that `who` discovered the continent, whose rivers these are.
+    // caller has checked that `by` discovered the continent, whose rivers these are.
     public static Result applyRiver(MinecraftServer server, AtlasGeometry.Plate plate, int index,
-            List<String> current, String name, String who) {
+            List<String> current, String name, By by) {
         name = clean(name);
-        final String problem = basic(name);
+        String problem = basic(name);
+        if (problem == null) {
+            problem = refused(server, by, name);
+        }
         if (problem != null) {
             return new Result(false, problem);
         }
@@ -131,8 +175,81 @@ public final class Renames {
             }
         }
         AtlasNames.get(server).setRiver(plate.i(), plate.j(), index, name);
-        Atlas.LOGGER.info("{} renamed {} (plate {},{} river {}) to {}", who, old, plate.i(), plate.j(), index, name);
+        NameLog.get(server).add(by, NameLog.RIVER, AtlasNames.regionKey(plate.i(), plate.j(), index), old, name,
+                plate.cx(), plate.cz());
+        Atlas.LOGGER.info("{} renamed {} (plate {},{} river {}) to {}", by.name(), old, plate.i(), plate.j(), index,
+                name);
         return new Result(true, "Renamed " + old + " to " + name);
+    }
+
+    // Puts back the generated name of every place whose name `player` gave (#146), and returns the
+    // names that went. Who gave a name is in the record; a name from before the record is taken to
+    // be the finder's, the only player who could have given it.
+    public static List<String> revert(MinecraftServer server, AtlasGeometry g, UUID player, By by) {
+        final AtlasNames names = AtlasNames.get(server);
+        final NameLog log = NameLog.get(server);
+        final List<String> gone = new ArrayList<>();
+        for (var e : Map.copyOf(names.continents()).entrySet()) {
+            final int[] k = ints(e.getKey(), 2);
+            if (k != null && log.gave(player, NameLog.CONTINENT, e.getKey(), names.continentFinder(k[0], k[1]))) {
+                apply(server, g, g.plate(k[0], k[1]), 0, true, null, by);
+                gone.add(e.getValue());
+            }
+        }
+        for (var e : Map.copyOf(names.regions()).entrySet()) {
+            final int[] k = ints(e.getKey(), 3);
+            if (k != null && log.gave(player, NameLog.REGION, e.getKey(), names.regionFinder(k[0], k[1], k[2]))) {
+                apply(server, g, g.plate(k[0], k[1]), k[2], false, null, by);
+                gone.add(e.getValue());
+            }
+        }
+        for (var e : Map.copyOf(names.rivers()).entrySet()) {
+            final int[] k = ints(e.getKey(), 3);
+            if (k != null && log.gave(player, NameLog.RIVER, e.getKey(), names.continentFinder(k[0], k[1]))) {
+                final AtlasGeometry.Plate plate = g.plate(k[0], k[1]);
+                names.setRiver(k[0], k[1], k[2], null);
+                log.add(by, NameLog.RIVER, e.getKey(), e.getValue(), "its generated name", plate.cx(), plate.cz());
+                AtlasNetwork.pushRivers(server, g, plate);
+                gone.add(e.getValue());
+            }
+        }
+        // A sea's own name, or its ocean's, sits on one cell; a sea region of an ocean on its own.
+        for (var e : Map.copyOf(names.seas()).entrySet()) {
+            final int[] k = ints(e.getKey(), 2);
+            final AtlasNames.Finder ocean = names.seaFinders().get(e.getKey());
+            if (k != null && log.gave(player, NameLog.SEA, e.getKey(),
+                    ocean != null ? ocean : names.seaRegionFinders().get(e.getKey()))) {
+                final AtlasGeometry.Sea sea = new AtlasGeometry.Sea(k[0], k[1]);
+                applySea(server, g, sea, null, by, RegionInfoService.inOcean(g, sea));
+                gone.add(e.getValue());
+            }
+        }
+        for (var e : Map.copyOf(names.seaRegions()).entrySet()) {
+            final int[] k = ints(e.getKey(), 2);
+            if (k != null && log.gave(player, NameLog.SEA_REGION, e.getKey(),
+                    names.seaRegionFinders().get(e.getKey()))) {
+                applySea(server, g, new AtlasGeometry.Sea(k[0], k[1]), null, by, false);
+                gone.add(e.getValue());
+            }
+        }
+        return gone;
+    }
+
+    // "3,-2" or "3,-2,1" as numbers; null for anything else in the save.
+    static int[] ints(String key, int count) {
+        final String[] parts = key.split(",");
+        if (parts.length != count) {
+            return null;
+        }
+        final int[] out = new int[count];
+        try {
+            for (int n = 0; n < count; n++) {
+                out[n] = Integer.parseInt(parts[n].trim());
+            }
+        } catch (NumberFormatException odd) {
+            return null;
+        }
+        return out;
     }
 
     // Sends every online player the sea's info again, and that of every cell of its body (#70),

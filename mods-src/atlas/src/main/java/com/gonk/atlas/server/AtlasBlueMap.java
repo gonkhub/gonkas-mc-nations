@@ -184,21 +184,8 @@ final class AtlasBlueMap {
         return out;
     }
 
-    // "3,-2" or "3,-2,1" as numbers; null for anything else in the save.
     private static int[] ints(String key, int count) {
-        final String[] parts = key.split(",");
-        if (parts.length != count) {
-            return null;
-        }
-        final int[] out = new int[count];
-        try {
-            for (int n = 0; n < count; n++) {
-                out[n] = Integer.parseInt(parts[n].trim());
-            }
-        } catch (NumberFormatException odd) {
-            return null;
-        }
-        return out;
+        return Renames.ints(key, count);
     }
 
     // The label as it sits on the map: the name, and under it who found the place. Gold for
