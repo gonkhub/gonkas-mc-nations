@@ -595,6 +595,9 @@ final class XaeroTradePanel {
         gg.drawString(font, "x", x + WIDTH - 10, y + 4, 0xFFFFFFFF, false);
         gg.drawString(font, node.station() ? "Caravan station" : "No caravan station", x + 6, y + 19,
                 node.station() ? GOLD : GREY, false);
+        if (node.noMayor()) {
+            gg.drawString(font, "No mayor", x + WIDTH - 6 - font.width("No mayor"), y + 19, 0xFFFFFFFF, false);
+        }
         gg.drawString(font, node.dock() ? "Dock" : "No dock", x + 6, y + 30, node.dock() ? BLUE : GREY, false);
         gg.fill(x + 4, y + HEADER - 4, x + WIDTH - 4, y + HEADER - 3, 0x60FFFFFF);
         final int count = rows(node);

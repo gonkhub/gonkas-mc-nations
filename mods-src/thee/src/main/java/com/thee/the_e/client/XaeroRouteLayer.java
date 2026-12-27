@@ -50,6 +50,8 @@ final class XaeroRouteLayer {
     private static final int STATION = 0xFFE8B030;
     private static final int DOCK = 0xFF4FA0FF;
     // A frontier camp's ring and label (#130).
+    // A colony with no mayor and nothing to trade through yet (#121).
+    private static final int NO_MAYOR = 0xFFD8D8D8;
     private static final int CAMP = 0xFFE05A3A;
     private static final float NODE = 4f;
     // How near the cursor has to be to a colony's square, in screen pixels, to open its card.
@@ -353,7 +355,7 @@ final class XaeroRouteLayer {
                     square(vc, matrix, x, z, NODE + 3f, CAMP);
                 }
                 square(vc, matrix, x, z, NODE + 1f, 0xFF000000);
-                square(vc, matrix, x, z, NODE, node.station() ? STATION : DOCK);
+                square(vc, matrix, x, z, NODE, node.station() ? STATION : node.dock() ? DOCK : NO_MAYOR);
                 if (node.station() && node.dock()) {
                     square(vc, matrix, x, z, NODE - 2f, DOCK);
                 }
@@ -365,6 +367,10 @@ final class XaeroRouteLayer {
                     label(gg, XaeroTradePanel.fit(Minecraft.getInstance().font, node.name(), 160), x + NODE + 4f, z,
                             0f, labelY, 0xFFFFFFFF);
                     labelY += 10f;
+                    if (node.noMayor()) {
+                        label(gg, "No mayor", x + NODE + 4f, z, 0f, labelY, NO_MAYOR);
+                        labelY += 10f;
+                    }
                 }
                 if (camp != null) {
                     label(gg, camp.label(), x + NODE + 4f, z, 2f, labelY, CAMP);

@@ -40,7 +40,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 public final class TradeMapNetwork {
 
     // "5" since thee 1.61.0 (#88) added ordering from the map: Home, Quote, Quoted, Order, Cancel.
-    private static final String VERSION = "5";
+    // "6" since thee 1.75.0 (#121) says which colonies have no mayor. A client one version apart
+    // still joins (the channel is optional); it only has no trade map until it updates.
+    private static final String VERSION = "6";
     private static final int MAX_ORDER = 100_000;
     // Blocks a drawn sea route may stray from the surveyed one: under a pixel at any zoom that
     // shows a whole crossing.
@@ -67,13 +69,16 @@ public final class TradeMapNetwork {
     public record Sale(Item item, int count) {
     }
 
+    // `noMayor`: a real colony nobody owns, which anybody may take over (settlement/StandingColonies).
+    // One is sent with neither station nor dock, so that a town somebody found can be found again.
+    //
     // A colony that can trade (thee 1.57.0, #85): where it is, whether it has a caravan station and
     // a dock, and the most of what it sells. Everybody is sent every colony: what a station offers
     // is what its Network tab already shows any trading partner.
     // `radius` is how far its borders reach from its centre in blocks: a click on the map inside
     // that opens its trade panel (thee 1.58.0, #88).
     public record Node(String dimension, int x, int z, String name, boolean station, boolean dock, int radius,
-            List<Sale> sells) {
+            boolean noMayor, List<Sale> sells) {
     }
 
     private static final int NODE_SELLS = 96;
@@ -117,6 +122,7 @@ public final class TradeMapNetwork {
             buf.writeBoolean(node.station());
             buf.writeBoolean(node.dock());
             buf.writeVarInt(node.radius());
+            buf.writeBoolean(node.noMayor());
             buf.writeVarInt(node.sells().size());
             for (Sale sale : node.sells()) {
                 buf.writeResourceLocation(BuiltInRegistries.ITEM.getKey(sale.item()));
@@ -158,12 +164,13 @@ public final class TradeMapNetwork {
             final boolean station = buf.readBoolean();
             final boolean dock = buf.readBoolean();
             final int radius = buf.readVarInt();
+            final boolean noMayor = buf.readBoolean();
             final int count = buf.readVarInt();
             final List<Sale> sells = new ArrayList<>(count);
             for (int j = 0; j < count; j++) {
                 sells.add(new Sale(BuiltInRegistries.ITEM.get(buf.readResourceLocation()), buf.readVarInt()));
             }
-            n.add(new Node(dimension, x, z, name, station, dock, radius, sells));
+            n.add(new Node(dimension, x, z, name, station, dock, radius, noMayor, sells));
         }
         final int markers = buf.readVarInt();
         final List<Marker> m = new ArrayList<>(markers);
@@ -547,8 +554,8 @@ public final class TradeMapNetwork {
         return out;
     }
 
-    // Every colony with a caravan station or a dock.
-    static List<Node> nodes(SettlementData data) {
+    // Every colony with a caravan station or a dock, and every colony with no mayor.
+    public static List<Node> nodes(SettlementData data) {
         final List<Node> out = new ArrayList<>();
         for (Settlement settlement : data.all()) {
             final StationLedger ledger = data.ledgerForSettlement(settlement.id());
@@ -557,7 +564,10 @@ public final class TradeMapNetwork {
             }
             final boolean station = ledger.hasStation();
             final boolean dock = com.thee.the_e.freight.WaterRoutes.hasDock(ledger.colonyId(), ledger.dimension());
-            if (!station && !dock) {
+            // An outpost or a frontier camp is not a colony, so nobody can be its mayor.
+            final boolean noMayor = settlement.owner().isEmpty() && !ledger.isOutpost()
+                    && ColonyIntegration.isUnowned(new ColonyIntegration.ColonyRef(ledger.colonyId(), ledger.dimension()));
+            if (!station && !dock && !noMayor) {
                 continue;
             }
             final List<Sale> sells = new ArrayList<>();
@@ -572,7 +582,7 @@ public final class TradeMapNetwork {
             }
             out.add(new Node(settlement.dimension().location().toString(), settlement.center().getX(),
                     settlement.center().getZ(), settlement.name(), station, dock,
-                    com.thee.the_e.settlement.ClaimService.radiusBlocks(ledger.colonyId(), ledger.dimension()),
+                    com.thee.the_e.settlement.ClaimService.radiusBlocks(ledger.colonyId(), ledger.dimension()), noMayor,
                     List.copyOf(sells.subList(0, Math.min(NODE_SELLS, sells.size())))));
         }
         return out;

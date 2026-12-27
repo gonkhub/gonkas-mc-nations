@@ -76,6 +76,12 @@ final class StandingColonyScenario {
                     line != null && line.getString().endsWith("/mayor volunteer"), "line=" + line);
             report.check("only the first time", StandingColonies.visitorLine(server, mayor, ref) == null, "");
             report.check("another visitor is told too", StandingColonies.visitorLine(server, founder, ref) != null, "");
+            report.check("the map shows it, with no mayor", onMap(data, record) != null && onMap(data, record).noMayor(),
+                    "node=" + onMap(data, record));
+            ledger.removeStation(record.center());
+            report.check("and still does with no caravan station", onMap(data, record) != null
+                    && !onMap(data, record).station(), "node=" + onMap(data, record));
+            ledger.addStation(record.center());
             report.equal("no colony here, nothing to volunteer for", StandingColonies.Result.NOT_IN_A_COLONY,
                     StandingColonies.volunteer(server, mayor, null));
             report.equal("anybody may volunteer as its mayor", StandingColonies.Result.OK,
@@ -84,6 +90,8 @@ final class StandingColonyScenario {
                     && mayor.getUUID().equals(ColonyIntegration.ownerOf(ref)), "owner=" + ColonyIntegration.ownerOf(ref));
             report.check("on our record as well", record.owner().filter(mayor.getUUID()::equals).isPresent(),
                     "owner=" + record.owner());
+            report.check("the map no longer says it has no mayor",
+                    onMap(data, record) != null && !onMap(data, record).noMayor(), "node=" + onMap(data, record));
             final ServerPlayer later = net.neoforged.neoforge.common.util.FakePlayerFactory.get(founder.serverLevel(),
                     new GameProfile(UUID.randomUUID(), "theetest_later"));
             report.check("a visitor to a colony with a mayor is told nothing",
@@ -97,5 +105,15 @@ final class StandingColonyScenario {
         } finally {
             ledger.removeStation(record.center());
         }
+    }
+
+    // The colony as the trade map is sent it, or null if it is not on the map.
+    private static com.thee.the_e.caravan.TradeMapNetwork.Node onMap(SettlementData data, Settlement record) {
+        for (com.thee.the_e.caravan.TradeMapNetwork.Node node : com.thee.the_e.caravan.TradeMapNetwork.nodes(data)) {
+            if (node.x() == record.center().getX() && node.z() == record.center().getZ()) {
+                return node;
+            }
+        }
+        return null;
     }
 }

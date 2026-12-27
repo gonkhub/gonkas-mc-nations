@@ -147,7 +147,7 @@ public final class DevProbe {
                 }
                 FAKE.add(new TradeMapNetwork.Node(mc.level.dimension().location().toString(),
                         mc.player.getBlockX() + Integer.parseInt(w[2]), mc.player.getBlockZ() + Integer.parseInt(w[3]),
-                        w[1].replace('_', ' '), true, true, Integer.parseInt(w[4]), List.copyOf(sells)));
+                        w[1].replace('_', ' '), true, true, Integer.parseInt(w[4]), false, List.copyOf(sells)));
                 reinject();
             }
             case "uncolony" -> {
