@@ -608,6 +608,7 @@ public final class CounterNetwork {
         }, item, amount, server.overworld().getGameTime(), stranger(server, player));
         if (sale.ok()) {
             player.containerMenu.broadcastChanges();
+            com.thee.the_e.goals.TradeGoals.earn(server, player.getUUID(), com.thee.the_e.goals.TradeGoals.COUNTER);
             theE.LOGGER.info("[{}] {} sold {} x {} to {} for {} spurs, {} more minted ({} wanted)", theE.MODID,
                     player.getGameProfile().getName(), sale.moved(), BuiltInRegistries.ITEM.getKey(item),
                     colony.name(), sale.spurs(), sale.minted(), sale.wanted());

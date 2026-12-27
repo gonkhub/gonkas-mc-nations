@@ -107,7 +107,9 @@ public final class TradeNetwork {
         graphBuiltAt = now;
         // A pair joined for the first time ever is news (#126). After the cache is set, so the
         // links it reads are these.
-        com.thee.the_e.roads.RoadNews.linksBuilt(server, links(server, data));
+        final List<Link> joined = links(server, data);
+        com.thee.the_e.roads.RoadNews.linksBuilt(server, joined);
+        com.thee.the_e.goals.TradeGoals.linksBuilt(server, joined);
         return built;
     }
 

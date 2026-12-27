@@ -100,6 +100,7 @@ public final class StandingColonies {
             record.mayor().handOver();
             data.setDirty();
         }
+        com.thee.the_e.goals.TradeGoals.earn(server, player.getUUID(), com.thee.the_e.goals.TradeGoals.MAYOR);
         theE.LOGGER.info("[{}] {} volunteered as mayor of {} (colony {})", theE.MODID,
                 player.getGameProfile().getName(), nameOf(server, ref), ref.id());
         return Result.OK;

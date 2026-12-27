@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/station",
+  "display": {
+    "icon": {
+      "id": "minecraft:rail"
+    },
+    "title": {
+      "text": "By Rail"
+    },
+    "description": {
+      "text": "Join your colony to another by railway, with a train station near each Caravan Station"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 150
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/station",
+  "display": {
+    "icon": {
+      "id": "minecraft:emerald"
+    },
+    "title": {
+      "text": "First Sale"
+    },
+    "description": {
+      "text": "Sell something from your Caravan Station to a colony that isn't yours"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

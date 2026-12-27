@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/root",
+  "display": {
+    "icon": {
+      "id": "thee:outpost"
+    },
+    "title": {
+      "text": "A Place to Stand"
+    },
+    "description": {
+      "text": "Place an outpost, to claim a spot and trade from it without a colony"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/station",
+  "display": {
+    "icon": {
+      "id": "minecraft:oak_sign"
+    },
+    "title": {
+      "text": "By Road"
+    },
+    "description": {
+      "text": "Join your colony to another: a Gatehouse in each, and Colony Signs along the road between"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 100
+  }
+}

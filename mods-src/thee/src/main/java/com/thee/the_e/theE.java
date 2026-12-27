@@ -240,6 +240,7 @@ public class theE {
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.caravan.CounterNetwork::registerCommands);
         // Road openings (#126): /roads.
         NeoForge.EVENT_BUS.addListener(com.thee.the_e.roads.RoadNews::register);
+        NeoForge.EVENT_BUS.addListener(com.thee.the_e.goals.TradeGoals::onLogin);
         // What the money did, for operators (#145): /economy.
         com.thee.the_e.market.EconomyBook.register();
         // Experimental features, each switched by its own data/thee/prototypes/<name>.json.
@@ -270,6 +271,8 @@ public class theE {
             }
             // Wakes a generated village a player has come near, once a second (#121).
             com.thee.the_e.settlement.StandingColonies.tick(event.getServer());
+            // Goals for what a player already has: a station, an outpost, every ten seconds (#150).
+            com.thee.the_e.goals.TradeGoals.tick(event.getServer());
             // The puppet mayor thinks, every ten seconds, in colonies a player is in (#121).
             com.thee.the_e.mayor.Mayor.tick(event.getServer());
             CaravanService.tick(event.getServer());

@@ -113,6 +113,9 @@ public final class Economy {
         EconomyBook.note(EconomyBook.Flow.FEE, Math.min(fee, goodsPayment));
         EconomyBook.note(EconomyBook.Flow.MINT, minted);
         com.thee.the_e.stock.StationStats.earned(data, seller.id(), credited);
+        if (goodsPayment > 0L) {
+            com.thee.the_e.goals.TradeGoals.delivered(server, seller, buyer);
+        }
         return credited;
     }
 

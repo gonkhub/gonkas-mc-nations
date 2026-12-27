@@ -99,6 +99,7 @@ final class TestScenarios {
         register.accept("mayor", MayorScenario::run);
         register.accept("station-platform", StationPlatformScenario::run);
         register.accept("roads", RoadNewsScenario::run);
+        register.accept("trade-goals", TradeGoalsScenario::run);
         register.accept("postcards", PostcardScenario::run);
         register.accept("caravan-bells", (source, report) -> {
             final int every = 50;

@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/outpost",
+  "display": {
+    "icon": {
+      "id": "minecraft:campfire"
+    },
+    "title": {
+      "text": "Frontier Camp"
+    },
+    "description": {
+      "text": "Place an outpost 30,000 blocks from the middle of the world"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 200
+  }
+}

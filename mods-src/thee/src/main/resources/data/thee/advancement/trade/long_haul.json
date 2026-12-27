@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/delivery",
+  "display": {
+    "icon": {
+      "id": "minecraft:lead"
+    },
+    "title": {
+      "text": "Long Haul"
+    },
+    "description": {
+      "text": "Send or receive goods from 10,000 blocks away"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 200
+  }
+}

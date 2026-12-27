@@ -1,0 +1,26 @@
+{
+  "parent": "thee:trade/station",
+  "display": {
+    "icon": {
+      "id": "minecraft:chest_minecart"
+    },
+    "title": {
+      "text": "Special Delivery"
+    },
+    "description": {
+      "text": "Have goods from another colony arrive at yours"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "done": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "rewards": {
+    "experience": 50
+  }
+}
