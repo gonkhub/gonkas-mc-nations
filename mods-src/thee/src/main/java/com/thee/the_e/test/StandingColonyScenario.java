@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
 //   - a colony somebody founded has a mayor, and cannot be taken over
 //   - left without one it is nobody's, on Minecolonies' books and on ours
 //   - it is paid no founding grant while nobody owns it
+//   - a player who walks in is told, once, that it has no mayor; nobody is told once it has one
 //   - anybody may volunteer, for nothing, and is then its owner everywhere
 //   - and then it has a mayor, and cannot be taken again
 //   - its first mayor's founding grant is paid to it, they having had none
@@ -70,6 +71,11 @@ final class StandingColonyScenario {
 
             final ServerPlayer mayor = net.neoforged.neoforge.common.util.FakePlayerFactory.get(founder.serverLevel(),
                     new GameProfile(UUID.randomUUID(), "theetest_mayor"));
+            final var line = StandingColonies.visitorLine(server, mayor, ref);
+            report.check("a visitor is told it has no mayor, and the command",
+                    line != null && line.getString().endsWith("/mayor volunteer"), "line=" + line);
+            report.check("only the first time", StandingColonies.visitorLine(server, mayor, ref) == null, "");
+            report.check("another visitor is told too", StandingColonies.visitorLine(server, founder, ref) != null, "");
             report.equal("no colony here, nothing to volunteer for", StandingColonies.Result.NOT_IN_A_COLONY,
                     StandingColonies.volunteer(server, mayor, null));
             report.equal("anybody may volunteer as its mayor", StandingColonies.Result.OK,
@@ -78,6 +84,10 @@ final class StandingColonyScenario {
                     && mayor.getUUID().equals(ColonyIntegration.ownerOf(ref)), "owner=" + ColonyIntegration.ownerOf(ref));
             report.check("on our record as well", record.owner().filter(mayor.getUUID()::equals).isPresent(),
                     "owner=" + record.owner());
+            final ServerPlayer later = net.neoforged.neoforge.common.util.FakePlayerFactory.get(founder.serverLevel(),
+                    new GameProfile(UUID.randomUUID(), "theetest_later"));
+            report.check("a visitor to a colony with a mayor is told nothing",
+                    StandingColonies.visitorLine(server, later, ref) == null, "");
             report.equal("so it has a mayor, and cannot be taken again", StandingColonies.Result.HAS_A_MAYOR,
                     StandingColonies.volunteer(server, founder, ref));
 

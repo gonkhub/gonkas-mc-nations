@@ -105,6 +105,56 @@ public final class StandingColonies {
         return Result.OK;
     }
 
+    // ---- telling a player ----------------------------------------------------------------
+    //
+    // Nothing else in the game says that a colony with no mayor can be taken over. A player is
+    // told once for each such colony, the first time they stand inside it, and never again: the
+    // note of it is kept with the player (Player.PERSISTED_NBT_TAG, which survives death).
+    // Clicking the line only writes the command in their chat box; sending it is theirs to do.
+
+    private static final String TOLD_KEY = "thee_told_no_mayor";
+
+    public static void tellVisitors(final MinecraftServer server) {
+        if (!ColonyIntegration.isAvailable()) {
+            return;
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (!player.isSpectator()) {
+                final Component line = visitorLine(server, player, ColonyIntegration.colonyAt(server,
+                        player.serverLevel().dimension(), player.blockPosition()));
+                if (line != null) {
+                    player.sendSystemMessage(line);
+                }
+            }
+        }
+    }
+
+    // What to tell `player`, who is standing in `ref`, or null for nothing: the colony has a
+    // mayor, or they have been told of this one. Asking counts as telling.
+    @org.jetbrains.annotations.Nullable
+    public static Component visitorLine(final MinecraftServer server, final ServerPlayer player,
+            @org.jetbrains.annotations.Nullable final ColonyIntegration.ColonyRef ref) {
+        if (!ColonyIntegration.isUnowned(ref)) {
+            return null;
+        }
+        final net.minecraft.nbt.CompoundTag all = player.getPersistentData();
+        final net.minecraft.nbt.CompoundTag kept = all.getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        final net.minecraft.nbt.CompoundTag told = kept.getCompound(TOLD_KEY);
+        final String colony = SettlementData.idForColony(ref).toString();
+        if (told.contains(colony)) {
+            return null;
+        }
+        told.putBoolean(colony, true);
+        kept.put(TOLD_KEY, told);
+        all.put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, kept);
+        final String command = "/mayor volunteer";
+        return Component.literal(nameOf(server, ref) + " has no mayor. To make it your colony, for free, use ")
+                .append(Component.literal(command).withStyle(style -> style
+                        .withColor(net.minecraft.ChatFormatting.GREEN).withUnderlined(true)
+                        .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                net.minecraft.network.chat.ClickEvent.Action.SUGGEST_COMMAND, command))));
+    }
+
     // ---- waking --------------------------------------------------------------------------
     //
     // WHERE STANDING COLONIES COME FROM. Minecolonies generates ready-built villages and leaves
@@ -164,7 +214,11 @@ public final class StandingColonies {
     }
 
     public static void tick(final MinecraftServer server) {
-        if (SEEN.isEmpty() || server.overworld().getGameTime() % PASS_TICKS != 0L) {
+        if (server.overworld().getGameTime() % PASS_TICKS != 0L) {
+            return;
+        }
+        tellVisitors(server);
+        if (SEEN.isEmpty()) {
             return;
         }
         if (!com.thee.the_e.market.MarketData.config().claims().wakeVillages()) {

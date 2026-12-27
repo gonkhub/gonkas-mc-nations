@@ -17,7 +17,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 
 ## Unreleased
 
-- _nothing yet_
+- **Colonies with no mayor say so.** The first time you walk into one, a message tells you it can be yours and how to take it.
 
 
 ## 0.28.0 - 2026-12-26
