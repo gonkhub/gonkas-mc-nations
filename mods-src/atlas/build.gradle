@@ -116,7 +116,7 @@ var colonyMods = files(
         "${nations_mods_dir}/blockui-1.0.212-1.21.1-snapshot.jar",
         "${nations_mods_dir}/domum-ornamentum-1.0.237-snapshot-main.jar",
         "${nations_mods_dir}/multipiston-1.2.58-1.21.1.jar",
-        "${nations_mods_dir}/omnifix-1.5.0.jar",
+        packJar(nations_mods_dir, "omnifix-*.jar"),
         "${nations_mods_dir}/create-1.21.1-6.0.10.jar",
         "${nations_mods_dir}/DnDesires-1.21.1-2.3a-BETA.jar",
         packJar(nations_mods_dir, "silent-gear-1.21.1-neoforge-*.jar"),
