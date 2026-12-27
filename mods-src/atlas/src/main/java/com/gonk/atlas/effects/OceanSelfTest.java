@@ -287,6 +287,11 @@ final class OceanSelfTest {
                     continue;
                 }
                 final ChunkAccess chunk = level.getChunk(at.x, at.z);
+                // A structure brings its own floor: a ruined portal's netherrack once covered over half
+                // of a calcite bed that was laid as it should be. Judge the next sea instead.
+                if (chunk.hasAnyStructureReferences()) {
+                    continue;
+                }
                 int match = 0;
                 int columns = 0;
                 final java.util.Map<String, Integer> tops = new java.util.TreeMap<>();
