@@ -2170,7 +2170,7 @@ public final class CaravanService {
                 // From an outpost there was none to put in (roadFreight), so there is none to take out.
                 final long freightPart = isOutpost(data, origin) ? 0L
                         : freightShare(caravan.payment(), distanceBetween(origin, destination));
-                final long paid = com.thee.the_e.market.Economy.settleSale(server, data, origin,
+                final long paid = com.thee.the_e.market.Economy.settleSale(server, data, origin, destination,
                         caravan.payment() - freightPart, freightPart, gameTime);
                 DebugLog.log(server, DebugLog.Channel.CARAVAN, () ->
                         "arrived at " + destination.name() + " from " + origin.name() + "; "

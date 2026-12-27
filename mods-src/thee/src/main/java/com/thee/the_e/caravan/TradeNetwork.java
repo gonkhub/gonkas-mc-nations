@@ -408,7 +408,7 @@ public final class TradeNetwork {
             com.thee.the_e.mayor.Envoys.received(server, shipment.gift().get(), item, accepted);
         }
         if (seller != null && (money[0] > 0L || money[1] > 0L)) {
-            final long paid = com.thee.the_e.market.Economy.settleSale(server, data, seller, money[0], money[1],
+            final long paid = com.thee.the_e.market.Economy.settleSale(server, data, seller, buyer, money[0], money[1],
                     gameTime);
             buyer.recordBillContribution(seller.id(), seller.name(), money[0], true);
             TreasuryService.recordTrade(seller, paid, gameTime);

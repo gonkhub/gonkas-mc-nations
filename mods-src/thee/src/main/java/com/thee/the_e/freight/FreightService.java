@@ -274,7 +274,7 @@ public final class FreightService {
             }
             if (accepted > 0 && origin != null && paid > 0L) {
                 // Through Economy.settleSale (1.50.0, #32): market fee off the goods, mint on top.
-                final long credited = com.thee.the_e.market.Economy.settleSale(server, data, origin,
+                final long credited = com.thee.the_e.market.Economy.settleSale(server, data, origin, destination,
                         waybill.shareOf(waybill.payment(), accepted), waybill.shareOf(waybill.freight(), accepted),
                         gameTime);
                 TreasuryService.recordTrade(origin, credited, gameTime);

@@ -109,7 +109,8 @@
     "counter_budget": 2500,
     "counter_margin": 0.1,
     "counter_margin_unwanted": 0.9,
-    "broker": true
+    "broker": true,
+    "mint_same_owner": true
   },
   "claims": {
     "fireproof": true,

@@ -83,13 +83,27 @@ public final class Economy {
     // The buyer paid goods + freight at dispatch; nothing here touches the buyer.
     public static long settleSale(net.minecraft.server.MinecraftServer server,
             com.thee.the_e.settlement.SettlementData data, com.thee.the_e.settlement.Settlement seller,
-            long goodsPayment, long freight, long gameTime) {
+            com.thee.the_e.settlement.Settlement buyer, long goodsPayment, long freight, long gameTime) {
+        return settleSale(server, data, seller, buyer, goodsPayment, freight, gameTime,
+                MarketData.config().economy().mintSameOwner());
+    }
+
+    // `sameOwnerMints` is economy.mint_same_owner (#148), a parameter so a scenario can try both.
+    // False: a sale between two places one player owns creates nothing, the rule the walk-up counter
+    // has had since #115. Without it the owner carries the goods back and sells them again, and every
+    // trip is the mint less the fee, for as many places as they own. A place with no owner is nobody's
+    // own, so it mints either way.
+    public static long settleSale(net.minecraft.server.MinecraftServer server,
+            com.thee.the_e.settlement.SettlementData data, com.thee.the_e.settlement.Settlement seller,
+            com.thee.the_e.settlement.Settlement buyer, long goodsPayment, long freight, long gameTime,
+            boolean sameOwnerMints) {
         if (goodsPayment <= 0L && freight <= 0L) {
             return 0L;
         }
         final MarketConfig.Economy config = MarketData.config().economy();
         final long fee = Math.round(Math.max(0L, goodsPayment) * clamp01(config.marketFee()));
-        final long minted = com.thee.the_e.caravan.TradeNetworkData.get(server).mint(seller.id(),
+        final boolean mints = sameOwnerMints || seller.owner().isEmpty() || !seller.owner().equals(buyer.owner());
+        final long minted = !mints ? 0L : com.thee.the_e.caravan.TradeNetworkData.get(server).mint(seller.id(),
                 Math.round(Math.max(0L, goodsPayment) * Math.max(0.0D, config.mintFraction())),
                 config.mintDailyCap(), gameTime);
         final long credited = Math.max(0L, goodsPayment - fee) + Math.max(0L, freight) + minted;
