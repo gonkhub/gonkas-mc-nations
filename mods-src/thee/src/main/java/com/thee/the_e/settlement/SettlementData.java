@@ -235,7 +235,9 @@ public class SettlementData extends SavedData {
     }
 
     public boolean remove(UUID id) {
-        if (byId.remove(id) != null) {
+        final Settlement gone = byId.remove(id);
+        if (gone != null) {
+            com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.LOST, gone.treasury());
             setDirty();
             return true;
         }

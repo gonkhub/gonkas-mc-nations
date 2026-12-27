@@ -166,6 +166,7 @@ public final class MarketTransaction {
                     contributorName == null ? "?" : contributorName, actuallyPaid, false);
         }
         settlement.addTreasury(-actuallyPaid);
+        EconomyBook.note(EconomyBook.Flow.BROKER_SOLD, actuallyPaid);
         TreasuryService.recordTrade(settlement, actuallyPaid, server.overworld().getGameTime());
         return new Outcome(Result.OK, moving, actuallyPaid, 0L);
     }
@@ -255,6 +256,7 @@ public final class MarketTransaction {
         PricingEngine.execute(server, settlement, item, quote.filled(), PricingEngine.Direction.BUY_FROM_SETTLEMENT);
         giveItem(purse, item, quote.filled());
         settlement.addTreasury(cost);
+        EconomyBook.note(EconomyBook.Flow.BROKER_BOUGHT, cost);
         TreasuryService.recordTrade(settlement, cost, server.overworld().getGameTime());
         return new Outcome(Result.OK, quote.filled(), cost, fromCard);
     }

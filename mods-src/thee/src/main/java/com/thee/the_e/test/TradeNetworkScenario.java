@@ -12,6 +12,7 @@ import com.thee.the_e.caravan.TradeNetwork;
 import com.thee.the_e.caravan.TradeNetworkData;
 import com.thee.the_e.colony.ColonyDemand;
 import com.thee.the_e.market.Economy;
+import com.thee.the_e.market.EconomyBook;
 import com.thee.the_e.market.MarketData;
 import com.thee.the_e.settlement.Settlement;
 import com.thee.the_e.settlement.SettlementData;
@@ -111,6 +112,14 @@ final class TradeNetworkScenario {
         for (Settlement s : List.of(a, b, c, d)) {
             s.addTreasury(-s.treasury());
         }
+        // From here on, what everybody holds between them may change only by what EconomyBook says
+        // was made or destroyed (#145). Checked at every step a sale goes through.
+        final long held0 = EconomyBook.current(server).look(server).total();
+        final java.util.function.Consumer<String> balanced = step -> {
+            final EconomyBook book = EconomyBook.current(server);
+            report.equal("the books balance " + step, held0 + book.total(1, System.currentTimeMillis()).net(),
+                    book.look(server).total());
+        };
         // Fresh owners every run: a player who has had the grant is remembered for good, so a
         // fixed stand-in would be paid on the first run in a world and never again.
         final long grant = MarketData.config().economy().foundingGrant();
@@ -131,6 +140,7 @@ final class TradeNetworkScenario {
         report.equal("which is the whole grant, once", grant, d.treasury());
         Economy.grantFounders(server, data);
         report.equal("and the next pass adds nothing", grant, d.treasury());
+        balanced.accept("after the grants");
 
         // ---- a routed sale ----
         final Item bricks = Items.STONE_BRICKS;
@@ -155,6 +165,7 @@ final class TradeNetworkScenario {
         if (shipment == null) {
             return;
         }
+        balanced.accept("with the sale on its way");
         final UUID id = shipment.id();
         final long goods = shipment.payment();
         final long freight = shipment.freight();
@@ -173,6 +184,7 @@ final class TradeNetworkScenario {
         report.check("and sends a leg on to C", leg(data, b, c, id) != null, "");
         TradeNetwork.arrived(server, data, id, b, bricks, 0, now);
         report.equal("B is paid its fee once", bBefore + fee, b.treasury());
+        balanced.accept("once B has its fee");
         report.equal("B's own shelf gets none of the bricks", 0, data.stock(b).count(bricks));
 
         // ---- delivered ----
@@ -185,6 +197,15 @@ final class TradeNetworkScenario {
         report.check("A is paid goods less the market fee, plus freight, plus a mint",
                 paid >= goods - marketFee + freight && paid > goods - marketFee,
                 "paid=" + paid + " goods=" + goods + " fee=" + marketFee + " freight=" + freight);
+        balanced.accept("once A is paid");
+        final EconomyBook.Day today = EconomyBook.current(server).total(1, System.currentTimeMillis());
+        report.equal("one delivery is on the books", 1L, today.times(EconomyBook.Flow.TRADE));
+        report.equal("for the price of the goods", goods, today.spurs(EconomyBook.Flow.TRADE));
+        report.equal("with its market fee", marketFee, today.spurs(EconomyBook.Flow.FEE));
+        report.equal("and B's transit fee", fee, today.spurs(EconomyBook.Flow.TRANSIT));
+        report.equal("grants made in the ordinary way are grants",
+                grant * today.times(EconomyBook.Flow.GRANT), today.spurs(EconomyBook.Flow.GRANT));
+        report.equal("and the operator's is an operator's", grant, today.spurs(EconomyBook.Flow.OPERATOR));
         report.check("the sale is closed", network.shipments().stream().noneMatch(s -> s.id().equals(id)), "");
 
         // ---- the mint cap ----
@@ -204,6 +225,7 @@ final class TradeNetworkScenario {
             data.removeStagingJob(leg(data, a, b, lostOne.id()));
             TradeNetwork.lost(server, lostOne.id(), 64, "test");
             report.equal("goods lost on the road are refunded to C in full", cBeforeLost, c.treasury());
+            balanced.accept("after goods are lost");
         }
 
         // ---- held too long ----
@@ -222,6 +244,7 @@ final class TradeNetworkScenario {
             report.equal("goods with no way on go back to A", aStock, data.stock(a).count(bricks));
             report.check("and C gets everything back, the unearned fee included", c.treasury() == cBeforeHeld,
                     "before=" + cBeforeHeld + " after=" + c.treasury());
+            balanced.accept("after goods go back");
         } else {
             report.check("a third sale goes out", false, "");
         }

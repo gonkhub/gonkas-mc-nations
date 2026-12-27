@@ -1,6 +1,10 @@
 package com.thee.the_e.roads;
 
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 import com.mojang.brigadier.context.CommandContext;
 import com.thee.the_e.caravan.TradeNetwork;
@@ -30,8 +34,11 @@ public final class RoadNews {
     private RoadNews() {
     }
 
-    private static final long TICKS_PER_DAY = 24_000L;
     private static final int ROADS_LISTED = 10;
+    // Real dates, by UTC: the server's day is nobody's in particular, and the game's own day
+    // stands still when an operator stops the sun (#144).
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM uuuu", Locale.ENGLISH)
+            .withZone(ZoneOffset.UTC);
     private static final String DASH = "–";
 
     public static boolean enabled() {
@@ -44,13 +51,13 @@ public final class RoadNews {
     public static void linksBuilt(MinecraftServer server, List<TradeNetwork.Link> links) {
         final RoadNewsData record = RoadNewsData.get(server);
         final boolean news = record.seeded() && enabled();
-        final long day = server.overworld().getDayTime() / TICKS_PER_DAY;
+        final long now = System.currentTimeMillis();
         for (TradeNetwork.Link link : links) {
             if (record.knows(link.a().id(), link.b().id())) {
                 continue;
             }
             final RoadNewsData.Route route = record.open(link.a().id(), link.a().name(), link.b().id(),
-                    link.b().name(), link.mode(), news ? day : -1L);
+                    link.b().name(), link.mode(), news ? now : 0L);
             if (news && route != null) {
                 server.getPlayerList().broadcastSystemMessage(announcement(route), false);
             }
@@ -81,6 +88,14 @@ public final class RoadNews {
                         .withStyle(ChatFormatting.GRAY));
     }
 
+    // When it opened, as `/roads` says it.
+    public static String opened(RoadNewsData.Route route) {
+        if (route.at() > 0L) {
+            return "opened " + DATE.format(Instant.ofEpochMilli(route.at()));
+        }
+        return route.day() < 0L ? "open before anyone wrote it down" : "opened day " + (route.day() + 1L);
+    }
+
     // ---- /roads -----------------------------------------------------------------------------
 
     public static void register(RegisterCommandsEvent event) {
@@ -102,8 +117,7 @@ public final class RoadNews {
             final RoadNewsData.Route route = routes.get(i);
             final String name = routeName(route);
             source.sendSuccess(() -> Component.literal(Character.toUpperCase(name.charAt(0)) + name.substring(1)
-                    + (route.day() < 0L ? ", open before anyone wrote it down" : ", opened day " + (route.day() + 1L)))
-                    .withStyle(ChatFormatting.GRAY), false);
+                    + ", " + opened(route)).withStyle(ChatFormatting.GRAY), false);
         }
         return routes.size();
     }

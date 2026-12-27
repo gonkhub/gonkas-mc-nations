@@ -331,6 +331,8 @@ public final class Counter {
         TreasuryService.recordTrade(colony, payout, gameTime);
         final long minted = quote.mint() <= 0L ? 0L : TradeNetworkData.get(server).mint(colony.id(), quote.mint(),
                 MarketData.config().economy().mintDailyCap(), gameTime);
+        com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.COUNTER, payout);
+        com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.MINT, minted);
         pay.applyAsLong(payout + minted);
         return new Sale(Result.OK, moving, payout, minted, quote.wanted());
     }

@@ -120,6 +120,17 @@ public final class BankBridge {
         }
     }
 
+    // Every account and what is in it, or only players' own, whose id is the player's.
+    public static java.util.Map<UUID, Long> balances(boolean playersOnly) {
+        final java.util.Map<UUID, Long> out = new java.util.HashMap<>();
+        for (BankAccount account : Numismatics.BANK.accounts.values()) {
+            if (!playersOnly || account.type == BankAccount.Type.PLAYER) {
+                out.put(account.id, (long) account.getBalance());
+            }
+        }
+        return out;
+    }
+
     public static long balance(UUID accountId) {
         BankAccount account = Numismatics.BANK.getAccount(accountId);
         return account == null ? 0L : account.getBalance();

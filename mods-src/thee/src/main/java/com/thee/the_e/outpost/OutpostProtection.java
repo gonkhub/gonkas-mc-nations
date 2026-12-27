@@ -140,6 +140,7 @@ public final class OutpostProtection {
                     + ", and you are carrying " + NumismaticsIntegration.carried(player)), false);
             return;
         }
+        com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.OUTPOST, check.price());
         Outposts.found(level.getServer(), player.getUUID(), player.getGameProfile().getName(), level.dimension(),
                 event.getPos());
         final int side = OutpostData.radiusChunks() * 2 + 1;

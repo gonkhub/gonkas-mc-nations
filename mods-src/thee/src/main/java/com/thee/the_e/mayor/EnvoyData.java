@@ -33,7 +33,7 @@ public final class EnvoyData extends SavedData {
         private final String senderName;
         private final UUID receiver;
         private final String receiverName;
-        private final long day;
+        private long day;
         private int outstanding;
         private final Map<String, Integer> delivered = new LinkedHashMap<>();
 
@@ -96,6 +96,9 @@ public final class EnvoyData extends SavedData {
     }
 
     private long lastDay = -1L;
+    // Are the days here counted from the world's age? False for a record written by 1.73.0, which
+    // counted them from the time of day.
+    private boolean gameClock = true;
     private final Map<UUID, Long> lastGift = new HashMap<>();
     private final Map<UUID, Pending> pending = new LinkedHashMap<>();
 
@@ -109,6 +112,19 @@ public final class EnvoyData extends SavedData {
 
     public long lastDay() {
         return lastDay;
+    }
+
+    // A record from 1.73.0 counted other days (#144). The two cannot be compared, so whatever it
+    // remembers happened today: a colony that has given waits its week, and none gives twice.
+    public void toGameClock(long today) {
+        if (gameClock) {
+            return;
+        }
+        gameClock = true;
+        lastDay = -1L;
+        lastGift.replaceAll((id, day) -> today);
+        pending.values().forEach(p -> p.day = today);
+        setDirty();
     }
 
     public void setLastDay(long day) {
@@ -195,6 +211,7 @@ public final class EnvoyData extends SavedData {
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         tag.putLong("last_day", lastDay);
+        tag.putBoolean("game_clock", gameClock);
         final CompoundTag gifts = new CompoundTag();
         lastGift.forEach((id, day) -> gifts.putLong(id.toString(), day));
         tag.put("last_gift", gifts);
@@ -211,6 +228,7 @@ public final class EnvoyData extends SavedData {
     public static EnvoyData load(CompoundTag tag, HolderLookup.Provider registries) {
         final EnvoyData data = new EnvoyData();
         data.lastDay = tag.contains("last_day") ? tag.getLong("last_day") : -1L;
+        data.gameClock = tag.getBoolean("game_clock");
         final CompoundTag gifts = tag.getCompound("last_gift");
         for (String key : gifts.getAllKeys()) {
             try {

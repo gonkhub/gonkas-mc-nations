@@ -38,7 +38,7 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 // now and then sends a gift to the nearest player colony it can reach on the trade network. Players
 // learn their neighbours exist by being given something.
 //
-//   - WHEN: checked once per overworld day, and only while a real player is online; a day with
+//   - WHEN: checked once per day the world has run (its age, not the time of day), and only while a real player is online; a day with
 //     nobody on is checked when somebody logs in. A colony sends at most once every
 //     `envoys.every_days` game days (7).
 //   - WHAT: from the sender's own station stock, only what the station holds for sale
@@ -101,10 +101,14 @@ public final class Envoys {
         if (server.overworld().getGameTime() % CHECK_EVERY_TICKS != 0L) {
             return;
         }
-        dawn(server, server.overworld().getDayTime() / TICKS_PER_DAY);
+        // Days the world has run, NOT getDayTime (1.74.0, #144): with doDaylightCycle off that one
+        // stands still, and no colony ever sent a thing.
+        final long day = server.overworld().getGameTime() / TICKS_PER_DAY;
+        EnvoyData.get(server).toGameClock(day);
+        dawn(server, day);
     }
 
-    // Overworld day `day`: the first look at it with a player online sends every gift that is due.
+    // Day `day` of the world: the first look at it with a player online sends every gift that is due.
     // Returns how many were sent.
     public static int dawn(MinecraftServer server, long day) {
         if (!enabled()) {
@@ -139,9 +143,8 @@ public final class Envoys {
             return null;
         }
         final Long last = book.lastGift(sender.id());
-        // A clock set back (/time set) is not a reason to wait forever, nor to send at once: the
-        // week starts again from today. Up to the first draft it sent, so one /time set day made
-        // every colony that runs itself send a gift in the same tick.
+        // A clock set back (an older save restored under a newer record) is not a reason to wait
+        // forever, nor to send at once: the week starts again from today.
         if (last != null && day < last) {
             book.setLastGift(sender.id(), day);
             return null;
@@ -182,6 +185,7 @@ public final class Envoys {
             book.drop(gift);
             return null;
         }
+        com.thee.the_e.market.EconomyBook.used(com.thee.the_e.market.EconomyBook.Flow.GIFT);
         theE.LOGGER.info("[{}] {} sent a gift of {} kinds to {}", theE.MODID, sender.name(), shipments,
                 receiver.name());
         return receiver;

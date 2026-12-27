@@ -113,6 +113,7 @@ public final class OutpostCommand {
                 return 0;
             }
             record.addTreasury(spurs);
+            com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.OUTPOST_IN, spurs);
         } else {
             final long paying = Math.min(spurs, record.treasury());
             if (paying <= 0L || !com.thee.the_e.market.NumismaticsIntegration.isAvailable()) {
@@ -120,6 +121,7 @@ public final class OutpostCommand {
                 return 0;
             }
             record.addTreasury(-paying);
+            com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.OUTPOST_OUT, paying);
             com.thee.the_e.market.NumismaticsIntegration.payPlayer(player, paying);
         }
         source.sendSuccess(() -> Component.literal("This outpost now holds " + record.treasury() + " spurs"), false);

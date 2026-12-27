@@ -79,6 +79,11 @@ public final class NumismaticsIntegration {
         }
     }
 
+    // Every bank account's balance, or only players' own. Empty without Numismatics.
+    public static java.util.Map<java.util.UUID, Long> balances(boolean playersOnly) {
+        return isAvailable() ? BankBridge.balances(playersOnly) : java.util.Map.of();
+    }
+
     public static long accountBalance(@Nullable java.util.UUID accountId) {
         return accountId == null || !isAvailable() ? 0L : BankBridge.balance(accountId);
     }
@@ -313,6 +318,7 @@ public final class NumismaticsIntegration {
 
         if (giving) {
             long leftover = CoinPurse.deposit(container, spurs);
+            EconomyBook.note(EconomyBook.Flow.OPERATOR, spurs - leftover);
             source.sendSuccess(() -> Component.literal("Paid in " + (spurs - leftover) + " spurs  ["
                     + CoinPurse.describe(spurs - leftover) + "]"
                     + (leftover > 0 ? "; " + leftover + " did not fit" : "")), true);
@@ -324,6 +330,7 @@ public final class NumismaticsIntegration {
                     + CoinPurse.totalSpurs(container) + ", needs " + spurs));
             return 0;
         }
+        EconomyBook.note(EconomyBook.Flow.OPERATOR, -spurs);
         long left = CoinPurse.totalSpurs(container);
         source.sendSuccess(() -> Component.literal("Took " + spurs + " spurs  [" + CoinPurse.describe(spurs)
                 + "]; " + left + " remaining  [" + CoinPurse.describe(left) + "]"), true);

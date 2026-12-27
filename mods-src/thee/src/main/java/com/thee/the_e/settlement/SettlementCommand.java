@@ -598,6 +598,7 @@ public final class SettlementCommand {
         Settlement settlement = resolve(context);
         int spurs = IntegerArgumentType.getInteger(context, "spurs");
         settlement.addTreasury(spurs);
+        com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.OPERATOR, spurs);
         source.sendSuccess(() -> Component.literal(settlement.name() + " treasury is now "
                 + settlement.treasury() + " spurs"), true);
         return spurs;

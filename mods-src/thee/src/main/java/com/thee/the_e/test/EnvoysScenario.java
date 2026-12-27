@@ -20,6 +20,7 @@ import com.thee.the_e.settlement.SettlementData;
 import com.thee.the_e.stock.StationLedger;
 
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -190,10 +191,24 @@ final class EnvoysScenario {
         report.equal("and nothing is sent", 0, Envoys.dawn(server, day + 21));
         report.equal("the giver keeps its goods", 36, data.stock(giver).count(Items.COBBLESTONE));
 
-        // ---- the clock set back (/time set) ----
+        // ---- a record from before the world's age was the clock (#144) ----
+        final CompoundTag tag = book.save(new CompoundTag(), server.registryAccess());
+        // The rig's own world may still hold a record 1.73.0 wrote.
+        tag.putBoolean("game_clock", true);
+        report.equal("this build's record is left alone", Long.valueOf(day + 7), rebased(tag, server, 5L, giver));
+        tag.remove("game_clock");
+        report.equal("1.73.0's counts its last gift as today", Long.valueOf(5L), rebased(tag, server, 5L, giver));
+
+        // ---- the clock set back ----
         report.equal("a clock set back sends nothing", 0, Envoys.dawn(server, day + 2));
         report.equal("and starts the week again from that day", Long.valueOf(day + 2),
                 EnvoyData.get(server).lastGift(giver.id()));
+    }
+
+    private static Long rebased(CompoundTag tag, MinecraftServer server, long today, Settlement giver) {
+        final EnvoyData loaded = EnvoyData.load(tag, server.registryAccess());
+        loaded.toGameClock(today);
+        return loaded.lastGift(giver.id());
     }
 
     private static List<Shipment> giftsTo(MinecraftServer server, Settlement receiver) {

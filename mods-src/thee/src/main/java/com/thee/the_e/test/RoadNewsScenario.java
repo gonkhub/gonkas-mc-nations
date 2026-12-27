@@ -21,6 +21,9 @@ import net.minecraft.server.MinecraftServer;
 // Then the hook the game calls, on two fixture colonies: the trade network's links.
 final class RoadNewsScenario {
 
+    // 26 December 2026, 12:00 UTC.
+    private static final long OPENED = 1_798_286_400_000L;
+
     private RoadNewsScenario() {
     }
 
@@ -30,7 +33,7 @@ final class RoadNewsScenario {
 
         final UUID banana = UUID.randomUUID();
         final UUID subwayn = UUID.randomUUID();
-        final RoadNewsData.Route route = record.open(banana, "Banana", subwayn, "Subwayn", "road", 4L);
+        final RoadNewsData.Route route = record.open(banana, "Banana", subwayn, "Subwayn", "road", OPENED);
         report.check("a route joining two places for the first time is recorded", route != null);
         if (route == null) {
             return;
@@ -39,13 +42,23 @@ final class RoadNewsScenario {
         report.check("the announcement says it is open", RoadNews.announcement(route).getString()
                 .startsWith("The road from Banana to Subwayn is open."), RoadNews.announcement(route).getString());
         report.check("the same two places the other way round are not news",
-                record.open(subwayn, "Subwayn", banana, "Banana", "water", 5L) == null);
+                record.open(subwayn, "Subwayn", banana, "Banana", "water", OPENED + 1L) == null);
         report.equal("one route on record", 1, record.routes().size());
 
         final RoadNewsData loaded = RoadNewsData.load(record.save(new CompoundTag(), server.registryAccess()),
                 server.registryAccess());
         report.check("routes survive a save", loaded.knows(banana, subwayn)
-                && loaded.routes().get(0).day() == 4L);
+                && loaded.routes().get(0).at() == OPENED);
+        report.equal("/roads gives the real date", "opened 26 December 2026", RoadNews.opened(route));
+        report.equal("a route with neither date nor day was there first", "open before anyone wrote it down",
+                RoadNews.opened(new RoadNewsData.Route("A", "B", "road", -1L, 0L)));
+        // What 1.73.0 wrote: a day and no `at`.
+        final CompoundTag old = record.save(new CompoundTag(), server.registryAccess());
+        final CompoundTag entry = old.getList("opened", net.minecraft.nbt.Tag.TAG_COMPOUND).getCompound(0);
+        entry.remove("at");
+        entry.putLong("day", 3L);
+        report.equal("a route on record by day keeps its day", "opened day 4",
+                RoadNews.opened(RoadNewsData.load(old, server.registryAccess()).routes().get(0)));
 
         hooks(source, report);
     }

@@ -293,6 +293,8 @@ public final class TheeTest {
     // stack trace goes to the log; the command prints the message.
     private static Report execute(CommandSourceStack source, String name, Scenario scenario) {
         final Report report = new Report(name);
+        // What a scenario makes and spends is not the world's money (#145).
+        com.thee.the_e.market.EconomyBook.redirect(new com.thee.the_e.market.EconomyBook());
         try {
             scenario.run(source, report);
         } catch (Throwable error) {
@@ -307,6 +309,7 @@ public final class TheeTest {
                 theE.LOGGER.error("[{}] /theetest teardown after '{}' threw",
                         theE.MODID, name, error);
             }
+            com.thee.the_e.market.EconomyBook.redirect(null);
         }
         return report;
     }

@@ -20,20 +20,24 @@ import net.minecraft.world.level.saveddata.SavedData;
 public final class RoadNewsData extends SavedData {
     public static final String ID = "thee_road_news";
 
-    // A road, sea lane or railway between two places, opened on overworld `day`; -1 when it was
-    // already there the first time anyone looked.
-    public record Route(String a, String b, String mode, long day) {
+    // A road, sea lane or railway between two places. `at` is when it opened, in real time (epoch
+    // milliseconds); 0 when that is not known. `day` is the overworld day 1.73.0 wrote instead, kept
+    // for the routes it recorded, and -1 for every other. Neither: it was already there the first
+    // time anyone looked.
+    public record Route(String a, String b, String mode, long day, long at) {
         CompoundTag save() {
             final CompoundTag tag = new CompoundTag();
             tag.putString("a", a);
             tag.putString("b", b);
             tag.putString("mode", mode);
             tag.putLong("day", day);
+            tag.putLong("at", at);
             return tag;
         }
 
         static Route load(CompoundTag tag) {
-            return new Route(tag.getString("a"), tag.getString("b"), tag.getString("mode"), tag.getLong("day"));
+            return new Route(tag.getString("a"), tag.getString("b"), tag.getString("mode"), tag.getLong("day"),
+                    tag.getLong("at"));
         }
     }
 
@@ -69,14 +73,14 @@ public final class RoadNewsData extends SavedData {
     }
 
     // Records a route between `a` and `b` if they have never been joined before, and returns it;
-    // null when they have.
+    // null when they have. `at` as in Route.
     @Nullable
-    public Route open(UUID a, String aName, UUID b, String bName, String mode, long day) {
+    public Route open(UUID a, String aName, UUID b, String bName, String mode, long at) {
         final String key = key(a, b);
         if (opened.containsKey(key)) {
             return null;
         }
-        final Route route = new Route(aName, bName, mode, day);
+        final Route route = new Route(aName, bName, mode, -1L, at);
         opened.put(key, route);
         setDirty();
         return route;

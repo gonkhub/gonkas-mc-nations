@@ -2152,6 +2152,11 @@ public final class CaravanService {
             }
             // Goods delivered — release the payment that was withheld at dispatch.
             Settlement origin = data.byId(caravan.originId());
+            if (origin == null) {
+                // The colony that sold it is gone, and the money with it.
+                com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.LOST,
+                        caravan.payment());
+            }
             if (origin != null && caravan.payment() > 0L) {
                 // The origin supplied these goods, so it earns standing here. Most of what
                 // reaches a busy hub arrives by caravan rather than over the counter, so a

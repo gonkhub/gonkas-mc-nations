@@ -94,6 +94,10 @@ public final class Economy {
                 config.mintDailyCap(), gameTime);
         final long credited = Math.max(0L, goodsPayment - fee) + Math.max(0L, freight) + minted;
         seller.addTreasury(credited);
+        EconomyBook.note(EconomyBook.Flow.TRADE, goodsPayment);
+        EconomyBook.note(EconomyBook.Flow.FREIGHT, freight);
+        EconomyBook.note(EconomyBook.Flow.FEE, Math.min(fee, goodsPayment));
+        EconomyBook.note(EconomyBook.Flow.MINT, minted);
         com.thee.the_e.stock.StationStats.earned(data, seller.id(), credited);
         return credited;
     }
@@ -141,6 +145,7 @@ public final class Economy {
             }
             network.markGranted(settlement.id());
             settlement.addTreasury(grant);
+            EconomyBook.note(EconomyBook.Flow.GRANT, grant);
             data.setDirty();
             com.thee.the_e.theE.LOGGER.info("[{}] founding grant: {} received {} spurs",
                     com.thee.the_e.theE.MODID, settlement.name(), grant);
@@ -161,6 +166,7 @@ public final class Economy {
         network.markGranted(settlement.id());
         settlement.owner().ifPresent(network::markPlayerGranted);
         settlement.addTreasury(grant);
+        EconomyBook.note(EconomyBook.Flow.OPERATOR, grant);
         data.setDirty();
         com.thee.the_e.theE.LOGGER.info("[{}] founding grant: {} received {} spurs again, by operator",
                 com.thee.the_e.theE.MODID, settlement.name(), grant);

@@ -382,6 +382,7 @@ public final class TradeNetwork {
         final long fee = CaravanService.isOutpost(data, here) ? 0L : shipment.takeFee(here.id());
         if (fee > 0L) {
             here.addTreasury(fee);
+            com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.TRANSIT, fee);
             com.thee.the_e.stock.StationStats.earned(data, here.id(), fee);
             TreasuryService.recordTrade(here, fee, gameTime);
         }
@@ -411,6 +412,9 @@ public final class TradeNetwork {
                     gameTime);
             buyer.recordBillContribution(seller.id(), seller.name(), money[0], true);
             TreasuryService.recordTrade(seller, paid, gameTime);
+        } else if (seller == null) {
+            // The colony that sold it is gone, and the money with it.
+            com.thee.the_e.market.EconomyBook.note(com.thee.the_e.market.EconomyBook.Flow.LOST, money[0] + money[1]);
         }
         DebugLog.log(server, DebugLog.Channel.CARAVAN, () -> String.format(Locale.ROOT,
                 "%d x %s delivered to %s from %s over the network; %s spurs to the seller",
