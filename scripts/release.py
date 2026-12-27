@@ -298,6 +298,27 @@ def cmd_preflight(args):
     else:
         print("ok       every file under minecraft/ is tracked or deliberately ignored")
 
+    # 6b. a mod jar on disk that the pack does not list. Jars with an index entry are
+    # ignored by git, so check 6 cannot see one that was dropped from the pack but is
+    # still in the folder, and both builds would ship it.
+    mods = packmeta.ROOT / "minecraft" / "mods"
+    listed = set()
+    for entry in (mods / ".index").glob("*.pw.toml"):
+        found = re.search(r"""^filename\s*=\s*(['"])(.+?)\1""",
+                          entry.read_text(encoding="utf-8"), re.M)
+        if found:
+            listed.add(found.group(2))
+    listed |= {pathlib.Path(line).name for line in
+               packmeta.git("-c", "core.quotepath=off", "ls-files", "--",
+                            "minecraft/mods").splitlines()}
+    strays = sorted(j.name for j in mods.glob("*.jar") if j.name not in listed)
+    if strays:
+        problems.append("%d jar(s) in minecraft/mods are not part of the pack and would "
+                        "ship:\n         %s\n         Build the release where they are "
+                        "not present." % (len(strays), "\n         ".join(strays)))
+    else:
+        print("ok       every mod jar is tracked or has an index entry")
+
     # 7. the local config exists, so deploy will not fail after the slow parts
     try:
         packmeta.server_address()

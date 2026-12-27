@@ -192,7 +192,6 @@ var contentModJars = [
         "handcrafted-neoforge-1.21.1-4.0.3.jar",
         "resourcefullib-neoforge-1.21-3.0.12.jar",
         "createdeco-2.1.3.jar",
-        "createaddition-1.6.0.jar",
         // Kaleidoscope Tavern, no dependencies of its own: the cocktail-potions scenario proves
         // CocktailPotionMixin applies (#123). Also compileOnly through nationsMods.
         "kaleidoscopetavern-*-neoforge+mc1.21.1.jar"

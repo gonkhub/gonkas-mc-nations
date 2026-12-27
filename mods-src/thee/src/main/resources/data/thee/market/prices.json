@@ -1247,24 +1247,6 @@
     "create:mechanical_arm": {
       "base": 1400
     },
-    "createaddition:electrum_sheet": {
-      "base": 200
-    },
-    "createaddition:copper_wire": {
-      "base": 40
-    },
-    "createaddition:gold_wire": {
-      "base": 90
-    },
-    "createaddition:electric_motor": {
-      "base": 900
-    },
-    "createaddition:alternator": {
-      "base": 700
-    },
-    "createaddition:tesla_coil": {
-      "base": 1600
-    },
     "minecraft:ancient_debris": {
       "base": 1200
     },
@@ -1468,21 +1450,6 @@
     },
     "quark:ancient_planks": {
       "base": 9
-    },
-    "createaddition:electrum_ingot": {
-      "base": 250
-    },
-    "createaddition:capacitor": {
-      "base": 600
-    },
-    "createaddition:connector": {
-      "base": 250
-    },
-    "createaddition:redstone_relay": {
-      "base": 300
-    },
-    "createaddition:diamond_grit_sandpaper": {
-      "base": 500
     },
     "createdeco:andesite_sheet_metal": {
       "base": 40
