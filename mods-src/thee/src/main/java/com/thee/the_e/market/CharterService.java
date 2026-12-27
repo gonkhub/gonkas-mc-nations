@@ -3,145 +3,21 @@ package com.thee.the_e.market;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import com.thee.the_e.debug.DebugLog;
-import com.thee.the_e.market.MarketConfig.Charter;
 import com.thee.the_e.market.MarketConfig.StartingStock;
 import com.thee.the_e.settlement.Settlement;
-import com.thee.the_e.settlement.SettlementData;
 
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.ai.village.poi.PoiManager;
-import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 
-// Chartering a village into a settlement (ECONOMY_DESIGN.md §6.1).
-//
-// **Paid in emeralds, never coins.** Numismatics ships no recipe for any coin — verified
-// against the jar, its only recipes are for blocks and cards — so the sole way coins enter
-// the world is a settlement paying a player for goods. Chartering is the act that creates
-// the money supply, which means it cannot itself cost money. Emeralds work because villager
-// trading is available before any settlement exists, and under Pillar C emeralds are a
-// commodity rather than a currency, so burning them here is a clean sink.
-//
-// The village centre is the vanilla MEETING point-of-interest — the bell. That is
-// Minecraft's own definition of where a village is, it cannot be faked without deliberately
-// placing a bell (which is a reasonable act of founding), and it gives the settlement a
-// stable, meaningful centre rather than wherever the player happened to stand.
+// What a settlement made by an operator (`/settlement create`) starts with. Players do not come
+// through here: a colony becomes a settlement by itself. Chartering a village for emeralds, which
+// this class is named for, went with the villages.
 public final class CharterService {
-    public enum Result {
-        OK,
-        NO_VILLAGE,
-        ALREADY_CHARTERED,
-        LEVEL_TOO_LOW,
-        NOT_ENOUGH_EMERALDS,
-        NAME_TAKEN,
-        BAD_NAME
-    }
-
-    // What a charter would cost and whether it can go ahead. `centre` is the bell.
-    public record Offer(Result result, BlockPos centre, int requiredLevel, int xpCost, int emeraldCost,
-            int playerLevel, int playerEmeralds) {
-        public boolean available() {
-            return result == Result.OK;
-        }
-    }
-
     private CharterService() {
-    }
-
-    public static Charter config() {
-        return MarketData.config().charter();
-    }
-
-    // The bell nearest the player, if one is close enough to count as standing in a village.
-    public static Optional<BlockPos> findVillageCentre(ServerLevel level, BlockPos pos) {
-        PoiManager poi = level.getPoiManager();
-        return poi.findClosest(
-                holder -> holder.is(PoiTypes.MEETING),
-                pos,
-                config().villageSearchRadius(),
-                PoiManager.Occupancy.ANY);
-    }
-
-    // Everything the charter screen needs. Reports *why* it is unavailable rather than a
-    // bare boolean, so the player is told what is missing instead of just being refused.
-    public static Offer quote(ServerPlayer player) {
-        Charter charter = config();
-        ServerLevel level = player.serverLevel();
-        BlockPos playerPos = player.blockPosition();
-
-        int emeralds = countEmeralds(player);
-        Optional<BlockPos> centre = findVillageCentre(level, playerPos);
-        if (centre.isEmpty()) {
-            return new Offer(Result.NO_VILLAGE, playerPos, charter.requiredLevel(), charter.xpCost(),
-                    charter.emeraldCost(), player.experienceLevel, emeralds);
-        }
-
-        BlockPos bell = centre.get();
-        Result result = Result.OK;
-        if (existingAt(player, bell)) {
-            result = Result.ALREADY_CHARTERED;
-        } else if (player.experienceLevel < charter.requiredLevel()) {
-            result = Result.LEVEL_TOO_LOW;
-        } else if (emeralds < charter.emeraldCost()) {
-            result = Result.NOT_ENOUGH_EMERALDS;
-        }
-        return new Offer(result, bell, charter.requiredLevel(), charter.xpCost(), charter.emeraldCost(),
-                player.experienceLevel, emeralds);
-    }
-
-    // A village already inside an existing settlement's radius cannot be chartered again —
-    // otherwise a player could stack settlements on one village.
-    private static boolean existingAt(ServerPlayer player, BlockPos bell) {
-        for (Settlement settlement : SettlementData.get(player.server).all()) {
-            if (settlement.dimension() != player.level().dimension()) {
-                continue;
-            }
-            if (settlement.center().distSqr(bell) <= MarketAccess.DEFAULT_RANGE * MarketAccess.DEFAULT_RANGE) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    public static Result charter(ServerPlayer player, String rawName) {
-        String name = rawName == null ? "" : rawName.trim();
-        // No whitespace, ever. Settlement names are the argument every operator command
-        // takes, and an unquoted name containing a space breaks them. The client filters
-        // this at the keystroke too, but the server must not rely on that.
-        if (name.isEmpty() || name.length() > 32 || name.chars().anyMatch(Character::isWhitespace)) {
-            return Result.BAD_NAME;
-        }
-
-        // Re-quote server-side rather than trusting anything the screen sent.
-        Offer offer = quote(player);
-        if (!offer.available()) {
-            return offer.result();
-        }
-        SettlementData data = SettlementData.get(player.server);
-        if (data.byName(name) != null) {
-            return Result.NAME_TAKEN;
-        }
-
-        // Charge only after every check has passed, so a refused charter never costs
-        // anything. Emeralds first: if that somehow fails, no XP has been taken.
-        if (!takeEmeralds(player, offer.emeraldCost())) {
-            return Result.NOT_ENOUGH_EMERALDS;
-        }
-        player.giveExperiencePoints(-offer.xpCost());
-
-        Settlement settlement = data.create(name, player.level().dimension(), offer.centre());
-        settlement.setOwner(player.getUUID());
-        endow(settlement, player.serverLevel());
-        return Result.OK;
     }
 
     // Everything a settlement needs to be open for business the moment it exists: a clock,
@@ -304,37 +180,5 @@ public final class CharterService {
             store.markFreshIfEmpty(item, gameTime);
             placed += store.deposit(item, amount);
         }
-    }
-
-    public static int countEmeralds(ServerPlayer player) {
-        int total = 0;
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (stack.is(Items.EMERALD)) {
-                total += stack.getCount();
-            }
-        }
-        return total;
-    }
-
-    private static boolean takeEmeralds(ServerPlayer player, int amount) {
-        if (countEmeralds(player) < amount) {
-            return false;
-        }
-        int remaining = amount;
-        var inventory = player.getInventory();
-        for (int slot = 0; slot < inventory.getContainerSize() && remaining > 0; slot++) {
-            ItemStack stack = inventory.getItem(slot);
-            if (!stack.is(Items.EMERALD)) {
-                continue;
-            }
-            int taken = Math.min(remaining, stack.getCount());
-            stack.shrink(taken);
-            inventory.setItem(slot, stack.isEmpty() ? ItemStack.EMPTY : stack);
-            remaining -= taken;
-        }
-        inventory.setChanged();
-        return remaining == 0;
     }
 }
