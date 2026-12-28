@@ -30,7 +30,11 @@
     "TideInfoScanChunkWaitMixin",
     "CataclysmArenaDistanceMixin",
     "TickRateCapMixin",
-    "TimelineWorldFirstMixin"
+    "TimelineWorldFirstMixin",
+    "EffortlessBlockLogMixin",
+    "HandlerSlotLogMixin",
+    "QuarkTransferLogMixin",
+    "CervLoggerRackRollbackMixin"
   ],
   "client": [
     "PonderStoryboardGuardMixin",

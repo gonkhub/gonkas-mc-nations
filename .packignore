@@ -17,6 +17,8 @@ docs
 scripts
 # source for mods this pack builds itself; the jars are in minecraft/mods/
 mods-src
+# mods only the server runs, and their settings
+server-mods
 
 # logs, crashes, debug dumps
 minecraft/logs

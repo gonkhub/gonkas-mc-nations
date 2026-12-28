@@ -21,6 +21,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **Goals for colonies and trade.** The advancements screen has a Trade page: a first Caravan Station, joining colonies by road, sea and rail, first sale and delivery, selling at a counter, taking over a colony, outposts and frontier camps.
 - **More ready-built colonies in new land**, about one per continent
 - **Crafts & Additions and Places are gone.** The download is about 130 MB smaller.
+- **The server now keeps a record of blocks and storage players change**, so stolen items and wrecked builds can be put back. Type `/cl inspect` and click a block to see who touched it.
 
 
 ## 0.28.0 - 2026-12-26

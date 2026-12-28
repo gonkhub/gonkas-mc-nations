@@ -75,8 +75,15 @@ CLIENT_ONLY = {
 # being dropped in a directory. Matched as a lower-case substring of the jar filename.
 # --------------------------------------------------------------------------------------------
 SERVER_ONLY = {
-    "coreprotect": "block logging and rollback; server-side only (CoreProtectNeo)",
+    "cervlogger": "block logging and rollback; server-side only (CervLogger)",
 }
+# The build each entry was tested with. The jars are not in git, so a clone or a worktree has to be
+# given them; the build stops when one is missing, because a package without it would take the mod
+# off the server.
+SERVER_ONLY_SHA1 = {
+    "cervlogger": "7b5f4e98044add87f91806ee6d129fd0122f2b71",
+}
+# Jars go directly in this folder. Its config/ holds their settings, and those are in git.
 SERVER_MODS_DIR = "server-mods"
 
 
@@ -270,16 +277,26 @@ def gather(pack):
         files["mods/" + jar.name] = jar
     # Server-only mods (#109), from their own folder so the client build never sees them.
     server_mods = pack / SERVER_MODS_DIR
-    if server_mods.is_dir():
-        for jar in sorted(server_mods.glob("*.jar")):
-            if server_only_reason(jar.name) is None:
-                raise SystemExit(
-                    "%s/%s is not named by any SERVER_ONLY entry in build-server-package.py.\n"
-                    "    A mod only the server runs has to be declared there with its reason,\n"
-                    "    or it does not ship." % (SERVER_MODS_DIR, jar.name))
-            if "mods/" + jar.name in files:
-                raise SystemExit("%s is in both minecraft/mods and %s" % (jar.name, SERVER_MODS_DIR))
-            files["mods/" + jar.name] = jar
+    server_jars = sorted(server_mods.glob("*.jar"))
+    for jar in server_jars:
+        if server_only_reason(jar.name) is None:
+            raise SystemExit(
+                "%s/%s is not named by any SERVER_ONLY entry in build-server-package.py.\n"
+                "    A mod only the server runs has to be declared there with its reason,\n"
+                "    or it does not ship." % (SERVER_MODS_DIR, jar.name))
+        if "mods/" + jar.name in files:
+            raise SystemExit("%s is in both minecraft/mods and %s" % (jar.name, SERVER_MODS_DIR))
+        files["mods/" + jar.name] = jar
+    for key, sha1 in SERVER_ONLY_SHA1.items():
+        found = [jar for jar in server_jars if key in jar.name.lower()]
+        if len(found) != 1:
+            raise SystemExit("%s/ needs exactly one %s jar and has %d. The jars are not in git; copy it in."
+                             % (SERVER_MODS_DIR, key, len(found)))
+        if hashlib.sha1(found[0].read_bytes()).hexdigest() != sha1:
+            raise SystemExit("%s/%s is not the build SERVER_ONLY_SHA1 names." % (SERVER_MODS_DIR, found[0].name))
+    server_config = server_mods / "config"
+    server_settings = {"config/" + path.relative_to(server_config).as_posix(): path
+                       for path in sorted(server_config.rglob("*")) if path.is_file()}
     # The checksum manifest for the hand-installed jars travels with them: it is the only guard
     # against a wrong `thee` build reaching the server, which has bitten this pack before.
     hand = mods / "hand-installed.sha1"
@@ -299,6 +316,7 @@ def gather(pack):
             if rel in rules["skip_files"]:
                 continue
             files[name + "/" + rel] = path
+    files.update(server_settings)
     return files, excluded
 
 
