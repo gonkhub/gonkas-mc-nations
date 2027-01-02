@@ -22,6 +22,7 @@ record lives in `docs/`, which deliberately stays out of this repo.
 - **More ready-built colonies in new land**, about one per continent
 - **Crafts & Additions and Places are gone.** The download is about 130 MB smaller.
 - **The server now keeps a record of blocks and storage players change**, so stolen items and wrecked builds can be put back. Type `/cl inspect` and click a block to see who touched it.
+- **Fixed: new players got twelve advancements at once for mods that are not in the pack.**
 
 
 ## 0.28.0 - 2026-12-26
